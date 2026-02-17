@@ -5,8 +5,6 @@ from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 from src.exceptions import TokenExpiredException, TokenNoFoundException
 from src.user.router import router as users_router
-from src.qr.router import router as qrs_router
-from src.page.router import router as pages_router
 
 app = FastAPI(title='QR')
 PORT = 9000
@@ -21,8 +19,6 @@ app.add_middleware(
 )
 
 app.include_router(users_router)
-app.include_router(qrs_router)
-app.include_router(pages_router)
 
 
 @app.exception_handler(TokenExpiredException)

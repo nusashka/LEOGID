@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:latest
-    container_name: postgres_qr
+    container_name: postgres_leogid
     env_file: 
       - .env
     ports:
@@ -23,7 +23,7 @@ services:
     stdin_open: true
 
   pgadmin:
-    container_name: pgadmin_qr
+    container_name: pgadmin_leogid
     image: dpage/pgadmin4
     environment:
       PGADMIN_DEFAULT_EMAIL: email@mail.ru

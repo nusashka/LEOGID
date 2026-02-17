@@ -9,7 +9,7 @@ class User(Base):
     email: Mapped[str_uniq | None]
     password_hash: Mapped[str | None]
     nickname: Mapped[str_not_null]
-    age_category_id: Mapped[str_not_null] = mapped_column(ForeignKey('age_categories.id'))
+    age_category_id: Mapped[str_not_null] = mapped_column(ForeignKey('agecategories.id'))
     is_guest: Mapped[bool] = mapped_column(default=False, nullable=False)
     email_verified: Mapped[bool] = mapped_column(default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(default=datetime.now)

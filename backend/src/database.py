@@ -24,11 +24,31 @@ str_uniq = Annotated[str, mapped_column(unique=True, nullable=False)]
 str_not_null = Annotated[str, mapped_column(nullable=False)]
 
 
-class Base(AsyncAttrs, DeclarativeBase):
+class Base(DeclarativeBase, AsyncAttrs):
     __abstract__ = True
-
+    created_at: Mapped[created_at]
+    
     @declared_attr.directive
     def __tablename__(cls) -> str:
-        return f"{cls.__name__.lower()}s"
-    
-    created_at: Mapped[created_at]
+        name = cls.__name__.lower()
+
+        # y → ies
+        if name.endswith("y") and not name.endswith(("ay", "ey", "iy", "oy", "uy")):
+            return f"{name[:-1]}ies"
+
+        # f → ves
+        if name.endswith("fe"):
+            return f"{name[:-2]}ves"
+        if name.endswith("f"):
+            return f"{name[:-1]}ves"
+
+        # o → oes
+        if name.endswith("o"):
+            return f"{name}es"
+
+        # s, x, z, ch, sh → es
+        if name.endswith(("s", "x", "z", "ch", "sh")):
+            return f"{name}es"
+
+        # по умолчанию добавляем s
+        return f"{name}s"
