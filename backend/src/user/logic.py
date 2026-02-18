@@ -14,7 +14,8 @@ class UserLogic(UserDAO):
         new_user = await cls.add(
             email = user_data.email,
             username = user_data.username,
-            password = hashed_password
+            password = hashed_password,
+            age_category_id = user_data.age_category_id,
         )
         return new_user
 
@@ -23,3 +24,9 @@ class UserLogic(UserDAO):
         if check is None:
             raise IncorrectEmailOrPasswordException
         return create_token({'sub': str(check.id)})
+    
+    async def as_guest(cls) -> dict:
+        guest = await cls.add(
+            username = "guest",
+            is_guest = True
+        )
