@@ -20,6 +20,41 @@ export interface AuthResponse {
 
 const TOKEN_KEY = 'access_token';
 
+function formatError(error: any): string {
+  if (!error) return 'Неизвестная ошибка';
+  
+  if (typeof error.detail === 'string') {
+    return error.detail;
+  }
+  
+  if (Array.isArray(error.detail)) {
+    return error.detail
+      .map((err: any) => {
+        const path = err.path?.join('.') || '';
+        const msg = err.msg || '';
+        return path ? `${path}: ${msg}` : msg;
+      })
+      .join('; ');
+  }
+  
+  if (typeof error.detail === 'object' && error.detail !== null) {
+    const messages: string[] = [];
+    for (const key in error.detail) {
+      const value = error.detail[key];
+      if (Array.isArray(value)) {
+        messages.push(`${key}: ${value.join(', ')}`);
+      } else if (typeof value === 'string') {
+        messages.push(`${key}: ${value}`);
+      }
+    }
+    if (messages.length > 0) {
+      return messages.join('; ');
+    }
+  }
+  
+  return error.message || 'Неизвестная ошибка';
+}
+
 export async function login(data: LoginRequest): Promise<AuthResponse> {
   const response = await fetch(`${API_URL}/user/login/`, {
     method: 'POST',
@@ -31,7 +66,7 @@ export async function login(data: LoginRequest): Promise<AuthResponse> {
 
   if (!response.ok) {
     const error = await response.json();
-    throw new Error(error.detail || 'Ошибка входа');
+    throw new Error(formatError(error));
   }
 
   const result = await response.json();
@@ -52,7 +87,7 @@ export async function register(data: RegisterRequest): Promise<void> {
 
   if (!response.ok) {
     const error = await response.json();
-    throw new Error(error.detail || 'Ошибка регистрации');
+    throw new Error(formatError(error));
   }
 }
 
