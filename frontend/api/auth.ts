@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_URL } from '@/constants/Config';
 
 export interface LoginRequest {
-  username: string;
+  email: string;
   password: string;
 }
 
@@ -54,10 +54,6 @@ export async function register(data: RegisterRequest): Promise<void> {
     const error = await response.json();
     throw new Error(error.detail || 'Ошибка регистрации');
   }
-
-  // После регистрации сразу логинимся
-  const loginResponse = await login({ username: data.username, password: data.password });
-  await saveToken(loginResponse.access_token);
 }
 
 export async function saveToken(token: string): Promise<void> {

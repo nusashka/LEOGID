@@ -5,11 +5,13 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
-  Platform,
+  Modal,
+  FlatList,
+  ScrollView,
+  Keyboard,
 } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
 
-import { Text, View } from '@/components/Themed';
+import { Text, View, useThemeColor } from '@/components/Themed';
 import { login, register, saveToken } from '@/api/auth';
 import { useRouter } from 'expo-router';
 
@@ -25,8 +27,16 @@ export default function LoginScreen() {
   const [isLoginMode, setIsLoginMode] = useState(true);
   const [loading, setLoading] = useState(false);
 
+  // Theme colors
+  const textColor = useThemeColor({}, 'text');
+  const backgroundColor = useThemeColor({}, 'background');
+  const inputBackgroundColor = useThemeColor({ light: '#fff', dark: '#1a1a1a' }, 'background');
+  const inputBorderColor = useThemeColor({ light: '#ccc', dark: '#444' }, 'text');
+  const selectedItemBg = useThemeColor({ light: '#e6f2f9', dark: '#2a2a2a' }, 'background');
+  const selectedItemText = useThemeColor({ light: '#2f95dc', dark: '#4a9fd8' }, 'text');
+
   // Login fields
-  const [username, setUsername] = useState('');
+  const [loginEmail, setLoginEmail] = useState('');
   const [password, setPassword] = useState('');
 
   // Register fields
@@ -34,16 +44,17 @@ export default function LoginScreen() {
   const [regUsername, setRegUsername] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [ageCategoryId, setAgeCategoryId] = useState(1);
+  const [agePickerVisible, setAgePickerVisible] = useState(false);
 
   const handleLogin = async () => {
-    if (!username || !password) {
-      Alert.alert('Ошибка', 'Введите логин и пароль');
+    if (!loginEmail || !password) {
+      Alert.alert('Ошибка', 'Введите email и пароль');
       return;
     }
 
     setLoading(true);
     try {
-      const response = await login({ username, password });
+      const response = await login({ email: loginEmail, password });
       await saveToken(response.access_token);
       router.replace('/(tabs)');
     } catch (error) {
@@ -54,10 +65,18 @@ export default function LoginScreen() {
   };
 
   const handleRegister = async () => {
+    Keyboard.dismiss();
     if (!email || !regUsername || !regPassword) {
       Alert.alert('Ошибка', 'Заполните все поля');
       return;
     }
+
+    console.log('Register payload:', {
+      email,
+      password: regPassword,
+      username: regUsername,
+      age_category_id: ageCategoryId,
+    });
 
     setLoading(true);
     try {
@@ -67,7 +86,8 @@ export default function LoginScreen() {
         username: regUsername,
         age_category_id: ageCategoryId,
       });
-      router.replace('/(tabs)');
+      Alert.alert('Успешно', 'Аккаунт создан. Теперь войдите');
+      setIsLoginMode(true);
     } catch (error) {
       Alert.alert('Ошибка', error instanceof Error ? error.message : 'Не удалось зарегистрироваться');
     } finally {
@@ -76,80 +96,118 @@ export default function LoginScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={styles.title}>{isLoginMode ? 'Вход' : 'Регистрация'}</Text>
 
       {!isLoginMode && (
         <>
           <TextInput
-            style={styles.input}
+            style={[styles.input, { backgroundColor: inputBackgroundColor, color: textColor, borderColor: inputBorderColor }]}
             placeholder="Email"
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
             keyboardType="email-address"
             editable={!loading}
+            placeholderTextColor={inputBorderColor}
           />
           <TextInput
-            style={styles.input}
+            style={[styles.input, { backgroundColor: inputBackgroundColor, color: textColor, borderColor: inputBorderColor }]}
             placeholder="Имя пользователя"
             value={regUsername}
             onChangeText={setRegUsername}
             editable={!loading}
+            placeholderTextColor={inputBorderColor}
           />
           <TextInput
-            style={styles.input}
+            style={[styles.input, { backgroundColor: inputBackgroundColor, color: textColor, borderColor: inputBorderColor }]}
             placeholder="Пароль"
             value={regPassword}
             onChangeText={setRegPassword}
             secureTextEntry
             editable={!loading}
+            placeholderTextColor={inputBorderColor}
           />
-          {Platform.OS === 'ios' ? (
-            <Picker
-              selectedValue={ageCategoryId}
-              onValueChange={setAgeCategoryId}
-              style={styles.picker}
-              enabled={!loading}
+          <TouchableOpacity
+            style={[styles.input, styles.pickerInput, { backgroundColor: inputBackgroundColor, borderColor: inputBorderColor }]}
+            onPress={() => setAgePickerVisible(true)}
+            disabled={loading}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.pickerInputText, { color: textColor }]}>
+              {AGE_CATEGORIES.find((cat) => cat.id === ageCategoryId)?.label}
+            </Text>
+            <Text style={[styles.pickerArrow, { color: textColor }]}>▼</Text>
+          </TouchableOpacity>
+
+          <Modal
+            visible={agePickerVisible}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setAgePickerVisible(false)}
+          >
+            <TouchableOpacity
+              style={styles.modalOverlay}
+              activeOpacity={1}
+              onPress={() => setAgePickerVisible(false)}
             >
-              {AGE_CATEGORIES.map((cat) => (
-                <Picker.Item key={cat.id} label={cat.label} value={cat.id} />
-              ))}
-            </Picker>
-          ) : (
-            <View style={styles.pickerContainer}>
-              <Picker
-                selectedValue={ageCategoryId}
-                onValueChange={setAgeCategoryId}
-                style={styles.picker}
-                enabled={!loading}
-              >
-                {AGE_CATEGORIES.map((cat) => (
-                  <Picker.Item key={cat.id} label={cat.label} value={cat.id} />
-                ))}
-              </Picker>
-            </View>
-          )}
+              <View style={[styles.modalContent, { backgroundColor: inputBackgroundColor }]}>
+                <FlatList
+                  data={AGE_CATEGORIES}
+                  keyExtractor={(item) => item.id.toString()}
+                  renderItem={({ item }) => (
+                    <TouchableOpacity
+                      style={[
+                        styles.pickerItem,
+                        { borderBottomColor: inputBorderColor },
+                        ageCategoryId === item.id && { backgroundColor: selectedItemBg },
+                      ]}
+                      onPress={() => {
+                        setAgeCategoryId(item.id);
+                        setAgePickerVisible(false);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.pickerItemText,
+                          { color: textColor },
+                          ageCategoryId === item.id && { color: selectedItemText },
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                />
+              </View>
+            </TouchableOpacity>
+          </Modal>
         </>
       )}
 
       {isLoginMode && (
         <>
           <TextInput
-            style={styles.input}
-            placeholder="Логин"
-            value={username}
-            onChangeText={setUsername}
+            style={[styles.input, { backgroundColor: inputBackgroundColor, color: textColor, borderColor: inputBorderColor }]}
+            placeholder="Email"
+            value={loginEmail}
+            onChangeText={setLoginEmail}
             autoCapitalize="none"
+            keyboardType="email-address"
             editable={!loading}
+            placeholderTextColor={inputBorderColor}
           />
           <TextInput
-            style={styles.input}
+            style={[styles.input, { backgroundColor: inputBackgroundColor, color: textColor, borderColor: inputBorderColor }]}
             placeholder="Пароль"
             value={password}
             onChangeText={setPassword}
             secureTextEntry
             editable={!loading}
+            placeholderTextColor={inputBorderColor}
           />
         </>
       )}
@@ -179,7 +237,7 @@ export default function LoginScreen() {
             : 'Уже есть аккаунт? Войти'}
         </Text>
       </TouchableOpacity>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -199,16 +257,45 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 50,
     borderWidth: 1,
-    borderColor: '#ccc',
     borderRadius: 8,
     paddingHorizontal: 15,
     marginBottom: 15,
     fontSize: 16,
   },
+  pickerInput: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  pickerInputText: {
+    fontSize: 16,
+  },
+  pickerArrow: {
+    fontSize: 12,
+    marginRight: 5,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    width: '85%',
+    maxHeight: 300,
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  pickerItem: {
+    padding: 15,
+    borderBottomWidth: 1,
+  },
+  pickerItemText: {
+    fontSize: 16,
+  },
   pickerContainer: {
     width: '100%',
     borderWidth: 1,
-    borderColor: '#ccc',
     borderRadius: 8,
     marginBottom: 15,
     overflow: 'hidden',
