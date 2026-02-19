@@ -81,3 +81,8 @@ coverage
 .vscode
 
 *.tsbuildinfo
+
+# qwen
+.qwenignore
+package-lock.json
+QWEN.md
