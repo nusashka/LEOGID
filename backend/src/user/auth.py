@@ -1,20 +1,66 @@
 from datetime import timezone, timedelta, datetime
-
+from fastapi import Response
 from pydantic import EmailStr
 from src.config import get_auth_data
-from jose import jwt
+from jose import ExpiredSignatureError, JWTError, jwt
 from passlib.context import CryptContext
 from src.user.dao import UserDAO
 
 pwd_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
 
-def create_token(data: str):
+def create_token(data: dict):
     to_encode = data.copy() 
-    expire = datetime.now(timezone.utc) + timedelta(days = 30)
+    expire = datetime.now(timezone.utc) + timedelta(minutes = 30)
     to_encode.update({"exp": expire})
     auth_data = get_auth_data()
     encode_jwt = jwt.encode(to_encode, key=auth_data['secret_key'], algorithm=auth_data['algorithm'])
     return encode_jwt
+
+def create_refresh_token(data: dict) -> str:
+    #Создает refresh token
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + timedelta(days=30)  # 30 дней
+    to_encode.update({
+        "exp": expire,
+        "type": "refresh"
+    })
+    auth_data = get_auth_data()
+    encode_jwt = jwt.encode(to_encode, key=auth_data['secret_key'], algorithm=auth_data['algorithm'])
+    return encode_jwt
+
+def verify_token(token: str, token_type: str = None):
+    try:
+        auth_data = get_auth_data()
+        payload = jwt.decode(token, key=auth_data['secret_key'], algorithms=auth_data['algorithm'])
+        
+        if token_type and payload.get('type') != token_type:
+            return None
+            
+        return payload
+    except JWTError:
+        return None
+    except ExpiredSignatureError:
+        return None
+    
+def set_tokens(access_token, refresh_token, response: Response):
+    
+    print(access_token, refresh_token)
+    response.set_cookie(
+        key='access_user_token', 
+        value=access_token, 
+        httponly=True, secure=True, 
+        samesite='None', 
+        max_age=900
+    )
+    response.set_cookie(
+        key='refresh_token', 
+        value=refresh_token, 
+        httponly=True, 
+        secure = True, 
+        samesite='None', 
+        max_age=2592000
+    )
+    return response
 
 def get_pass_hashed(password: str):
     return pwd_context.hash(password)
