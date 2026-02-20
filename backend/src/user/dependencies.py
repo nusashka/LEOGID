@@ -1,4 +1,4 @@
-from fastapi import Depends, Request, WebSocket, WebSocketDisconnect, status
+from fastapi import Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from src.exceptions import TokenNoFoundException, NoJwtException, TokenExpiredException, NoUserIdException, NoUserException
 from src.user.auth import get_auth_data
@@ -14,6 +14,16 @@ async def get_token(request: Request, credentials: HTTPAuthorizationCredentials 
         return credentials.credentials
 
     token = request.cookies.get("access_user_token")
+    if token:
+        return token
+    
+    raise TokenNoFoundException
+
+async def get_refresh_token(request: Request, credentials: HTTPAuthorizationCredentials = Depends(security)):
+    if credentials:
+        return credentials.credentials
+
+    token = request.cookies.get("refresh_token")
     if token:
         return token
     
