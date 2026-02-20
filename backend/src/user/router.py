@@ -20,6 +20,10 @@ async def auth_user(user_data: SUserAuth, response: Response, request: Request) 
     auth_data = await UserLogic.auth(user_data=user_data, response = response, request = request)
     return auth_data
 
+@router.post("/guest")
+async def auth_guest(response: Response) -> dict:
+    return await UserLogic.as_guest(response=response)
+
 @router.get("/check/")
 async def check_user(user: str = Depends(get_current_user)):
     if user:
@@ -33,7 +37,6 @@ async def logout_user(request: Request, response: Response, user: dict = Depends
 
 @router.post("/refresh/")
 async def refresh_token(
-    request: Request,
     response: Response,
     refresh_token: str = Depends(get_refresh_token)
 ) -> dict:    

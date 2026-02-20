@@ -1,6 +1,6 @@
 from fastapi import Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from src.exceptions import TokenNoFoundException, NoJwtException, TokenExpiredException, NoUserIdException, NoUserException
+from src.exceptions import TokenNoFoundException, NoJwtException, TokenExpiredException, NoUserIdException, NoUserException, ForbiddenException
 from src.user.auth import get_auth_data
 from jose import jwt, JWTError
 from datetime import datetime, timezone
@@ -41,14 +41,27 @@ async def get_current_user(token: str = Depends(get_token)):
     if not expire or expire_time < datetime.now(timezone.utc):
         raise TokenExpiredException
     
+    if payload.get('is_guest'):
+        raise ForbiddenException
+    
     user_id: str = payload.get('sub')
     if not user_id:
         raise NoUserIdException
-    
-    if payload.get('is_guest'):
-        return {"name": "Guest", "is_guest": True}
     
     user = await UserDAO.get_one_or_none_by_id(id = int(user_id))
     if not user:
         raise NoUserException
     return user
+
+async def get_guest_or_user(token: str = Depends(get_token)):
+    try:
+        auth_data = get_auth_data()
+        payload = jwt.decode(token, key=auth_data['secret_key'], algorithms=auth_data['algorithm'])
+    except JWTError:
+        raise NoJwtException
+    
+    if not payload.get('is_guest'):
+            return await get_current_user(token)    
+        
+    return {"name": 'Guest', 'is_guest': True}
+        
