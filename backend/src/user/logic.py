@@ -4,7 +4,7 @@ from src.user.dao import UserDAO
 from src.exceptions import UserAlreadyExistsException, IncorrectEmailOrPasswordException
 from src.user.auth import get_pass_hashed, authenticate_user, create_token, create_refresh_token, verify_token
 from src.userSessions.logic import UserSessionLogic
-from src.user.auth import set_tokens
+from src.user.auth import set_token
 
 
 class UserLogic(UserDAO):
@@ -32,7 +32,8 @@ class UserLogic(UserDAO):
         access_token = create_token({'sub': str(user.id)})
         refresh_token = create_refresh_token({'sub': str(user.id)})
          
-        set_tokens(access_token=access_token, refresh_token=refresh_token, response=response)
+        set_token(token=access_token, name='access_user_token', response=response)
+        set_token(token=refresh_token, name='refresh_token', response=response)
             
         device_info = request.headers.get('user-agent', 'Unknown device')
         session_data = UserSessionCreate(
@@ -86,7 +87,8 @@ class UserLogic(UserDAO):
             session_data=UserSessionUpdate(refresh_token=new_refresh_token)
         )
         
-        set_tokens(access_token=new_access_token, refresh_token=new_refresh_token, response=response)
+        set_token(token=new_access_token, name='access_user_token', response=response)
+        set_token(token=new_refresh_token, name='refresh_token', response=response)
         
         return {
             'ok': True,
@@ -119,5 +121,12 @@ class UserLogic(UserDAO):
         
         return {"message": "Выход выполнен успешно"}
     
-    async def as_guest(cls) -> dict:
-        ...
+    async def as_guest(response: Response) -> dict:
+        guest_token = create_token({"isGuest": True})
+        set_token(token=guest_token, name='guest_token', response=response)
+        
+        return {
+            'ok': True,
+            'guest_token': guest_token,
+            'message': 'Добавлен токен для гостя'
+        }

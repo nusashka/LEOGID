@@ -9,8 +9,8 @@ from src.user.dao import UserDAO
 pwd_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
 
 def create_token(data: dict):
-    to_encode = data.copy() 
-    expire = datetime.now(timezone.utc) + timedelta(minutes = 30)
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + timedelta(minutes = 60)
     to_encode.update({"exp": expire})
     auth_data = get_auth_data()
     encode_jwt = jwt.encode(to_encode, key=auth_data['secret_key'], algorithm=auth_data['algorithm'])
@@ -42,23 +42,14 @@ def verify_token(token: str, token_type: str = None):
     except ExpiredSignatureError:
         return None
     
-def set_tokens(access_token, refresh_token, response: Response):
+def set_token(token, name: str, response: Response):
     
-    print(access_token, refresh_token)
     response.set_cookie(
-        key='access_user_token', 
-        value=access_token, 
+        key=name,
+        value=token, 
         httponly=True, secure=True, 
         samesite='None', 
         max_age=900
-    )
-    response.set_cookie(
-        key='refresh_token', 
-        value=refresh_token, 
-        httponly=True, 
-        secure = True, 
-        samesite='None', 
-        max_age=2592000
     )
     return response
 

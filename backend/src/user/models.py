@@ -12,7 +12,6 @@ class User(Base):
     username: Mapped[str_not_null]
     role: Mapped[str_not_null] = mapped_column(server_default=text('user'))
     age_category_id: Mapped[str | None] = mapped_column(ForeignKey('agecategories.id'))
-    is_guest: Mapped[bool] = mapped_column(server_default=text('false'), nullable=False)
     email_verified: Mapped[bool] = mapped_column(server_default=text("false"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     last_active_at: Mapped[datetime | None]
