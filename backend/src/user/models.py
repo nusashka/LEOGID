@@ -1,8 +1,9 @@
 from src.database import Base, int_pk, str_uniq, str_not_null
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import ForeignKey, DateTime, func, Boolean, text
+from sqlalchemy import ForeignKey, DateTime, func, text
 from datetime import datetime
 from src.classifiers.models import AgeCategory
+from src.userSessions.model import UserSession
 
 class User(Base):    
     id: Mapped[int_pk]
@@ -18,6 +19,7 @@ class User(Base):
     
     age_category: Mapped["AgeCategory"] = relationship(back_populates="users")
     devices: Mapped['UserDevice'] = relationship(back_populates='user')
+    sessions: Mapped[list['UserSession']] = relationship(back_populates='user', cascade="all, delete-orphan")
     
 class UserDevice(Base):
     id: Mapped[int_pk]
