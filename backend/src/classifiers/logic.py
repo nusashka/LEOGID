@@ -6,7 +6,6 @@ from src.exceptions import ForbiddenException
 
 
 class ClassifierLogic(ClassifierDAO):
-
     @classmethod
     @with_session
     async def create(cls, session, user: str, **values):
@@ -45,7 +44,6 @@ class ClassifierLogic(ClassifierDAO):
             )
 
         return await cls.update(id=id, **values)
-
     
     @classmethod
     async def delete_classifier(cls, user: str, id: int):

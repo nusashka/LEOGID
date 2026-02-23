@@ -1,0 +1,27 @@
+from sqlalchemy import JSON, ForeignKey
+from sqlalchemy.orm import relationship, Mapped, mapped_column
+from src.database import Base, int_pk
+from src.classifiers.models import City, Street, House
+
+
+class Zoo(Base):
+    id: Mapped[int_pk]
+    name: Mapped[str]
+    phone_num: Mapped[str]
+    contact_info: Mapped[dict | None] = mapped_column(JSON)
+    description: Mapped[str | None]
+    city_id: Mapped[int] = mapped_column(ForeignKey('cities.id', ondelete="CASCADE"))
+    street_id: Mapped[int] = mapped_column(ForeignKey('streets.id', ondelete="CASCADE"))
+    house_id: Mapped[int] = mapped_column(ForeignKey('houses.id', ondelete="CASCADE"))
+    icon_filename: Mapped[str | None]
+    
+    city: Mapped['City'] = relationship('City')
+    street: Mapped['Street'] = relationship('Street')
+    house: Mapped['House'] = relationship('House')
+    
+    @property
+    def icon_url(self):
+        # Удобное свойство, которое вернет полный URL до иконки
+        if self.icon_filename:
+            return f"/uploads/icons/{self.icon_filename}"
+        return None
