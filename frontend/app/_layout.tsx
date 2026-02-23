@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 
 import { useColorScheme } from '@/components/useColorScheme';
-import { isAuthenticated } from '@/api/auth';
+import { isAuthenticated, getToken, getRefreshToken } from '@/api/auth';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -53,7 +53,12 @@ function RootLayoutNav() {
 
   const checkAuth = async () => {
     const auth = await isAuthenticated();
-    setIsAuth(auth);
+    if (!auth) {
+      const refreshToken = await getRefreshToken();
+      setIsAuth(!!refreshToken);
+    } else {
+      setIsAuth(auth);
+    }
   };
 
   if (isAuth === null) {

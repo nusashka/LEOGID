@@ -16,10 +16,14 @@ export interface RegisterRequest {
 
 export interface AuthResponse {
   access_token: string;
+  refresh_token: string;
+  session_id: number;
   token_type: string;
 }
 
-const TOKEN_KEY = 'access_token';
+const ACCESS_TOKEN_KEY = 'access_token';
+const REFRESH_TOKEN_KEY = 'refresh_token';
+const SESSION_ID_KEY = 'session_id';
 
 const isWeb = typeof window !== 'undefined' && window.location;
 
@@ -75,13 +79,13 @@ const VALIDATION_ERROR_TRANSLATIONS: Record<string, string> = {
 
 function translateError(msg: string): string {
   const msgLower = msg.toLowerCase();
-  
+
   for (const [key, translation] of Object.entries(VALIDATION_ERROR_TRANSLATIONS)) {
     if (key.replace(/_/g, ' ') === msgLower || key === msgLower) {
       return translation;
     }
   }
-  
+
   if (msgLower.includes('value is not a valid email address')) {
     return 'Некорректный email адрес';
   }
@@ -103,7 +107,7 @@ function translateError(msg: string): string {
   if (msgLower.includes('unknown error')) {
     return 'Неизвестная ошибка';
   }
-  
+
   return msg;
 }
 
@@ -159,6 +163,8 @@ export async function login(data: LoginRequest): Promise<AuthResponse> {
   const result = await response.json();
   return {
     access_token: result.access_token,
+    refresh_token: result.refresh_token,
+    session_id: result.session_id,
     token_type: 'bearer',
   };
 }
@@ -178,31 +184,130 @@ export async function register(data: RegisterRequest): Promise<void> {
   }
 }
 
+export interface GuestAuthResponse {
+  ok: boolean;
+  guest_token: string;
+  message: string;
+}
+
+export async function guestLogin(): Promise<GuestAuthResponse> {
+  const response = await fetch(`${API_URL}/user/guest`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(formatError(error));
+  }
+
+  return response.json();
+}
+
+export async function saveGuestAuthData(token: string): Promise<void> {
+  await saveToken(token);
+}
+
 export async function saveToken(token: string): Promise<void> {
   if (isWeb) {
-    await AsyncStorage.setItem(TOKEN_KEY, token);
+    await AsyncStorage.setItem(ACCESS_TOKEN_KEY, token);
   } else {
-    await SecureStore.setItemAsync(TOKEN_KEY, token);
+    await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, token);
   }
+}
+
+export async function saveRefreshToken(token: string): Promise<void> {
+  if (isWeb) {
+    await AsyncStorage.setItem(REFRESH_TOKEN_KEY, token);
+  } else {
+    await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, token);
+  }
+}
+
+export async function saveSessionId(id: number): Promise<void> {
+  if (isWeb) {
+    await AsyncStorage.setItem(SESSION_ID_KEY, id.toString());
+  } else {
+    await SecureStore.setItemAsync(SESSION_ID_KEY, id.toString());
+  }
+}
+
+export async function saveAuthData(token: string, refreshToken: string, sessionId: number): Promise<void> {
+  await saveToken(token);
+  await saveRefreshToken(refreshToken);
+  await saveSessionId(sessionId);
 }
 
 export async function getToken(): Promise<string | null> {
   if (isWeb) {
-    return AsyncStorage.getItem(TOKEN_KEY);
+    return AsyncStorage.getItem(ACCESS_TOKEN_KEY);
   } else {
-    return await SecureStore.getItemAsync(TOKEN_KEY);
+    return await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
+  }
+}
+
+export async function getRefreshToken(): Promise<string | null> {
+  if (isWeb) {
+    return AsyncStorage.getItem(REFRESH_TOKEN_KEY);
+  } else {
+    return await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
+  }
+}
+
+export async function getSessionId(): Promise<number | null> {
+  if (isWeb) {
+    const id = await AsyncStorage.getItem(SESSION_ID_KEY);
+    return id ? parseInt(id, 10) : null;
+  } else {
+    const id = await SecureStore.getItemAsync(SESSION_ID_KEY);
+    return id ? parseInt(id, 10) : null;
   }
 }
 
 export async function removeToken(): Promise<void> {
   if (isWeb) {
-    await AsyncStorage.removeItem(TOKEN_KEY);
+    await AsyncStorage.removeItem(ACCESS_TOKEN_KEY);
+    await AsyncStorage.removeItem(REFRESH_TOKEN_KEY);
+    await AsyncStorage.removeItem(SESSION_ID_KEY);
   } else {
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
+    await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
+    await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+    await SecureStore.deleteItemAsync(SESSION_ID_KEY);
   }
 }
 
 export async function isAuthenticated(): Promise<boolean> {
   const token = await getToken();
   return token !== null;
+}
+
+export interface RefreshSessionResponse {
+  access_token: string;
+  refresh_token: string;
+}
+
+export async function refreshSession(sessionId: number, refreshToken: string): Promise<RefreshSessionResponse> {
+  const response = await fetch(`${API_URL}/sessions/${sessionId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${refreshToken}`,
+    },
+    body: JSON.stringify({
+      refresh_token: refreshToken,
+    }),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(formatError(error));
+  }
+
+  const result = await response.json();
+  return {
+    access_token: result.access_token,
+    refresh_token: result.refresh_token,
+  };
 }

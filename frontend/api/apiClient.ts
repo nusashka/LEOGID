@@ -1,0 +1,124 @@
+import { getToken, getRefreshToken, getSessionId, saveAuthData, removeToken } from '@/api/auth';
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
+
+let isRefreshing = false;
+let failedQueue: Array<{
+  resolve: (value: string) => void;
+  reject: (reason?: any) => void;
+}> = [];
+
+const processQueue = (error: Error | null, token: string | null = null) => {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token!);
+    }
+  });
+
+  failedQueue = [];
+};
+
+async function refreshAccessToken(): Promise<string> {
+  const refreshToken = await getRefreshToken();
+  const sessionId = await getSessionId();
+
+  if (!refreshToken || sessionId === null) {
+    throw new Error('No refresh token or session ID available');
+  }
+
+  const response = await fetch(`${API_URL}/sessions/${sessionId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${refreshToken}`,
+    },
+    body: JSON.stringify({
+      refresh_token: refreshToken,
+    }),
+  });
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      await removeToken();
+      throw new Error('Session expired. Please login again.');
+    }
+    const error = await response.json();
+    throw new Error(error.detail || 'Failed to refresh token');
+  }
+
+  const result = await response.json();
+  await saveAuthData(result.access_token, result.refresh_token, sessionId);
+  return result.access_token;
+}
+
+export async function apiRequest<T = any>(
+  endpoint: string,
+  options: RequestInit & { skipAuth?: boolean } = {}
+): Promise<T> {
+  const { skipAuth, ...fetchOptions } = options;
+
+  let token = !skipAuth ? await getToken() : null;
+
+  const makeRequest = async (authToken: string | null): Promise<T> => {
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+      ...(authToken && { 'Authorization': `Bearer ${authToken}` }),
+      ...fetchOptions.headers,
+    };
+
+    const response = await fetch(`${API_URL}${endpoint}`, {
+      ...fetchOptions,
+      headers,
+    });
+
+    if (response.status === 401 && !skipAuth) {
+      if (isRefreshing) {
+        throw new Error('Token refresh in progress');
+      }
+
+      isRefreshing = true;
+
+      try {
+        const newToken = await refreshAccessToken();
+        processQueue(null, newToken);
+
+        const retryHeaders: HeadersInit = {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${newToken}`,
+          ...fetchOptions.headers,
+        };
+
+        const retryResponse = await fetch(`${API_URL}${endpoint}`, {
+          ...fetchOptions,
+          headers: retryHeaders,
+        });
+
+        if (!retryResponse.ok) {
+          const error = await retryResponse.json();
+          throw new Error(error.detail || 'Request failed after token refresh');
+        }
+
+        return retryResponse.json();
+      } catch (refreshError) {
+        processQueue(refreshError as Error, null);
+        await removeToken();
+        throw refreshError;
+      } finally {
+        isRefreshing = false;
+      }
+    }
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.detail || 'Request failed');
+    }
+
+    return response.json();
+  };
+
+  return makeRequest(token);
+}
+
+export default apiRequest;
