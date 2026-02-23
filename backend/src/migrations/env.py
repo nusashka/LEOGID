@@ -8,8 +8,9 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from alembic import context
 
 from src.database import Base, DATABASE_URL
-from src.classifiers.models import AgeCategory
+from src.classifiers.models import AgeCategory, City, Street, House
 from src.user.models import User
+from src.zoo.model import Zoo
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
