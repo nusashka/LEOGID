@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 
 import { Text, View, useThemeColor } from '@/components/Themed';
-import { login, register, saveToken } from '@/api/auth';
+import { login, register, saveAuthData } from '@/api/auth';
 import { useRouter } from 'expo-router';
 
 const AGE_CATEGORIES = [
@@ -55,7 +55,7 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const response = await login({ email: loginEmail, password });
-      await saveToken(response.access_token);
+      await saveAuthData(response.access_token, response.refresh_token, response.session_id);
       router.replace('/(tabs)');
     } catch (error) {
       Alert.alert('Ошибка', error instanceof Error ? error.message : 'Не удалось войти');
