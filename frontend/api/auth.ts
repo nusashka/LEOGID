@@ -79,13 +79,13 @@ const VALIDATION_ERROR_TRANSLATIONS: Record<string, string> = {
 
 function translateError(msg: string): string {
   const msgLower = msg.toLowerCase();
-  
+
   for (const [key, translation] of Object.entries(VALIDATION_ERROR_TRANSLATIONS)) {
     if (key.replace(/_/g, ' ') === msgLower || key === msgLower) {
       return translation;
     }
   }
-  
+
   if (msgLower.includes('value is not a valid email address')) {
     return 'Некорректный email адрес';
   }
@@ -107,7 +107,7 @@ function translateError(msg: string): string {
   if (msgLower.includes('unknown error')) {
     return 'Неизвестная ошибка';
   }
-  
+
   return msg;
 }
 
@@ -182,6 +182,32 @@ export async function register(data: RegisterRequest): Promise<void> {
     const error = await response.json();
     throw new Error(formatError(error));
   }
+}
+
+export interface GuestAuthResponse {
+  ok: boolean;
+  guest_token: string;
+  message: string;
+}
+
+export async function guestLogin(): Promise<GuestAuthResponse> {
+  const response = await fetch(`${API_URL}/user/guest`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(formatError(error));
+  }
+
+  return response.json();
+}
+
+export async function saveGuestAuthData(token: string): Promise<void> {
+  await saveToken(token);
 }
 
 export async function saveToken(token: string): Promise<void> {

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 
 import { Text, View, useThemeColor } from '@/components/Themed';
-import { login, register, saveAuthData } from '@/api/auth';
+import { login, register, saveAuthData, guestLogin, saveGuestAuthData } from '@/api/auth';
 import { useRouter } from 'expo-router';
 
 const AGE_CATEGORIES = [
@@ -26,6 +26,7 @@ export default function LoginScreen() {
   const router = useRouter();
   const [isLoginMode, setIsLoginMode] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [guestLoading, setGuestLoading] = useState(false);
 
   // Theme colors
   const textColor = useThemeColor({}, 'text');
@@ -92,6 +93,19 @@ export default function LoginScreen() {
       Alert.alert('Ошибка', error instanceof Error ? error.message : 'Не удалось зарегистрироваться');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGuestLogin = async () => {
+    setGuestLoading(true);
+    try {
+      const response = await guestLogin();
+      await saveGuestAuthData(response.guest_token);
+      router.replace('/(tabs)');
+    } catch (error) {
+      Alert.alert('Ошибка', error instanceof Error ? error.message : 'Не удалось войти как гость');
+    } finally {
+      setGuestLoading(false);
     }
   };
 
@@ -229,13 +243,25 @@ export default function LoginScreen() {
       <TouchableOpacity
         style={styles.switchButton}
         onPress={() => setIsLoginMode(!isLoginMode)}
-        disabled={loading}
+        disabled={loading || guestLoading}
       >
         <Text style={styles.switchButtonText}>
           {isLoginMode
             ? 'Нет аккаунта? Зарегистрироваться'
             : 'Уже есть аккаунт? Войти'}
         </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[styles.guestButton, guestLoading && styles.guestButtonDisabled]}
+        onPress={handleGuestLogin}
+        disabled={loading || guestLoading}
+      >
+        {guestLoading ? (
+          <ActivityIndicator color="#2f95dc" />
+        ) : (
+          <Text style={styles.guestButtonText}>Войти как гость</Text>
+        )}
       </TouchableOpacity>
     </ScrollView>
   );
@@ -327,5 +353,24 @@ const styles = StyleSheet.create({
   switchButtonText: {
     color: '#2f95dc',
     fontSize: 16,
+  },
+  guestButton: {
+    width: '100%',
+    height: 50,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#2f95dc',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 20,
+    backgroundColor: 'transparent',
+  },
+  guestButtonDisabled: {
+    borderColor: '#99c9e6',
+  },
+  guestButtonText: {
+    color: '#2f95dc',
+    fontSize: 18,
+    fontWeight: 'bold',
   },
 });
