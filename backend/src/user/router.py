@@ -1,8 +1,7 @@
-from fastapi import APIRouter, Depends, Response
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, Response, Request
 from src.user.schemas import SUserRegisterValidate, SUserAuth, SUser
 from src.user.logic import UserLogic
-from src.user.dependencies import get_current_user
+from src.user.dependencies import get_current_user, get_refresh_token
 
 
 router = APIRouter(prefix='/user', tags=['Auth'])
@@ -17,15 +16,13 @@ async def get_user(user: str = Depends(get_current_user)):
     return user
 
 @router.post("/login/")
-async def auth_user(response: Response, user_data: SUserAuth) -> dict:
-    access_token = await UserLogic.auth(user_data)
-    response = JSONResponse(content={
-        'ok': True,
-        'access_token': access_token,
-        'message': "Авторизация успешна!"   
-    })
-    response.set_cookie(key='access_user_token', value=access_token, httponly=True, secure=True, samesite='None', max_age=3600)
-    return response
+async def auth_user(user_data: SUserAuth, response: Response, request: Request) -> dict:
+    auth_data = await UserLogic.auth(user_data=user_data, response = response, request = request)
+    return auth_data
+
+@router.post("/guest")
+async def auth_guest(response: Response) -> dict:
+    return await UserLogic.as_guest(response=response)
 
 @router.get("/check/")
 async def check_user(user: str = Depends(get_current_user)):
@@ -35,12 +32,12 @@ async def check_user(user: str = Depends(get_current_user)):
         return {"ok": False}
 
 @router.post("/logout/")
-async def logout_user(response: Response):
-    response = JSONResponse(content={"message": "Пользователь успешно вышел из системы!"})
-    response.delete_cookie(
-        key="access_user_token",
-        path="/",
-        secure=True,
-        samesite="None"
-    )
-    return response
+async def logout_user(request: Request, response: Response, user: dict = Depends(get_current_user)):
+    return await UserLogic.logout(request, response, user)
+
+@router.post("/refresh/")
+async def refresh_token(
+    response: Response,
+    refresh_token: str = Depends(get_refresh_token)
+) -> dict:    
+    return await UserLogic.refresh_session(refresh_token, response)

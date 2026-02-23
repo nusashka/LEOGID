@@ -1,6 +1,11 @@
+from fastapi import HTTPException, Request, Response, status
+from src.userSessions.schemas import UserSessionCreate, UserSessionUpdate
 from src.user.dao import UserDAO
 from src.exceptions import UserAlreadyExistsException, IncorrectEmailOrPasswordException
-from src.user.auth import get_pass_hashed, authenticate_user, create_token
+from src.user.auth import get_pass_hashed, authenticate_user, create_token, create_refresh_token, verify_token
+from src.userSessions.logic import UserSessionLogic
+from src.user.auth import set_token
+
 
 class UserLogic(UserDAO):
     @classmethod
@@ -19,14 +24,109 @@ class UserLogic(UserDAO):
         )
         return new_user
 
-    async def auth(user_data) -> dict:
-        check = await authenticate_user(**user_data.model_dump())
-        if check is None:
+    async def auth(user_data: str, response: Response, request: Request) -> dict:
+        user = await authenticate_user(**user_data.model_dump())
+        if user is None:
             raise IncorrectEmailOrPasswordException
-        return create_token({'sub': str(check.id)})
-    
-    async def as_guest(cls) -> dict:
-        guest = await cls.add(
-            username = "guest",
-            is_guest = True
+        
+        access_token = create_token({'sub': str(user.id)})
+        refresh_token = create_refresh_token({'sub': str(user.id)})
+         
+        set_token(token=access_token, name='access_user_token', response=response)
+        set_token(token=refresh_token, name='refresh_token', response=response)
+            
+        device_info = request.headers.get('user-agent', 'Unknown device')
+        session_data = UserSessionCreate(
+            device_info=device_info,
+            refresh_token=refresh_token
         )
+        session = await UserSessionLogic.create_session(
+            user_id=user.id,
+            session_data=session_data
+        )
+        
+        return {
+            'ok': True,
+            'access_token': access_token,
+            'refresh_token': refresh_token,
+            'session_id': session.id,
+            'user': {
+                'id': user.id,
+                'email': user.email,
+                'username': user.username
+            },
+            'message': 'Авторизация успешна'
+        }
+    
+    @classmethod
+    async def refresh_session(cls, refresh_token: str, response: Response) -> dict:
+        #Обновление токенов доступа и обновления
+        payload = verify_token(refresh_token, token_type="refresh")
+        if not payload:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Недействительный refresh token"
+            )
+        
+        user_id = int(payload.get('sub'))
+        
+        session = await UserSessionLogic.get_one_or_none(refresh_token=refresh_token, user_id=user_id)
+        
+        if not session:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Сессия не найдена"
+            )
+        
+        new_access_token = create_token({'sub': str(user_id)})
+        new_refresh_token = create_refresh_token({'sub': str(user_id)})
+        
+        await UserSessionLogic.update_session(
+            session_id=session.id,
+            user_id=user_id,
+            session_data=UserSessionUpdate(refresh_token=new_refresh_token)
+        )
+        
+        set_token(token=new_access_token, name='access_user_token', response=response)
+        set_token(token=new_refresh_token, name='refresh_token', response=response)
+        
+        return {
+            'ok': True,
+            'access_token': new_access_token,
+            'refresh_token': new_refresh_token,
+            'message': 'Токены обновлены'
+        }
+        
+    async def logout(request: Request, response: Response, user: str):
+        # Удаляем текущую сессию из БД
+        refresh_token = request.cookies.get('refresh_token')
+        if refresh_token:
+            session = await UserSessionLogic.get_one_or_none(refresh_token=refresh_token)
+            if session:
+                await UserSessionLogic.delete_session(session.id, user.id)
+        
+        # Удаляем куки
+        response.delete_cookie(
+            key="access_user_token",
+            path="/",
+            secure=True,
+            samesite="None"
+        )
+        response.delete_cookie(
+            key="refresh_token",
+            path="/",
+            secure=True,
+            samesite="None"
+        )
+        
+        return {"message": "Выход выполнен успешно"}
+    
+    async def as_guest(response: Response) -> dict:
+        guest_token = create_token({"isGuest": True})
+        set_token(token=guest_token, name='guest_token', response=response)
+        
+        return {
+            'ok': True,
+            'guest_token': guest_token,
+            'message': 'Добавлен токен для гостя'
+        }
