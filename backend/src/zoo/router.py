@@ -15,20 +15,27 @@ async def get_zoos(filters: RBZoo = Depends(), user: str = Depends(get_guest_or_
 async def get_zoo_by_id(id: int = Path(..., gt=0), user: str = Depends(get_guest_or_user)):
     return await ZooLogic.get_zoo_by_id(id=id)
 
-@router.post("/", summary="Добавить зоопарк", response_model=AddZoo)
-async def add_zoo(form_data: AddZoo, user: str = Depends(get_current_admin)):
-    return await ZooLogic.add(**form_data.model_dump())
+@router.post("/", summary="Добавить зоопарк", response_model=GetZoo)
+async def add_zoo(form_data: AddZoo = Depends(AddZoo.as_form), file: UploadFile = File(None), user: str = Depends(get_current_admin)):
+    return await ZooLogic.add_zoo(zoo_data = form_data, icon=file)
 
 @router.delete("/{id}", summary="Удалить зоопарк")
 async def delete_zoo(id: int = Path(..., gt=0), user: str = Depends(get_current_admin)):
+    zoo = await ZooLogic.get_one_by_id(id=id)
+    if zoo and zoo.icon_filename:
+        await ZooLogic.delete_icon(id=id)
+    
     await ZooLogic.delete(id=id)
-    return {"message": f"Зоопарк с id={id} удалено"}
+    return {"message": f"Зоопарк с id={id} удален"}
 
-@router.put("/{id}", summary="Обновить зоопарк", response_model=UpdateZoo)
-async def update_zoo(zoo: UpdateZoo, id: int = Path(..., gt=0), user: str = Depends(get_current_admin)):
-    values = zoo.model_dump(exclude_unset=True)
-    await ZooLogic.update_zoo(id=id, **values)
-    return values
+@router.put("/{id}", summary="Обновить зоопарк с иконкой", response_model=GetZoo)
+async def update_zoo(
+    id: int = Path(..., gt=0),
+    form_data: UpdateZoo = Depends(UpdateZoo.as_form),
+    icon: UploadFile = File(None, description="Новая иконка зоопарка"),
+    user: str = Depends(get_current_admin)
+):
+    return await ZooLogic.update_zoo(id=id, update_data=form_data, icon=icon)
 
 @router.post("/{id}/icon", summary="Загрузить иконку", response_model=UploadIconResponse)
 async def upload_icon(
