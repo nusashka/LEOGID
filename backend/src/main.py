@@ -9,14 +9,17 @@ from src.exceptions import TokenExpiredException, TokenNoFoundException
 from src.user.router import router as users_router
 from src.classifiers.router import router as classifiers_router
 from src.zoo.router import router as zoo_router
+from src.animal.router import router as animal_router
 
 app = FastAPI(title='LEOGID')
 PORT = 9000
 HOST = "0.0.0.0"
 
 UPLOAD_DIR = "uploads"
-ICONS_DIR = f"{UPLOAD_DIR}/icons"
-Path(ICONS_DIR).mkdir(parents=True, exist_ok=True)
+ZOO_ICONS_DIR = f"{UPLOAD_DIR}/zoo_icons"
+Path(ZOO_ICONS_DIR).mkdir(parents=True, exist_ok=True)
+ANIMAL_ICONS_DIR = f"{UPLOAD_DIR}/animal_icons"
+Path(ANIMAL_ICONS_DIR).mkdir(parents=True, exist_ok=True)
 # Монтируем статические файлы
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
@@ -31,6 +34,7 @@ app.add_middleware(
 app.include_router(users_router)
 app.include_router(classifiers_router)
 app.include_router(zoo_router)
+app.include_router(animal_router)
 
 
 @app.exception_handler(TokenExpiredException)

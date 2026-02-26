@@ -18,6 +18,7 @@ class Zoo(Base):
     city: Mapped['City'] = relationship('City')
     street: Mapped['Street'] = relationship('Street')
     house: Mapped['House'] = relationship('House')
+    animals: Mapped['Animal'] = relationship("Animal", back_populates='zoo')
     
     @property
     def icon_url(self):
