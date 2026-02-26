@@ -13,7 +13,7 @@ class Zoo(Base):
     city_id: Mapped[int] = mapped_column(ForeignKey('cities.id', ondelete="CASCADE"))
     street_id: Mapped[int] = mapped_column(ForeignKey('streets.id', ondelete="CASCADE"))
     house_id: Mapped[int] = mapped_column(ForeignKey('houses.id', ondelete="CASCADE"))
-    icon_filename: Mapped[str | None]
+    icon_filepath: Mapped[str | None]
     
     city: Mapped['City'] = relationship('City')
     street: Mapped['Street'] = relationship('Street')
@@ -22,6 +22,6 @@ class Zoo(Base):
     @property
     def icon_url(self):
         # Удобное свойство, которое вернет полный URL до иконки
-        if self.icon_filename:
-            return f"/uploads/icons/{self.icon_filename}"
+        if self.icon_filepath:
+            return f"/uploads/icons/{self.icon_filepath}"
         return None
