@@ -32,8 +32,8 @@ class UserLogic(UserDAO):
         access_token = create_token({'sub': str(user.id)})
         refresh_token = create_refresh_token({'sub': str(user.id)})
          
-        set_token(token=access_token, name='access_user_token', response=response)
-        set_token(token=refresh_token, name='refresh_token', response=response)
+        set_token(token=access_token, name='access_user_token', response=response, max_age=1000)
+        set_token(token=refresh_token, name='refresh_token', response=response, max_age=2592000)
             
         device_info = request.headers.get('user-agent', 'Unknown device')
         session_data = UserSessionCreate(
@@ -87,8 +87,8 @@ class UserLogic(UserDAO):
             session_data=UserSessionUpdate(refresh_token=new_refresh_token)
         )
         
-        set_token(token=new_access_token, name='access_user_token', response=response)
-        set_token(token=new_refresh_token, name='refresh_token', response=response)
+        set_token(token=new_access_token, name='access_user_token', response=response, max_age=1000)
+        set_token(token=new_refresh_token, name='refresh_token', response=response, max_age=2592000)
         
         return {
             'ok': True,
