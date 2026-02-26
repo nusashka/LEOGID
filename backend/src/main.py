@@ -14,8 +14,11 @@ app = FastAPI(title='LEOGID')
 PORT = 9000
 HOST = "0.0.0.0"
 
-Path("uploads/icons").mkdir(parents=True, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+UPLOAD_DIR = "uploads"
+ICONS_DIR = f"{UPLOAD_DIR}/icons"
+Path(ICONS_DIR).mkdir(parents=True, exist_ok=True)
+# Монтируем статические файлы
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 app.add_middleware(
     CORSMiddleware,
