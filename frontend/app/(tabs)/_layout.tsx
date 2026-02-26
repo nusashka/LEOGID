@@ -29,8 +29,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Главная',
-          tabBarIcon: ({ color }) => <TabBarIcon name="code" color={color} />,
+          title: 'Зоопарки',
+          tabBarIcon: ({ color }) => <TabBarIcon name="paw" color={color} />,
           headerRight: () => (
             <Link href="/modal" asChild>
               <Pressable>
