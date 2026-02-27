@@ -41,7 +41,7 @@ def verify_token(token: str, token_type: str = None):
     except ExpiredSignatureError:
         return None
     
-def set_token(token, name: str, max_age: int, response: Response):
+def set_token(token, name: str, response: Response, max_age: int | None = None):
     response.set_cookie(
         key=name,
         value=token, 
