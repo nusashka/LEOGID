@@ -29,19 +29,19 @@ class Settings(BaseSettings):
     @property
     def UPLOAD_DIR_PATH(self) -> Path:
         # Полный путь к директории загрузок
-        return self.BASE_DIR / self.UPLOAD_DIR
+        return Path(self.UPLOAD_DIR)
     
     @property
     def ZOO_ICONS_PATH(self) -> Path:
         # Полный путь к директории иконок зоопарков
-        path = self.UPLOAD_DIR / self.ZOO_ICONS_DIR
+        path = self.UPLOAD_DIR_PATH / self.ZOO_ICONS_DIR
         path.mkdir(parents=True, exist_ok=True)
         return path
     
     @property
     def ANIMAL_ICONS_PATH(self) -> Path:
         # Полный путь к директории иконок животных
-        path = self.UPLOAD_DIR / self.ANIMAL_ICONS_DIR
+        path = self.UPLOAD_DIR_PATH / self.ANIMAL_ICONS_DIR
         path.mkdir(parents=True, exist_ok=True)
         return path
     
