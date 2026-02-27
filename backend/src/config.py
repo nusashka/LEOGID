@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     @property
     def UPLOAD_DIR_PATH(self) -> Path:
         # Полный путь к директории загрузок
-        return self.BASE_DIR / self.UPLOAD_DIR
+        return Path(self.UPLOAD_DIR)
     
     @property
     def ZOO_ICONS_PATH(self) -> Path:
