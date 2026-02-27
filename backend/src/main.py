@@ -5,6 +5,7 @@ from fastapi.exceptions import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import uvicorn
+from src.config import settings
 from src.exceptions import TokenExpiredException, TokenNoFoundException
 from src.user.router import router as users_router
 from src.classifiers.router import router as classifiers_router
@@ -15,13 +16,11 @@ app = FastAPI(title='LEOGID')
 PORT = 9000
 HOST = "0.0.0.0"
 
-UPLOAD_DIR = "uploads"
-ZOO_ICONS_DIR = f"{UPLOAD_DIR}/zoo_icons"
-Path(ZOO_ICONS_DIR).mkdir(parents=True, exist_ok=True)
-ANIMAL_ICONS_DIR = f"{UPLOAD_DIR}/animal_icons"
-Path(ANIMAL_ICONS_DIR).mkdir(parents=True, exist_ok=True)
+
+Path(settings.ZOO_ICONS_PATH).mkdir(parents=True, exist_ok=True)
+Path(settings.ANIMAL_ICONS_PATH).mkdir(parents=True, exist_ok=True)
 # Монтируем статические файлы
-app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
 
 app.add_middleware(
     CORSMiddleware,

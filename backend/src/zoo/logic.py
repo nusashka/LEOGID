@@ -6,7 +6,7 @@ from src.database import with_session
 from src.zoo.dao import ZooDAO
 from src.zoo.schemas import AddZoo, UpdateZoo
 from src.classifiers.models import City, Street, House
-from src.main import ANIMAL_ICONS_DIR
+from src.config import settings
 
 
 class ZooLogic(ZooDAO):
@@ -27,7 +27,7 @@ class ZooLogic(ZooDAO):
         else:
             icon_filepath = f"temp_{uuid.uuid4().hex}.{ext}"
         
-        file_path = ANIMAL_ICONS_DIR / icon_filepath
+        file_path = settings.ZOO_ICONS_PATH / icon_filepath
         try:
             with open(file_path, "wb") as buffer:
                 shutil.copyfileobj(icon.file, buffer)
@@ -47,7 +47,7 @@ class ZooLogic(ZooDAO):
         if not icon_filepath:
             return
         
-        file_path = ANIMAL_ICONS_DIR / icon_filepath
+        file_path = settings.ZOO_ICONS_PATH / icon_filepath
         if file_path.exists():
             try:
                 file_path.unlink()
@@ -92,9 +92,9 @@ class ZooLogic(ZooDAO):
             
             # Если иконка была сохранена с временным именем, переименовываем
             if icon_filepath and icon_filepath.startswith("temp_"):
-                old_path = ANIMAL_ICONS_DIR / icon_filepath
+                old_path = settings.ZOO_ICONS_PATH / icon_filepath
                 new_filepath = f"zoo_{new_zoo.id}_{icon_filepath[5:]}"
-                new_path = ANIMAL_ICONS_DIR / new_filepath
+                new_path = settings.ZOO_ICONS_PATH / new_filepath
                 
                 if old_path.exists():
                     old_path.rename(new_path)
@@ -192,7 +192,7 @@ class ZooLogic(ZooDAO):
         ext = icon.filename.split(".")[-1] if "." in icon.filename else "png"
         icon_filepath = f"zoo_{id}_{uuid.uuid4().hex}.{ext}"
         
-        file_path = ANIMAL_ICONS_DIR / icon_filepath
+        file_path = settings.ZOO_ICONS_PATH / icon_filepath
         try:
             with open(file_path, "wb") as buffer:
                 shutil.copyfileobj(icon.file, buffer)
