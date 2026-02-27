@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 import os
 
@@ -10,11 +12,38 @@ class Settings(BaseSettings):
     SECRET_KEY: str
     ALGORITHM: str
     COMPOSE_PROJECT_NAME: str
+    UPLOAD_DIR: str
+    ANIMAL_ICONS_DIR: str
+    ZOO_ICONS_DIR: str
     
     model_config = SettingsConfigDict(
         env_file=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env"),
         env_file_encoding="utf-8"
     )
+    
+    @property
+    def BASE_DIR(self) -> Path:
+        # Базовая директория проекта
+        return Path(__file__).parent.parent
+    
+    @property
+    def UPLOAD_DIR_PATH(self) -> Path:
+        # Полный путь к директории загрузок
+        return self.BASE_DIR / self.UPLOAD_DIR
+    
+    @property
+    def ZOO_ICONS_PATH(self) -> Path:
+        # Полный путь к директории иконок зоопарков
+        path = self.UPLOAD_DIR_PATH / self.ZOO_ICONS_DIR
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+    
+    @property
+    def ANIMAL_ICONS_PATH(self) -> Path:
+        # Полный путь к директории иконок животных
+        path = self.UPLOAD_DIR_PATH / self.ANIMAL_ICONS_DIR
+        path.mkdir(parents=True, exist_ok=True)
+        return path
     
 settings = Settings() 
 

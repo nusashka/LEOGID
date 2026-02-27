@@ -3,7 +3,7 @@ import shutil
 import uuid
 from src.animal.dao import AnimalDAO
 from src.animal.schemas import AddAnimal, UpdateAnimal
-from src.main import ANIMAL_ICONS_DIR
+from src.config import settings
 
 
 class AnimalLogic(AnimalDAO):
@@ -21,7 +21,7 @@ class AnimalLogic(AnimalDAO):
         else:
             icon_filepath = f"temp_{uuid.uuid4().hex}.{ext}"
         
-        file_path = ANIMAL_ICONS_DIR / icon_filepath
+        file_path = settings.ANIMAL_ICONS_PATH / icon_filepath
         try:
             with open(file_path, "wb") as buffer:
                 shutil.copyfileobj(icon.file, buffer)
@@ -40,7 +40,7 @@ class AnimalLogic(AnimalDAO):
         if not icon_filepath:
             return
         
-        file_path = ANIMAL_ICONS_DIR / icon_filepath
+        file_path = settings.ANIMAL_ICONS_PATH / icon_filepath
         if file_path.exists():
             try:
                 file_path.unlink()
@@ -64,9 +64,9 @@ class AnimalLogic(AnimalDAO):
             
             # Если иконка была сохранена с временным именем, переименовываем
             if icon_filepath and icon_filepath.startswith("temp_"):
-                old_path = ANIMAL_ICONS_DIR / icon_filepath
+                old_path = settings.ANIMAL_ICONS_PATH / icon_filepath
                 new_filepath = f"animal_{new_animal.id}_{icon_filepath[5:]}"
-                new_path = ANIMAL_ICONS_DIR / new_filepath
+                new_path = settings.ANIMAL_ICONS_PATH / new_filepath
                 
                 if old_path.exists():
                     old_path.rename(new_path)
@@ -149,7 +149,7 @@ class AnimalLogic(AnimalDAO):
         ext = icon.filename.split(".")[-1] if "." in icon.filename else "png"
         icon_filepath = f"animal_{id}_{uuid.uuid4().hex}.{ext}"
         
-        file_path = ANIMAL_ICONS_DIR / icon_filepath
+        file_path = settings.ANIMAL_ICONS_PATH / icon_filepath
         try:
             with open(file_path, "wb") as buffer:
                 shutil.copyfileobj(icon.file, buffer)
