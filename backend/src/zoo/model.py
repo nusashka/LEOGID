@@ -2,6 +2,7 @@ from sqlalchemy import JSON, ForeignKey
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from src.database import Base, int_pk
 from src.classifiers.models import City, Street, House
+from src.config import settings
 
 
 class Zoo(Base):
@@ -18,10 +19,11 @@ class Zoo(Base):
     city: Mapped['City'] = relationship('City')
     street: Mapped['Street'] = relationship('Street')
     house: Mapped['House'] = relationship('House')
+    animals: Mapped[list['Animal']] = relationship("Animal", back_populates='zoo')
     
     @property
     def icon_url(self):
         # Удобное свойство, которое вернет полный URL до иконки
         if self.icon_filepath:
-            return f"/uploads/icons/{self.icon_filepath}"
+            return f"{settings.ZOO_ICONS_PATH}/{self.icon_filepath}"
         return None
