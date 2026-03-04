@@ -4,6 +4,9 @@ from sqlalchemy import ForeignKey, DateTime, func, text
 from datetime import datetime
 from src.classifiers.models import AgeCategory
 from src.userSessions.model import UserSession
+from src.animal.model import Animal
+from src.associations import user_favorite_animals
+
 
 class User(Base):    
     id: Mapped[int_pk]
@@ -19,6 +22,11 @@ class User(Base):
     age_category: Mapped["AgeCategory"] = relationship(back_populates="users")
     devices: Mapped['UserDevice'] = relationship(back_populates='user')
     sessions: Mapped[list['UserSession']] = relationship(back_populates='user', cascade="all, delete-orphan")
+    animals: Mapped[list['Animal']] = relationship(
+        'Animal',
+        secondary=user_favorite_animals,
+        back_populates='users'
+    )
     
 class UserDevice(Base):
     id: Mapped[int_pk]

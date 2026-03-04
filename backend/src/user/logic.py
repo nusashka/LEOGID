@@ -5,6 +5,7 @@ from src.exceptions import UserAlreadyExistsException, IncorrectEmailOrPasswordE
 from src.user.auth import get_pass_hashed, authenticate_user, create_token, create_refresh_token, verify_token
 from src.userSessions.logic import UserSessionLogic
 from src.user.auth import set_token
+from src.animal.logic import AnimalLogic
 
 
 class UserLogic(UserDAO):
@@ -130,3 +131,9 @@ class UserLogic(UserDAO):
             'guest_token': guest_token,
             'message': 'Добавлен токен для гостя'
         }
+        
+    @classmethod 
+    async def add_favorite_animal(cls, user_id: int, animal_id: int):
+        animal = await AnimalLogic.get_animal_by_id(id=animal_id)
+        if not animal:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Такого животного не существует')
