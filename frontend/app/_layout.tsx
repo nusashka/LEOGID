@@ -1,7 +1,7 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
@@ -15,14 +15,17 @@ export {
 } from 'expo-router';
 
 export const unstable_settings = {
-  initialRouteName: 'login',
+  initialRouteName: 'welcome',
 };
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
+    'SNPro-Regular': require('../assets/fonts/SNPro-Regular.ttf'),
+    'SNPro-Medium': require('../assets/fonts/SNPro-Medium.ttf'),
+    'SNPro-SemiBold': require('../assets/fonts/SNPro-SemiBold.ttf'),
+    'SNPro-Bold': require('../assets/fonts/SNPro-Bold.ttf'),
     ...FontAwesome.font,
   });
 
@@ -30,12 +33,7 @@ export default function RootLayout() {
     if (error) throw error;
   }, [error]);
 
-  useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded]);
-
+  // НЕ прячем splash здесь — ждём auth проверку в RootLayoutNav
   if (!loaded) {
     return null;
   }
@@ -45,42 +43,62 @@ export default function RootLayout() {
 
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
-  const [isAuth, setIsAuth] = useState<boolean | null>(null);
+  const router = useRouter();
+  const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
-    checkAuth();
+    checkAuthAndNavigate();
   }, []);
 
-  const checkAuth = async () => {
-    const auth = await isAuthenticated();
-    if (!auth) {
-      const refreshToken = await getRefreshToken();
-      setIsAuth(!!refreshToken);
-    } else {
-      setIsAuth(auth);
+  const checkAuthAndNavigate = async () => {
+    try {
+      const auth = await isAuthenticated();
+      let hasAuth = auth;
+      if (!auth) {
+        const refreshToken = await getRefreshToken();
+        hasAuth = !!refreshToken;
+      }
+
+      if (hasAuth) {
+        router.replace('/(tabs)');
+      }
+      // Если нет auth — остаёмся на welcome (initialRouteName)
+    } catch (e) {
+      // При ошибке — остаёмся на welcome
+    } finally {
+      setIsReady(true);
+      await SplashScreen.hideAsync();
     }
   };
-
-  if (isAuth === null) {
-    return null;
-  }
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
-        <Stack.Screen 
-          name="login" 
-          options={{ 
-            title: 'Вход',
-            headerShown: false,
-          }} 
-        />
-        <Stack.Screen 
-          name="(tabs)" 
-          options={{ 
+        <Stack.Screen
+          name="welcome"
+          options={{
             headerShown: false,
             gestureEnabled: false,
-          }} 
+          }}
+        />
+        <Stack.Screen
+          name="login"
+          options={{
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="register"
+          options={{
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="(tabs)"
+          options={{
+            headerShown: false,
+            gestureEnabled: false,
+          }}
         />
         <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
       </Stack>

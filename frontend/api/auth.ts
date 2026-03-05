@@ -29,7 +29,7 @@ const isWeb = typeof window !== 'undefined' && window.location;
 
 const VALIDATION_ERROR_TRANSLATIONS: Record<string, string> = {
   'field_required': 'Поле обязательно для заполнения',
-  'value_is_not_a_valid_email_address': 'Некорректный email адрес',
+  'value_is_not_a_valid_email_address': 'Некорректный адрес',
   'ensure_this_value_has_at_least': 'Значение должно быть не менее',
   'ensure_this_value_has_at_most': 'Значение должно быть не более',
   'ensure_that_there_are_at_most': 'Должно быть не более',
@@ -87,7 +87,7 @@ function translateError(msg: string): string {
   }
 
   if (msgLower.includes('value is not a valid email address')) {
-    return 'Некорректный email адрес';
+    return 'Некорректный адрес';
   }
   if (msgLower.includes('string should match pattern')) {
     return 'Строка должна соответствовать шаблону';

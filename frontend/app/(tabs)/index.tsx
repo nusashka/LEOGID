@@ -8,9 +8,9 @@ import {
   ActivityIndicator,
   Modal,
   ScrollView,
-  SafeAreaView,
   Pressable,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Text, View } from '@/components/Themed';
 import { removeToken, isAuthenticated } from '@/api/auth';
@@ -75,7 +75,7 @@ export default function TabOneScreen() {
   const checkAuth = async () => {
     const auth = await isAuthenticated();
     if (!auth) {
-      router.replace('/login');
+      router.replace('/welcome');
     } else {
       fetchZoos();
     }
@@ -130,7 +130,7 @@ export default function TabOneScreen() {
           style: 'destructive',
           onPress: async () => {
             await removeToken();
-            router.replace('/login');
+            router.replace('/welcome');
           },
         },
       ]
