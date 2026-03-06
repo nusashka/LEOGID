@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Response, Request
-from src.user.schemas import SUserRegisterValidate, SUserAuth, SUser
+from src.user.schemas import SUserRegisterValidate, SUserAuth, SUser, SUserUpdate
 from src.user.logic import UserLogic
 from src.user.dependencies import get_current_user, get_refresh_token
 
@@ -41,3 +41,8 @@ async def refresh_token(
     refresh_token: str = Depends(get_refresh_token)
 ) -> dict:    
     return await UserLogic.refresh_session(refresh_token, response)
+
+@router.put('/', summary='Обновить пользователя', response_model=SUser)
+async def update_user(user_info: SUserUpdate, user: str = Depends(get_current_user)):
+    values = user_info.model_dump(exclude_unset=True)
+    return await UserLogic.update_user(user_id=user.id, **values)

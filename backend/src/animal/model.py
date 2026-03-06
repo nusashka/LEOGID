@@ -3,6 +3,7 @@ from sqlalchemy.orm import relationship, Mapped, mapped_column
 from src.database import Base, int_pk
 from src.zoo.model import Zoo
 from src.config import settings
+from src.associations  import user_favorite_animals
 
 
 class Animal(Base):
@@ -15,6 +16,11 @@ class Animal(Base):
     icon_filepath: Mapped[str | None]
     
     zoo: Mapped['Zoo'] = relationship('Zoo', back_populates='animals')
+    favorited_by: Mapped[list['User']] = relationship(
+        'User',
+        secondary=user_favorite_animals,
+        back_populates='animals'
+    )
     
     @property
     def icon_url(self):
