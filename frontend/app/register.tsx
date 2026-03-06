@@ -30,6 +30,7 @@ export default function RegisterScreen() {
     const [loading, setLoading] = useState(false);
 
     const [email, setEmail] = useState('');
+    const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [ageCategoryId, setAgeCategoryId] = useState<number | null>(null);
@@ -40,21 +41,58 @@ export default function RegisterScreen() {
 
     // Focus states
     const [emailFocused, setEmailFocused] = useState(false);
+    const [usernameFocused, setUsernameFocused] = useState(false);
     const [passwordFocused, setPasswordFocused] = useState(false);
     const [confirmPasswordFocused, setConfirmPasswordFocused] = useState(false);
 
+    // Error states
+    const [emailError, setEmailError] = useState<string | null>(null);
+    const [usernameError, setUsernameError] = useState<string | null>(null);
+    const [passwordError, setPasswordError] = useState<string | null>(null);
+    const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null);
+    const [ageError, setAgeError] = useState<string | null>(null);
+
+    const isFormValid = email.trim().length > 0 &&
+        username.trim().length > 0 &&
+        password.trim().length > 0 &&
+        confirmPassword.trim().length > 0 &&
+        ageCategoryId !== null;
+
     const handleRegister = async () => {
         Keyboard.dismiss();
-        if (!email || !password || !confirmPassword) {
-            Alert.alert('Ошибка', 'Заполните все поля');
-            return;
+        setEmailError(null);
+        setUsernameError(null);
+        setPasswordError(null);
+        setConfirmPasswordError(null);
+        setAgeError(null);
+
+        let hasError = false;
+
+        if (!email) {
+            setEmailError('Введите email');
+            hasError = true;
         }
-        if (password !== confirmPassword) {
-            Alert.alert('Ошибка', 'Пароли не совпадают');
-            return;
+        if (!username) {
+            setUsernameError('Введите никнейм');
+            hasError = true;
+        }
+        if (!password) {
+            setPasswordError('Введите пароль');
+            hasError = true;
+        }
+        if (!confirmPassword) {
+            setConfirmPasswordError('Повторите пароль');
+            hasError = true;
         }
         if (!ageCategoryId) {
-            Alert.alert('Ошибка', 'Выберите возрастную категорию');
+            setAgeError('Выберите возрастную категорию');
+            hasError = true;
+        }
+
+        if (hasError) return;
+
+        if (password !== confirmPassword) {
+            setConfirmPasswordError('Пароли не совпадают');
             return;
         }
 
@@ -63,13 +101,26 @@ export default function RegisterScreen() {
             await register({
                 email,
                 password,
-                username: email,
-                age_category_id: ageCategoryId,
+                username,
+                age_category_id: ageCategoryId!,
             });
             Alert.alert('Успешно', 'Аккаунт создан. Теперь войдите');
             router.replace('/login');
         } catch (error) {
-            Alert.alert('Ошибка', error instanceof Error ? error.message : 'Не удалось зарегистрироваться');
+            const msg = error instanceof Error ? error.message : 'Не удалось зарегистрироваться';
+            const msgLower = msg.toLowerCase();
+
+            if (msgLower.includes('email') || msgLower.includes('адрес') || msgLower.includes('почт')) {
+                setEmailError(msg);
+            } else if (msgLower.includes('username') || msgLower.includes('nickname') || msgLower.includes('никнейм') || msgLower.includes('имя')) {
+                setUsernameError(msg);
+            } else if (msgLower.includes('password') || msgLower.includes('пароль')) {
+                setPasswordError(msg);
+            } else if (msgLower.includes('age') || msgLower.includes('возраст')) {
+                setAgeError(msg);
+            } else {
+                Alert.alert('Ошибка', msg);
+            }
         } finally {
             setLoading(false);
         }
@@ -91,13 +142,18 @@ export default function RegisterScreen() {
                 <View style={[
                     styles.inputContainer,
                     emailFocused && styles.inputContainerFocused,
+                    !!emailError && styles.inputContainerError,
+                    !!emailError && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
                 ]}>
                     <TextInput
                         style={styles.input}
                         placeholder="Введите email"
                         placeholderTextColor="#A0A0A0"
                         value={email}
-                        onChangeText={setEmail}
+                        onChangeText={(text) => {
+                            setEmail(text);
+                            if (emailError) setEmailError(null);
+                        }}
                         autoCapitalize="none"
                         keyboardType="email-address"
                         editable={!loading}
@@ -105,6 +161,44 @@ export default function RegisterScreen() {
                         onBlur={() => setEmailFocused(false)}
                     />
                 </View>
+                {!!emailError && (
+                    <View style={styles.errorContainer}>
+                        <FontAwesome name="exclamation-circle" size={16} color="#FFF" style={{ marginRight: 8 }} />
+                        <Text style={styles.errorText}>{emailError}</Text>
+                    </View>
+                )}
+            </View>
+
+            {/* Nickname */}
+            <View style={styles.fieldGroup}>
+                <Text style={styles.label}>Никнейм</Text>
+                <View style={[
+                    styles.inputContainer,
+                    usernameFocused && styles.inputContainerFocused,
+                    !!usernameError && styles.inputContainerError,
+                    !!usernameError && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
+                ]}>
+                    <TextInput
+                        style={styles.input}
+                        placeholder="Введите никнейм"
+                        placeholderTextColor="#A0A0A0"
+                        value={username}
+                        onChangeText={(text) => {
+                            setUsername(text);
+                            if (usernameError) setUsernameError(null);
+                        }}
+                        autoCapitalize="none"
+                        editable={!loading}
+                        onFocus={() => setUsernameFocused(true)}
+                        onBlur={() => setUsernameFocused(false)}
+                    />
+                </View>
+                {!!usernameError && (
+                    <View style={styles.errorContainer}>
+                        <FontAwesome name="exclamation-circle" size={16} color="#FFF" style={{ marginRight: 8 }} />
+                        <Text style={styles.errorText}>{usernameError}</Text>
+                    </View>
+                )}
             </View>
 
             {/* Password */}
@@ -113,13 +207,18 @@ export default function RegisterScreen() {
                 <View style={[
                     styles.inputContainer,
                     passwordFocused && styles.inputContainerFocused,
+                    !!passwordError && styles.inputContainerError,
+                    !!passwordError && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
                 ]}>
                     <TextInput
                         style={[styles.input, { flex: 1 }]}
                         placeholder="Введите пароль"
                         placeholderTextColor="#A0A0A0"
                         value={password}
-                        onChangeText={setPassword}
+                        onChangeText={(text) => {
+                            setPassword(text);
+                            if (passwordError) setPasswordError(null);
+                        }}
                         secureTextEntry={!showPassword}
                         editable={!loading}
                         onFocus={() => setPasswordFocused(true)}
@@ -137,6 +236,12 @@ export default function RegisterScreen() {
                         />
                     </TouchableOpacity>
                 </View>
+                {!!passwordError && (
+                    <View style={styles.errorContainer}>
+                        <FontAwesome name="exclamation-circle" size={16} color="#FFF" style={{ marginRight: 8 }} />
+                        <Text style={styles.errorText}>{passwordError}</Text>
+                    </View>
+                )}
             </View>
 
             {/* Confirm Password */}
@@ -145,13 +250,18 @@ export default function RegisterScreen() {
                 <View style={[
                     styles.inputContainer,
                     confirmPasswordFocused && styles.inputContainerFocused,
+                    !!confirmPasswordError && styles.inputContainerError,
+                    !!confirmPasswordError && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
                 ]}>
                     <TextInput
                         style={[styles.input, { flex: 1 }]}
                         placeholder="Введите пароль"
                         placeholderTextColor="#A0A0A0"
                         value={confirmPassword}
-                        onChangeText={setConfirmPassword}
+                        onChangeText={(text) => {
+                            setConfirmPassword(text);
+                            if (confirmPasswordError) setConfirmPasswordError(null);
+                        }}
                         secureTextEntry={!showConfirmPassword}
                         editable={!loading}
                         onFocus={() => setConfirmPasswordFocused(true)}
@@ -169,13 +279,24 @@ export default function RegisterScreen() {
                         />
                     </TouchableOpacity>
                 </View>
+                {!!confirmPasswordError && (
+                    <View style={styles.errorContainer}>
+                        <FontAwesome name="exclamation-circle" size={16} color="#FFF" style={{ marginRight: 8 }} />
+                        <Text style={styles.errorText}>{confirmPasswordError}</Text>
+                    </View>
+                )}
             </View>
 
             {/* Age Category Picker */}
             <View style={styles.fieldGroup}>
                 <Text style={styles.label}>Возрастная категория</Text>
                 <TouchableOpacity
-                    style={[styles.inputContainer, styles.pickerInput]}
+                    style={[
+                        styles.inputContainer,
+                        styles.pickerInput,
+                        !!ageError && styles.inputContainerError,
+                        !!ageError && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
+                    ]}
                     onPress={() => setAgePickerVisible(true)}
                     disabled={loading}
                     activeOpacity={0.7}
@@ -188,6 +309,12 @@ export default function RegisterScreen() {
                     </Text>
                     <FontAwesome name="chevron-down" size={14} color="#B0B0B0" />
                 </TouchableOpacity>
+                {!!ageError && (
+                    <View style={styles.errorContainer}>
+                        <FontAwesome name="exclamation-circle" size={16} color="#FFF" style={{ marginRight: 8 }} />
+                        <Text style={styles.errorText}>{ageError}</Text>
+                    </View>
+                )}
             </View>
 
             {/* Age Category Modal */}
@@ -214,6 +341,7 @@ export default function RegisterScreen() {
                                     ]}
                                     onPress={() => {
                                         setAgeCategoryId(item.id);
+                                        if (ageError) setAgeError(null);
                                         setAgePickerVisible(false);
                                     }}
                                 >
@@ -240,18 +368,14 @@ export default function RegisterScreen() {
 
             {/* Register button */}
             <TouchableOpacity
-                style={[styles.submitButton, loading && styles.submitButtonDisabled]}
+                style={[
+                    styles.submitButton,
+                    isFormValid ? styles.submitButtonActive : styles.submitButtonDisabled,
+                    loading && styles.submitButtonDisabled
+                ]}
                 onPress={handleRegister}
                 disabled={loading}
                 activeOpacity={0.8}
-                onPressIn={(e) => {
-                    // @ts-ignore
-                    e.currentTarget?.setNativeProps?.({ style: { backgroundColor: '#1B7A28' } });
-                }}
-                onPressOut={(e) => {
-                    // @ts-ignore
-                    e.currentTarget?.setNativeProps?.({ style: { backgroundColor: '#6FCF7C' } });
-                }}
             >
                 {loading ? (
                     <ActivityIndicator color="#fff" />
@@ -317,6 +441,25 @@ const styles = StyleSheet.create({
     inputContainerFocused: {
         borderColor: '#2DB744',
         borderWidth: 2,
+    },
+    inputContainerError: {
+        borderColor: '#FF8800',
+        borderWidth: 2,
+    },
+    errorContainer: {
+        backgroundColor: '#FF8800',
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        borderBottomLeftRadius: 12,
+        borderBottomRightRadius: 12,
+        marginTop: -2,
+    },
+    errorText: {
+        color: '#FFFFFF',
+        fontSize: 14,
+        fontFamily: 'SNPro-Medium',
     },
     input: {
         flex: 1,
@@ -388,15 +531,17 @@ const styles = StyleSheet.create({
         fontFamily: 'SNPro-Medium',
     },
     submitButton: {
-        backgroundColor: '#6FCF7C',
         borderRadius: 30,
         height: 56,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: 16,
     },
+    submitButtonActive: {
+        backgroundColor: '#2DB744',
+    },
     submitButtonDisabled: {
-        opacity: 0.6,
+        backgroundColor: '#6FCF7C',
     },
     submitButtonText: {
         color: '#FFFFFF',
