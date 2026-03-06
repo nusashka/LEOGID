@@ -25,7 +25,7 @@ class User(Base):
     animals: Mapped[list['Animal']] = relationship(
         'Animal',
         secondary=user_favorite_animals,
-        back_populates='users'
+        back_populates='favorited_by'
     )
     
 class UserDevice(Base):

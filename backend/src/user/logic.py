@@ -137,3 +137,13 @@ class UserLogic(UserDAO):
         animal = await AnimalLogic.get_animal_by_id(id=animal_id)
         if not animal:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Такого животного не существует')
+        
+    @classmethod
+    async def update_user(cls, user_id: int, **values):
+        if not values:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Нет полей для обновления"
+            )
+        
+        return await cls.update(id=user_id, **values)
