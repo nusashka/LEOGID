@@ -56,7 +56,9 @@ alembic upgrade head
 
 ### 6. Запуск сервера
 
+
 ```bash
+python -m scrypts.admin
 python -m src.main
 ```
 

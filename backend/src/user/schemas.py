@@ -61,3 +61,7 @@ class Guest(BaseModel):
             username="Guest",
             expires_at=datetime.now() + timedelta(hours=24)
         )
+        
+class SUserUpdate(BaseModel):
+    username: str | None = None
+    age_category_id: int | None = None
