@@ -22,3 +22,10 @@ export async function fetchAgeCategoryName(id: number): Promise<string> {
     const item = await apiRequest<ClassifierItem>(`/classifiers/AgeCategory/${id}`);
     return item.name ?? 'Не указана';
 }
+
+export async function updateUser(data: { username?: string; age_category_id?: number }): Promise<UserProfile> {
+    return apiRequest<UserProfile>('/user/', {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    });
+}
