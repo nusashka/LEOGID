@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
         fontFamily: 'SNPro-Medium',
     },
     submitButton: {
-        borderRadius: 30,
+        borderRadius: 16,
         height: 56,
         alignItems: 'center',
         justifyContent: 'center',

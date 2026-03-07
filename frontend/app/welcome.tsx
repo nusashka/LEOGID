@@ -6,6 +6,7 @@ import {
     Alert,
     View,
     Text,
+    Image,
     StatusBar,
     Platform,
 } from 'react-native';
@@ -46,9 +47,11 @@ export default function WelcomeScreen() {
             <StatusBar barStyle="dark-content" />
 
             <View style={styles.logoContainer}>
-                <View style={styles.logoBadge}>
-                    <Text style={styles.logoText}>ЛЕОГИД</Text>
-                </View>
+                <Image
+                    source={require('../assets/images/leogid_logo.png')}
+                    style={styles.logoImage}
+                    resizeMode="contain"
+                />
             </View>
 
             <View style={styles.videoContainer} />
@@ -96,17 +99,9 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginTop: 20,
     },
-    logoBadge: {
-        backgroundColor: '#2DB744',
-        borderRadius: 12,
-        paddingHorizontal: 20,
-        paddingVertical: 10,
-    },
-    logoText: {
-        color: '#FFFFFF',
-        fontSize: 28,
-        fontFamily: 'SNPro-Bold',
-        letterSpacing: 2,
+    logoImage: {
+        width: 180,
+        height: 60,
     },
     videoContainer: {
         flex: 1,
@@ -117,7 +112,7 @@ const styles = StyleSheet.create({
     },
     loginButton: {
         backgroundColor: '#2DB744',
-        borderRadius: 30,
+        borderRadius: 16,
         height: 56,
         alignItems: 'center',
         justifyContent: 'center',
@@ -130,7 +125,7 @@ const styles = StyleSheet.create({
     },
     guestButton: {
         backgroundColor: '#F5F0E1',
-        borderRadius: 30,
+        borderRadius: 16,
         height: 56,
         alignItems: 'center',
         justifyContent: 'center',

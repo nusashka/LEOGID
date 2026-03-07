@@ -169,7 +169,7 @@ export default function LoginScreen() {
       {/* Register link */}
       <View style={styles.registerRow}>
         <Text style={styles.registerHint}>Нет аккаунта?  </Text>
-        <TouchableOpacity onPress={() => router.push('/register')}>
+        <TouchableOpacity onPress={() => router.replace('/register')}>
           <Text style={styles.registerLink}>Зарегистрироваться</Text>
         </TouchableOpacity>
       </View>
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     fontFamily: 'SNPro-Medium',
   },
   submitButton: {
-    borderRadius: 30,
+    borderRadius: 16,
     height: 56,
     alignItems: 'center',
     justifyContent: 'center',
