@@ -11,11 +11,12 @@ from src.user.router import router as users_router
 from src.classifiers.router import router as classifiers_router
 from src.zoo.router import router as zoo_router
 from src.animal.router import router as animal_router
+from src.verification.router import router as verification_router
+
 
 app = FastAPI(title='LEOGID')
 PORT = 9000
 HOST = "0.0.0.0"
-
 
 Path(settings.ZOO_ICONS_PATH).mkdir(parents=True, exist_ok=True)
 Path(settings.ANIMAL_ICONS_PATH).mkdir(parents=True, exist_ok=True)
@@ -34,6 +35,7 @@ app.include_router(users_router)
 app.include_router(classifiers_router)
 app.include_router(zoo_router)
 app.include_router(animal_router)
+app.include_router(verification_router)
 
 
 @app.exception_handler(TokenExpiredException)
