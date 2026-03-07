@@ -1,4 +1,5 @@
-from fastapi import HTTPException, Request, Response, status
+from fastapi import BackgroundTasks, HTTPException, Request, Response, status
+from src.verification.logic import VerificationLogic
 from src.userSessions.schemas import UserSessionCreate, UserSessionUpdate
 from src.user.dao import UserDAO
 from src.exceptions import UserAlreadyExistsException, IncorrectEmailOrPasswordException
@@ -10,7 +11,7 @@ from src.animal.logic import AnimalLogic
 
 class UserLogic(UserDAO):
     @classmethod
-    async def register(cls, user_data) -> dict:
+    async def register(cls, user_data, background_tasks: BackgroundTasks) -> dict:
         user = await cls.get_one_or_none(email=user_data.email)
         if user:
             raise UserAlreadyExistsException
@@ -23,7 +24,12 @@ class UserLogic(UserDAO):
             password = hashed_password,
             age_category_id = user_data.age_category_id,
         )
-        return new_user
+        background_tasks.add_task(
+            VerificationLogic.send_verification_code,
+            new_user.id
+        )
+        
+        return {"user": new_user, "message": "Registration successful. Please check your email for verification code."}
 
     async def auth(user_data: str, response: Response, request: Request) -> dict:
         user = await authenticate_user(**user_data.model_dump())
