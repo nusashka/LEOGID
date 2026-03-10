@@ -22,10 +22,16 @@ class User(Base):
     age_category: Mapped["AgeCategory"] = relationship(back_populates="users")
     devices: Mapped['UserDevice'] = relationship(back_populates='user')
     sessions: Mapped[list['UserSession']] = relationship(back_populates='user', cascade="all, delete-orphan")
+    
     animals: Mapped[list['Animal']] = relationship(
         'Animal',
         secondary=user_favorite_animals,
         back_populates='favorited_by'
+    )
+    verification_codes: Mapped[list['Verification']] = relationship(
+        'Verification',
+        back_populates='user',
+        cascade="all, delete-orphan"
     )
     
 class UserDevice(Base):

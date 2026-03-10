@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Response, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Response, Request
 from src.user.schemas import SUserRegisterValidate, SUserAuth, SUser, SUserUpdate
 from src.user.logic import UserLogic
 from src.user.dependencies import get_current_user, get_refresh_token
@@ -6,9 +6,9 @@ from src.user.dependencies import get_current_user, get_refresh_token
 
 router = APIRouter(prefix='/user', tags=['Auth'])
 
-@router.post('/register/', response_model=SUser)
-async def register_user(user_data: SUserRegisterValidate) -> dict:
-    new_user = await UserLogic.register(user_data)
+@router.post('/register/')
+async def register_user(user_data: SUserRegisterValidate, background_tasks: BackgroundTasks) -> dict:
+    new_user = await UserLogic.register(user_data, background_tasks)
     return new_user
 
 @router.get('/me/', response_model=SUser)

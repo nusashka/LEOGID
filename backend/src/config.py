@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str
     ANIMAL_ICONS_DIR: str
     ZOO_ICONS_DIR: str
+    MAIL_SERVER: str
+    MAIL_PORT: str
+    MAIL_USE_TLS: str
+    MAIL_USERNAME: str
+    MAIL_PASSWORD: str
+    MAIL_DEFAULT_SENDER: str
     
     model_config = SettingsConfigDict(
         env_file=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env"),
