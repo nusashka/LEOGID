@@ -6,7 +6,7 @@ from src.user.dependencies import get_current_user, get_refresh_token
 
 router = APIRouter(prefix='/user', tags=['Auth'])
 
-@router.post('/register/')
+@router.post('/register/', response_model = SUser)
 async def register_user(user_data: SUserRegisterValidate, background_tasks: BackgroundTasks) -> dict:
     new_user = await UserLogic.register(user_data, background_tasks)
     return new_user
