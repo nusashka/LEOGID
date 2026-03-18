@@ -13,6 +13,7 @@ import { isAuthenticated } from '@/api/auth';
 import { useRouter } from 'expo-router';
 import { apiRequest } from '@/api/apiClient';
 import { API_URL } from '@/constants/Config';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface Classifier {
   id: number;
@@ -62,15 +63,28 @@ export default function TabOneScreen() {
   };
 
   const fetchZoos = async () => {
+    let hasCachedData = false;
     try {
-      setLoading(true);
+      const cached = await AsyncStorage.getItem('zoos_cache');
+      if (cached) {
+        setZoos(JSON.parse(cached));
+        hasCachedData = true;
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
       setError(null);
       const data = await apiRequest<Zoo[]>('/zoo/');
       setZoos(data);
+      await AsyncStorage.setItem('zoos_cache', JSON.stringify(data));
     } catch (e: any) {
-      setError(e.message || 'Не удалось загрузить зоопарки');
+      if (!hasCachedData) {
+        setError(e.message || 'Не удалось загрузить зоопарки');
+      }
     } finally {
-      setLoading(false);
+      if (!hasCachedData || loading) {
+        setLoading(false);
+      }
     }
   };
 

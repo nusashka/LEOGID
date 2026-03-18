@@ -15,6 +15,7 @@ import { Text, View } from '@/components/Themed';
 import { apiRequest } from '@/api/apiClient';
 import { API_URL } from '@/constants/Config';
 import { useFavorites } from '@/context/FavoritesContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface Classifier {
     id: number;
@@ -97,26 +98,48 @@ export default function ZooDetailsScreen() {
     }, [id, zooData]);
 
     const fetchZooDetails = async () => {
+        let hasCachedData = false;
         try {
-            setLoading(true);
+            const cached = await AsyncStorage.getItem(`zoo_details_${id}`);
+            if (cached) {
+                setZoo(JSON.parse(cached));
+                hasCachedData = true;
+                setLoading(false);
+            } else {
+                setLoading(true);
+            }
             setError(null);
             const data = await apiRequest<Zoo>(`/zoo/${id}/`);
             setZoo(data);
+            await AsyncStorage.setItem(`zoo_details_${id}`, JSON.stringify(data));
         } catch (e: any) {
-            setError(e.message || 'Не удалось загрузить данные зоопарка');
+            if (!hasCachedData) {
+                setError(e.message || 'Не удалось загрузить данные зоопарка');
+            }
         } finally {
             setLoading(false);
         }
     };
 
     const fetchAnimals = async () => {
+        let hasCachedData = false;
         try {
-            setAnimalsLoading(true);
+            const cached = await AsyncStorage.getItem(`zoo_animals_${id}`);
+            if (cached) {
+                setAnimals(JSON.parse(cached));
+                hasCachedData = true;
+                setAnimalsLoading(false);
+            } else {
+                setAnimalsLoading(true);
+            }
             setAnimalsError(null);
             const data = await apiRequest<Animal[]>(`/animals/?zoo_id=${id}`);
             setAnimals(data);
+            await AsyncStorage.setItem(`zoo_animals_${id}`, JSON.stringify(data));
         } catch (e: any) {
-            setAnimalsError(e.message || 'Не удалось загрузить животных');
+            if (!hasCachedData) {
+                setAnimalsError(e.message || 'Не удалось загрузить животных');
+            }
         } finally {
             setAnimalsLoading(false);
         }
