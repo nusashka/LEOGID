@@ -10,9 +10,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Text, View } from '@/components/Themed';
 import { apiRequest } from '@/api/apiClient';
 import { API_URL } from '@/constants/Config';
+import { useFavorites } from '@/context/FavoritesContext';
 
 interface Classifier {
     id: number;
@@ -56,6 +58,7 @@ function truncateDescription(text: string | null): string {
 export default function ZooDetailsScreen() {
     const { id, zooData } = useLocalSearchParams<{ id: string; zooData?: string }>();
     const router = useRouter();
+    const { isFavorite, addFavorite, removeFavorite } = useFavorites();
 
     const [zoo, setZoo] = useState<Zoo | null>(null);
     const [loading, setLoading] = useState(true);
@@ -134,31 +137,46 @@ export default function ZooDetailsScreen() {
         return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
     };
 
-    const renderAnimalItem = (animal: Animal) => (
-        <TouchableOpacity key={animal.id} onPress={() => setSelectedAnimal(animal)} activeOpacity={0.7}>
-            <View style={styles.animalCard}>
-                <View style={styles.cardRow}>
-                    {animal.icon_filepath ? (
-                        <Image
-                            source={{ uri: getAnimalIconUrl(animal.icon_filepath)! }}
-                            style={styles.animalIcon}
-                        />
-                    ) : (
-                        <View style={[styles.animalIcon, styles.iconPlaceholder]} />
-                    )}
-                    <View style={styles.cardInfo}>
-                        <Text style={styles.animalName}>{animal.name}</Text>
-                        <Text style={styles.animalKind}>{animal.kind}</Text>
-                        {animal.description_short ? (
-                            <Text style={styles.animalDescription}>
-                                {truncateDescription(animal.description_short)}
-                            </Text>
-                        ) : null}
+    const renderAnimalItem = (animal: Animal) => {
+        const isFav = isFavorite(animal.id);
+
+        const toggleFavorite = () => {
+            if (isFav) {
+                removeFavorite(animal.id);
+            } else {
+                addFavorite(animal);
+            }
+        };
+
+        return (
+            <TouchableOpacity key={animal.id} onPress={() => setSelectedAnimal(animal)} activeOpacity={0.7}>
+                <View style={styles.animalCard}>
+                    <View style={styles.cardRow}>
+                        {animal.icon_filepath ? (
+                            <Image
+                                source={{ uri: getAnimalIconUrl(animal.icon_filepath)! }}
+                                style={styles.animalIcon}
+                            />
+                        ) : (
+                            <View style={[styles.animalIcon, styles.iconPlaceholder]} />
+                        )}
+                        <View style={styles.cardInfo}>
+                            <Text style={styles.animalName}>{animal.name}</Text>
+                            <Text style={styles.animalKind}>{animal.kind}</Text>
+                            {animal.description_short ? (
+                                <Text style={styles.animalDescription}>
+                                    {truncateDescription(animal.description_short)}
+                                </Text>
+                            ) : null}
+                        </View>
+                        <TouchableOpacity onPress={toggleFavorite} style={styles.favoriteButton}>
+                            <FontAwesome name={isFav ? "heart" : "heart-o"} size={24} color={isFav ? "#e74c3c" : "#ccc"} />
+                        </TouchableOpacity>
                     </View>
                 </View>
-            </View>
-        </TouchableOpacity>
-    );
+            </TouchableOpacity>
+        );
+    };
 
     if (loading) {
         return (
@@ -398,6 +416,12 @@ const styles = StyleSheet.create({
     },
     cardInfo: {
         flex: 1,
+    },
+    favoriteButton: {
+        padding: 8,
+        marginLeft: 10,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     animalIcon: {
         width: 60,

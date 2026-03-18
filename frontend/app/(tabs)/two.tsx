@@ -8,11 +8,15 @@ import {
   FlatList,
   Alert,
   ScrollView,
+  Image,
 } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import { fetchMe, fetchAgeCategoryName, updateUser, UserProfile } from '@/api/user';
 import { getRefreshToken, removeToken } from '@/api/auth';
 import { useRouter } from 'expo-router';
+import { useFavorites } from '@/context/FavoritesContext';
+import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { API_URL } from '@/constants/Config';
 
 const AGE_CATEGORIES = [
   { id: 1, label: '5-7 лет' },
@@ -28,6 +32,7 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isGuest, setIsGuest] = useState(false);
+  const { favorites, removeFavorite } = useFavorites();
 
   // Edit states
   const [editingNickname, setEditingNickname] = useState(false);
@@ -151,6 +156,37 @@ export default function ProfileScreen() {
     );
   };
 
+  const renderFavoritesSection = () => (
+    <View style={styles.favoritesSection}>
+      <Text style={styles.favoritesTitle}>Избранные животные</Text>
+      {favorites.length === 0 ? (
+        <Text style={styles.emptyFavorites}>У вас пока нет избранных животных</Text>
+      ) : (
+        favorites.map((animal) => (
+          <View key={animal.id} style={styles.favoriteCard}>
+            <View style={styles.favoriteRow}>
+              {animal.icon_filepath ? (
+                <Image
+                  source={{ uri: `${API_URL}/uploads/animal_icons/${animal.icon_filepath}` }}
+                  style={styles.favoriteIcon}
+                />
+              ) : (
+                <View style={[styles.favoriteIcon, styles.iconPlaceholder]} />
+              )}
+              <View style={styles.favoriteInfo}>
+                <Text style={styles.favoriteName}>{animal.name}</Text>
+                <Text style={styles.favoriteKind}>{animal.kind}</Text>
+              </View>
+              <TouchableOpacity onPress={() => removeFavorite(animal.id)} style={styles.removeFavoriteBtn}>
+                <FontAwesome name="heart" size={24} color="#e74c3c" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        ))
+      )}
+    </View>
+  );
+
   if (loading) {
     return (
       <View style={styles.centered}>
@@ -167,6 +203,8 @@ export default function ProfileScreen() {
             <Text style={styles.label}>Никнейм</Text>
             <Text style={styles.value}>Гость</Text>
           </View>
+
+          {renderFavoritesSection()}
 
           <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
             <Text style={styles.logoutButtonText}>Выйти</Text>
@@ -287,6 +325,8 @@ export default function ProfileScreen() {
             </View>
           )}
         </View>
+
+        {renderFavoritesSection()}
 
         {/* Logout Button */}
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
@@ -524,5 +564,63 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  favoritesSection: {
+    marginTop: 24,
+  },
+  favoritesTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 16,
+    color: '#333',
+  },
+  emptyFavorites: {
+    fontSize: 16,
+    color: '#888',
+    fontStyle: 'italic',
+  },
+  favoriteCard: {
+    padding: 12,
+    marginBottom: 10,
+    borderRadius: 12,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: 'rgba(150,150,150,0.2)',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  favoriteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  favoriteIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    marginRight: 12,
+  },
+  iconPlaceholder: {
+    backgroundColor: 'rgba(150,150,150,0.15)',
+  },
+  favoriteInfo: {
+    flex: 1,
+  },
+  favoriteName: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginBottom: 4,
+    color: '#000',
+  },
+  favoriteKind: {
+    fontSize: 14,
+    color: '#888',
+  },
+  removeFavoriteBtn: {
+    padding: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

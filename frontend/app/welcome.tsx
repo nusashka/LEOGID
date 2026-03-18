@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
     StyleSheet,
     TouchableOpacity,
@@ -9,17 +9,25 @@ import {
     Image,
     StatusBar,
     Platform,
+    Modal,
 } from 'react-native';
-import { Video, ResizeMode } from 'expo-av';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { useRouter } from 'expo-router';
 import { guestLogin, saveGuestAuthData } from '@/api/auth';
 
 export default function WelcomeScreen() {
     const router = useRouter();
-    const videoRef = useRef<Video>(null);
     const [guestLoading, setGuestLoading] = useState(false);
+    const [showGuestWarning, setShowGuestWarning] = useState(false);
 
-    const handleGuestLogin = async () => {
+    const player = useVideoPlayer(require('../assets/video/welcome.mov'), p => {
+        p.loop = true;
+        p.muted = true;
+        p.play();
+    });
+
+    const confirmGuestLogin = async () => {
+        setShowGuestWarning(false);
         setGuestLoading(true);
         try {
             const response = await guestLogin();
@@ -34,14 +42,11 @@ export default function WelcomeScreen() {
 
     return (
         <View style={styles.container}>
-            <Video
-                ref={videoRef}
-                source={require('../assets/video/welcome.mov')}
-                resizeMode={ResizeMode.COVER}
-                shouldPlay
-                isLooping
-                isMuted
+            <VideoView
+                player={player}
                 style={StyleSheet.absoluteFillObject}
+                contentFit="cover"
+                nativeControls={false}
             />
 
             <StatusBar barStyle="dark-content" />
@@ -67,7 +72,7 @@ export default function WelcomeScreen() {
 
                 <TouchableOpacity
                     style={[styles.guestButton, guestLoading && styles.guestButtonDisabled]}
-                    onPress={handleGuestLogin}
+                    onPress={() => setShowGuestWarning(true)}
                     disabled={guestLoading}
                     activeOpacity={0.8}
                 >
@@ -85,6 +90,39 @@ export default function WelcomeScreen() {
                     </TouchableOpacity>
                 </View>
             </View>
+
+            <Modal
+                visible={showGuestWarning}
+                transparent={true}
+                animationType="fade"
+                onRequestClose={() => setShowGuestWarning(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContent}>
+                        <Text style={styles.modalTitle}>Внимание</Text>
+                        <Text style={styles.modalText}>
+                            Прогресс в режиме гостя не сохранится. Продолжить?
+                        </Text>
+                        
+                        <View style={styles.modalButtons}>
+                            <TouchableOpacity 
+                                style={[styles.modalButton, styles.cancelButton]}
+                                onPress={() => setShowGuestWarning(false)}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={styles.cancelButtonText}>Отмена</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity 
+                                style={[styles.modalButton, styles.continueButton]}
+                                onPress={confirmGuestLogin}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={styles.continueButtonText}>Продолжить</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </View>
     );
 }
@@ -152,6 +190,64 @@ const styles = StyleSheet.create({
     registerLink: {
         color: '#2DB744',
         fontSize: 14,
+        fontFamily: 'SNPro-SemiBold',
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 24,
+    },
+    modalContent: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 24,
+        padding: 24,
+        width: '100%',
+        alignItems: 'center',
+    },
+    modalTitle: {
+        fontSize: 20,
+        fontFamily: 'SNPro-SemiBold',
+        color: '#333333',
+        marginBottom: 12,
+    },
+    modalText: {
+        fontSize: 16,
+        fontFamily: 'SNPro-Regular',
+        color: '#666666',
+        textAlign: 'center',
+        marginBottom: 24,
+        lineHeight: 24,
+    },
+    modalButtons: {
+        flexDirection: 'row',
+        width: '100%',
+        justifyContent: 'space-between',
+    },
+    modalButton: {
+        flex: 1,
+        height: 48,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    cancelButton: {
+        backgroundColor: '#F5F0E1',
+        marginRight: 6,
+    },
+    continueButton: {
+        backgroundColor: '#2DB744',
+        marginLeft: 6,
+    },
+    cancelButtonText: {
+        color: '#333333',
+        fontSize: 16,
+        fontFamily: 'SNPro-SemiBold',
+    },
+    continueButtonText: {
+        color: '#FFFFFF',
+        fontSize: 16,
         fontFamily: 'SNPro-SemiBold',
     },
 });
