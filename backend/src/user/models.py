@@ -5,7 +5,7 @@ from datetime import datetime
 from src.classifiers.models import AgeCategory
 from src.userSessions.model import UserSession
 from src.animal.model import Animal
-from src.associations import user_favorite_animals
+from src.favorites.model import user_favorite_animals
 
 
 class User(Base):    

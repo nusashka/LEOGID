@@ -1,16 +1,17 @@
 from fastapi import Form
 from pydantic import BaseModel, Field
 from src.classifiers.schemas import ClassifierRead
+from src.zoo.schemas import GetZoo
 from datetime import datetime
 from typing import Optional
 
 class GetAnimal(BaseModel):
     id: int
-    kind: str
+    kind: ClassifierRead
     name: str
     description: None | dict = None
     description_short: None | str = None
-    zoo_id: int
+    zoo: GetZoo
     icon_filepath: None | str = None
     icon_url: None | str = None
     created_at: datetime
@@ -20,8 +21,8 @@ class GetAnimal(BaseModel):
         arbitrary_types_allowed = True
 
 class AddAnimal(BaseModel):
-    kind: str = Field(..., min_length=2, max_length=100)
-    name: str = Field(..., min_length=2, max_length=200)
+    kind_id: int
+    name: str = Field(..., min_length=2, max_length=60)
     description: None | dict = Field(None, description="Описание в JSON формате")
     description_short: None | str = Field(None, max_length=500)
     zoo_id: int = Field(..., gt=0)
@@ -29,13 +30,13 @@ class AddAnimal(BaseModel):
     @classmethod
     def as_form(
         cls,
-        kind: str = Form(...),
+        kind_id: int = Form(...),
         name: str = Form(...),
         description: str = Form(None),
         description_short: str = Form(None),
         zoo_id: int = Form(...)
     ):
-        description_dict = None
+        description_dict = {}
         if description:
             import json
             try:
@@ -44,7 +45,7 @@ class AddAnimal(BaseModel):
                 raise ValueError("Неверный формат JSON для description")
         
         return cls(
-            kind=kind,
+            kind_id=kind_id,
             name=name,
             description=description_dict,
             description_short=description_short,
@@ -52,7 +53,7 @@ class AddAnimal(BaseModel):
         )
 
 class UpdateAnimal(BaseModel):
-    kind: None | str = Field(None, min_length=2, max_length=100)
+    kind_id: None | int = None
     name: None | str = Field(None, min_length=2, max_length=200)
     description: None | dict = Field(None, description="Описание")
     description_short: None | str = Field(None, max_length=500)
@@ -61,13 +62,13 @@ class UpdateAnimal(BaseModel):
     @classmethod
     def as_form(
         cls,
-        kind: str = Form(None),
+        kind_id: int = Form(None),
         name: str = Form(None),
         description: str = Form(None),
         description_short: str = Form(None),
         zoo_id: int = Form(None)
     ):
-        kind = kind if kind and kind.strip() else None
+        kind_id = kind_id if kind_id and kind_id.strip() else None
         name = name if name and name.strip() else None
         description_short = description_short if description_short and description_short.strip() else None
         
@@ -82,8 +83,8 @@ class UpdateAnimal(BaseModel):
         
         # Создаем словарь только с не-None значениями
         data = {}
-        if kind is not None:
-            data['kind'] = kind
+        if kind_id is not None:
+            data['kind_id'] = kind_id
         if name is not None:
             data['name'] = name
         if description_dict is not None:
@@ -101,7 +102,7 @@ class UpdateAnimal(BaseModel):
 class AnimalList(BaseModel):
     """Для списка животных (без вложенных объектов)"""
     id: int
-    kind: str
+    kind_id: str
     name: str
     zoo_id: int
     icon_filepath: None | str = None

@@ -12,6 +12,7 @@ from src.classifiers.router import router as classifiers_router
 from src.zoo.router import router as zoo_router
 from src.animal.router import router as animal_router
 from src.verification.router import router as verification_router
+from src.favorites.router import router as favorites_router
 
 
 app = FastAPI(title='LEOGID')
@@ -36,6 +37,7 @@ app.include_router(classifiers_router)
 app.include_router(zoo_router)
 app.include_router(animal_router)
 app.include_router(verification_router)
+app.include_router(favorites_router)
 
 
 @app.exception_handler(TokenExpiredException)

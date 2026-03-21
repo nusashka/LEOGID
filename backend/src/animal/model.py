@@ -2,13 +2,14 @@ from sqlalchemy import JSON, ForeignKey
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from src.database import Base, int_pk
 from src.zoo.model import Zoo
+from src.classifiers.models import Kind
 from src.config import settings
-from src.associations  import user_favorite_animals
+from src.favorites.model  import user_favorite_animals
 
 
 class Animal(Base):
     id: Mapped[int_pk]
-    kind: Mapped[str]
+    kind_id: Mapped[int] = mapped_column(ForeignKey('kinds.id', ondelete='CASCADE'))
     name: Mapped[str]
     description: Mapped[dict | None] = mapped_column(JSON)
     description_short: Mapped[str | None]
@@ -16,6 +17,7 @@ class Animal(Base):
     icon_filepath: Mapped[str | None]
     
     zoo: Mapped['Zoo'] = relationship('Zoo', back_populates='animals')
+    kind: Mapped['Kind'] = relationship('Kind')
     favorited_by: Mapped[list['User']] = relationship(
         'User',
         secondary=user_favorite_animals,
