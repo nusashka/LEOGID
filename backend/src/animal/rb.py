@@ -2,7 +2,7 @@ class RBAnimal:
     def __init__(
         self,
         id: int | None = None,
-        kind: str | None = None,
+        kind_id: str | None = None,
         name: str | None = None,
         zoo_id: int | None = None
     ):
@@ -14,7 +14,7 @@ class RBAnimal:
     def to_dict(self) -> dict:
         data = {
             "id": self.id,
-            "kind": self.kind,
+            "kind_id": self.kind,
             "name": self.name,
             "zoo_id": self.zoo_id
         }
