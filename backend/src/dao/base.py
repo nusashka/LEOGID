@@ -77,11 +77,7 @@ class BaseDAO:
                 attr = rel
             query = query.options(selectinload(attr))
             
-        # for rel in getattr(cls, "default_relations", []):
-        #     query = query.options(selectinload(getattr(cls.model, rel)))
-            
         return query
-
 
     @classmethod
     @with_session
