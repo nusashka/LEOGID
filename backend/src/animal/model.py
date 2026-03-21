@@ -4,7 +4,7 @@ from src.database import Base, int_pk
 from src.zoo.model import Zoo
 from src.classifiers.models import Kind
 from src.config import settings
-from src.associations  import user_favorite_animals
+from src.favorites.model  import user_favorite_animals
 
 
 class Animal(Base):
@@ -17,7 +17,7 @@ class Animal(Base):
     icon_filepath: Mapped[str | None]
     
     zoo: Mapped['Zoo'] = relationship('Zoo', back_populates='animals')
-    kinds: Mapped['Kind'] = relationship('Kind')
+    kind: Mapped['Kind'] = relationship('Kind')
     favorited_by: Mapped[list['User']] = relationship(
         'User',
         secondary=user_favorite_animals,
