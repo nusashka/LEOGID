@@ -75,7 +75,7 @@ class AnimalLogic(AnimalDAO):
                     new_animal.icon_filepath = new_filepath
             
             # Получаем полные данные с отношениями
-            return await cls.get_one_by_id(new_animal.id)
+            return await cls.get_one_with_zoo(new_animal.id)
             
         except Exception as e:
             if icon_filepath:
@@ -84,10 +84,14 @@ class AnimalLogic(AnimalDAO):
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Ошибка при создании животного: {str(e)}"
             )
+            
+    @classmethod
+    async def add_animal_to_fav(user_id: int, animal_id: int):
+        ...
     
     @classmethod
     async def get_animal_by_id(cls, id: int):
-        animal = await cls.get_one_by_id(id)
+        animal = await cls.get_one_with_zoo(id=id)
         
         if not animal:
             raise HTTPException(
@@ -98,12 +102,12 @@ class AnimalLogic(AnimalDAO):
     
     @classmethod
     async def get_all_animals(cls, **filter_by):
-        return await cls.get_all(**filter_by)
+        return await cls.get_all_with_zoo(**filter_by)
     
     @classmethod
     async def update_animal(cls, id: int, update_data: UpdateAnimal, icon: UploadFile = None):
         # Проверяем существование животного
-        animal = await cls.get_one_by_id(id=id)
+        animal = await cls.get_one_with_zoo(id=id)
         if not animal:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -125,14 +129,14 @@ class AnimalLogic(AnimalDAO):
         # Обновляем данные
         if values:
             updated_animal = await cls.update(id=id, **values)
-            return await cls.get_one_by_id(updated_animal.id)
+            return await cls.get_one_with_zoo(updated_animal.id)
         
         # Если ничего не обновляли, возвращаем исходные данные с отношениями
-        return await cls.get_one_by_id(id=id)
+        return await cls.get_one_with_zoo(id=id)
     
     @classmethod
     async def upload_icon(cls, id: int, icon: UploadFile):
-        animal = await cls.get_one_by_id(id=id)
+        animal = await cls.get_one_with_zoo(id=id)
         if not animal:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -175,7 +179,7 @@ class AnimalLogic(AnimalDAO):
         """
         Удаление иконки животного
         """
-        animal = await cls.get_one_by_id(id=id)
+        animal = await cls.get_one_with_zoo(id=id)
         if not animal:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -198,7 +202,7 @@ class AnimalLogic(AnimalDAO):
     
     @classmethod
     async def delete_animal(cls, id: int):
-        animal = await cls.get_one_by_id(id=id)
+        animal = await cls.get_one_with_zoo(id=id)
         if not animal:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -218,4 +222,4 @@ class AnimalLogic(AnimalDAO):
                 detail="Животное не найден"
             )
         
-        return {"message": "Животное успешно удален"}
+        return {"message": "Животное успешно удалено"}
