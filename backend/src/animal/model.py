@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, ForeignKey
+from sqlalchemy import JSON, ForeignKey, func, Index
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from src.database import Base, int_pk
 from src.zoo.model import Zoo
@@ -30,3 +30,17 @@ class Animal(Base):
         if self.icon_filepath:
             return f"{settings.ANIMAL_ICONS_PATH}/{self.icon_filepath}"
         return None
+    
+    __table_args__ = (
+        Index(
+            'ix_animal_name_trgm',
+            'name',
+            postgresql_using='gin',
+            postgresql_ops={'name': 'gin_trgm_ops'}
+        ),
+        Index(
+            'ix_animal_name_lower',
+            'name',
+            postgresql_ops={'name': 'text_pattern_ops'}
+        )
+    )

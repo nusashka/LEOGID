@@ -56,10 +56,7 @@ class ZooLogic(ZooDAO):
     
     @classmethod
     @with_session
-    async def add_zoo(cls, session, zoo_data: AddZoo, icon: UploadFile = None):
-        """
-        Добавляет зоопарк с возможностью загрузить иконку
-        """
+    async def add_zoo(cls, session, zoo_data: AddZoo, icon: UploadFile = None, gallery_photos: list[UploadFile] = None):
         # Проверка существования классификаторов
         for field, model in [('city_id', City), ('street_id', Street), ('house_id', House)]:
             exists_check = await session.scalar(
@@ -79,7 +76,13 @@ class ZooLogic(ZooDAO):
         if icon:
             icon_filepath = await cls._save_icon_file(icon)
             zoo_dict['icon_filepath'] = icon_filepath
-        
+        gallery = []
+        if gallery_photos:
+            for photo in gallery_photos:
+                path = await cls._save_icon_file(photo)
+                gallery.append(path)
+            zoo_dict['gallery'] = gallery
+            
         try:
             # Создаем объект модели
             new_zoo = cls.model(**zoo_dict)
@@ -129,10 +132,13 @@ class ZooLogic(ZooDAO):
     
     @classmethod
     @with_session
-    async def update_zoo(cls, session, id: int, update_data: UpdateZoo, icon: UploadFile = None):
-        """
-        Обновляет зоопарк с возможностью изменить иконку
-        """
+    async def update_zoo(
+            cls, session, 
+            id: int, 
+            update_data: UpdateZoo, 
+            icon: UploadFile = None,
+            gallery_photos: list[UploadFile] = None
+        ):
         # Проверяем существование зоопарка
         stmt = select(exists().where(cls.model.id == id))
         zoo_exists = await session.scalar(stmt)
@@ -156,6 +162,22 @@ class ZooLogic(ZooDAO):
             # Удаляем старую иконку
             if current_zoo and current_zoo.icon_filepath:
                 await cls._delete_icon_file(current_zoo.icon_filepath)
+        
+        # 1. Очистить (пустой список)
+        if len(gallery_photos) == 0:
+            if current_zoo.gallery:
+                for path in current_zoo.gallery:
+                    await cls._delete_icon_file(path)
+            values['gallery'] = []
+        
+        else:
+            if current_zoo.gallery:
+                for path in current_zoo.gallery:
+                    await cls._delete_icon_file(path)
+            
+            # Сохраняем новую
+            new_gallery = [await cls._save_icon_file(p, zoo_id=id) for p in gallery_photos]
+            values['gallery'] = new_gallery
         
         # Обновляем
         if values:
@@ -212,7 +234,6 @@ class ZooLogic(ZooDAO):
     
     @classmethod
     async def delete_icon(cls, id: int):
-        """Удаление иконки зоопарка"""
         zoo = await cls.get_zoo_by_id(id=id)
         if not zoo:
             raise HTTPException(404, "Зоопарк не найден")
@@ -227,3 +248,40 @@ class ZooLogic(ZooDAO):
         await cls.update(id=id, icon_filepath=None)
         
         return True
+    
+    @classmethod
+    async def upload_gallery(cls, id: int, photos: list[UploadFile]):
+        zoo = await cls.get_zoo_by_id(id=id)
+        
+        new_paths = []
+        for photo in photos:
+            path = await cls._save_icon_file(photo, zoo_id=id)
+            new_paths.append(path)
+        
+        # Добавляем в галерею
+        current_gallery = zoo.gallery or []
+        current_gallery.extend(new_paths)
+        await cls.update(id=id, gallery=current_gallery[:20])
+        
+        return {"added": len(new_paths), "total": len(current_gallery)}
+    
+    @classmethod
+    async def delete_gallery_photo(cls, id: int, photo_idx: int):
+        zoo = await cls.get_zoo_by_id(id=id)
+        
+        if not zoo.gallery or photo_idx >= len(zoo.gallery):
+            raise HTTPException(404, "Фото не найдено")
+        
+        photo_path = zoo.gallery.pop(photo_idx)
+        await cls._delete_icon_file(photo_path)
+        await cls.update(id=id, gallery=zoo.gallery)
+        
+        return {"message": "Фото удалено"}
+    
+    @classmethod
+    async def get_gallery(cls, id: int):
+        zoo = await cls.get_zoo_by_id(id=id)
+        return {
+            "gallery": zoo.gallery or [],
+            "gallery_urls": zoo.gallery_urls
+        }

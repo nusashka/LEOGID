@@ -1,5 +1,6 @@
 from src.database import Base, int_pk, str_uniq
 from sqlalchemy.orm import Mapped, relationship
+from sqlalchemy import Index, func
 
 
 class ClassifierBase(Base):
@@ -16,13 +17,25 @@ class AgeCategory(ClassifierBase):
 class City(ClassifierBase):
     ...
 
-
 class Street(ClassifierBase):
     ...
-
 
 class House(ClassifierBase):
     ...
     
 class Kind(ClassifierBase):
-    ...
+    name: Mapped[str | None]
+    
+    __table_args__ = (
+        Index(
+            'ix_kind_name_trgm',
+            'name',
+            postgresql_using='gin',
+            postgresql_ops={'name': 'gin_trgm_ops'}
+        ),
+        Index(
+            'ix_kind_name_lower',
+            'name',
+            postgresql_ops={'name': 'text_pattern_ops'}
+        )
+    )
