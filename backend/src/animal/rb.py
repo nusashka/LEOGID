@@ -7,7 +7,7 @@ class RBAnimal:
         zoo_id: int | None = None
     ):
         self.id = id
-        self.kind = kind
+        self.kind = kind_id
         self.name = name
         self.zoo_id = zoo_id
 
