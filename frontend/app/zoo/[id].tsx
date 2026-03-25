@@ -7,6 +7,7 @@ import {
     ActivityIndicator,
     Modal,
     Pressable,
+    Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
@@ -167,7 +168,13 @@ export default function ZooDetailsScreen() {
             if (isFav) {
                 removeFavorite(animal.id);
             } else {
-                addFavorite(animal);
+                const added = addFavorite(animal);
+                if (!added) {
+                    Alert.alert(
+                        'Лимит избранного',
+                        'в избранном может храниться максимум 20 животных'
+                    );
+                }
             }
         };
 

@@ -14,9 +14,11 @@ export interface Animal {
     created_at: string;
 }
 
+const MAX_FAVORITES = 20;
+
 interface FavoritesContextType {
     favorites: Animal[];
-    addFavorite: (animal: Animal) => void;
+    addFavorite: (animal: Animal) => boolean;
     removeFavorite: (animalId: number) => void;
     isFavorite: (animalId: number) => boolean;
 }
@@ -51,7 +53,11 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
     };
 
-    const addFavorite = (animal: Animal) => {
+    const addFavorite = (animal: Animal): boolean => {
+        if (favorites.length >= MAX_FAVORITES) {
+            return false;
+        }
+
         setFavorites((prev) => {
             if (prev.find((a) => a.id === animal.id)) {
                 return prev;
@@ -60,6 +66,7 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             saveFavorites(updated);
             return updated;
         });
+        return true;
     };
 
     const removeFavorite = (animalId: number) => {
