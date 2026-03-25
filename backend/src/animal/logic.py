@@ -223,3 +223,21 @@ class AnimalLogic(AnimalDAO):
             )
         
         return {"message": "Животное успешно удалено"}
+    
+    @classmethod
+    async def search_animals(cls, query: str, limit: int = 20):
+        if len(query.strip()) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Запрос должен содержать минимум 2 символа"
+            )
+        
+        animals = await cls.search(query, limit)
+        
+        full_animals = []
+        for animal in animals:
+            full_animal = await cls.get_one_with_zoo(animal.id)
+            if full_animal:
+                full_animals.append(full_animal)
+        
+        return full_animals

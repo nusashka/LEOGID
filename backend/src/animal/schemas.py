@@ -113,3 +113,7 @@ class AnimalList(BaseModel):
 class UploadAnimalIconResponse(BaseModel):
     icon_filepath: str
     message: str = "Иконка животного успешно загружена"
+
+class AnimalSearch(BaseModel):
+    query: str
+    limit: None | int = Field(..., le=20)
