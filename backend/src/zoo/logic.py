@@ -12,9 +12,6 @@ from src.config import settings
 class ZooLogic(ZooDAO):
     @classmethod
     async def _save_icon_file(cls, icon: UploadFile, zoo_id: int = None) -> str:
-        """
-        Сохраняет иконку на диск и возвращает имя файла
-        """
         if not icon.content_type.startswith("image/"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -43,7 +40,6 @@ class ZooLogic(ZooDAO):
     
     @classmethod
     async def _delete_icon_file(cls, icon_filepath: str | None):
-        """Удаляет файл иконки с диска"""
         if not icon_filepath:
             return
         
@@ -248,40 +244,3 @@ class ZooLogic(ZooDAO):
         await cls.update(id=id, icon_filepath=None)
         
         return True
-    
-    @classmethod
-    async def upload_gallery(cls, id: int, photos: list[UploadFile]):
-        zoo = await cls.get_zoo_by_id(id=id)
-        
-        new_paths = []
-        for photo in photos:
-            path = await cls._save_icon_file(photo, zoo_id=id)
-            new_paths.append(path)
-        
-        # Добавляем в галерею
-        current_gallery = zoo.gallery or []
-        current_gallery.extend(new_paths)
-        await cls.update(id=id, gallery=current_gallery[:20])
-        
-        return {"added": len(new_paths), "total": len(current_gallery)}
-    
-    @classmethod
-    async def delete_gallery_photo(cls, id: int, photo_idx: int):
-        zoo = await cls.get_zoo_by_id(id=id)
-        
-        if not zoo.gallery or photo_idx >= len(zoo.gallery):
-            raise HTTPException(404, "Фото не найдено")
-        
-        photo_path = zoo.gallery.pop(photo_idx)
-        await cls._delete_icon_file(photo_path)
-        await cls.update(id=id, gallery=zoo.gallery)
-        
-        return {"message": "Фото удалено"}
-    
-    @classmethod
-    async def get_gallery(cls, id: int):
-        zoo = await cls.get_zoo_by_id(id=id)
-        return {
-            "gallery": zoo.gallery or [],
-            "gallery_urls": zoo.gallery_urls
-        }
