@@ -14,6 +14,7 @@ from src.zoo.model import Zoo
 from src.animal.model import Animal
 from src.verification.model import Verification
 from src.favorites.model import user_favorite_animals
+from src.photo.model import Photo
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

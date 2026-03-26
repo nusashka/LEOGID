@@ -14,8 +14,7 @@ class GetZoo(BaseModel):
     street: ClassifierRead
     house: ClassifierRead
     icon_filepath: str | None = None
-    icon_url: str | None = None 
-    gallery_urls: list[str] | None = None
+    icon_url: str | None = None
     created_at: datetime
     
     class Config:
