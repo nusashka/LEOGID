@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   Image,
   StyleSheet,
@@ -6,6 +6,7 @@ import {
 
   ActivityIndicator,
   FlatList,
+  ScrollView,
 } from 'react-native';
 
 import { Text, View } from '@/components/Themed';
@@ -14,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { apiRequest } from '@/api/apiClient';
 import { API_URL } from '@/constants/Config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Colors from '@/constants/Colors';
 
 interface Classifier {
   id: number;
@@ -43,11 +45,13 @@ function truncateDescription(text: string | null): string {
   return text.slice(0, MAX_DESCRIPTION_LENGTH) + '…';
 }
 
-export default function TabOneScreen() {
+export default function ZoosScreen() {
   const router = useRouter();
   const [zoos, setZoos] = useState<Zoo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [selectedCityId, setSelectedCityId] = useState<number | null>(null);
 
   useEffect(() => {
     checkAuth();
@@ -87,6 +91,22 @@ export default function TabOneScreen() {
       }
     }
   };
+
+  const cities = useMemo(() => {
+    const uniqueCities = new Map<number, Classifier>();
+    zoos.forEach(z => {
+      if (z.city && z.city.id) {
+        uniqueCities.set(z.city.id, z.city);
+      }
+    });
+    return Array.from(uniqueCities.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [zoos]);
+
+  const filteredZoos = useMemo(() => {
+    return zoos.filter(z => {
+      return selectedCityId ? z.city.id === selectedCityId : true;
+    });
+  }, [zoos, selectedCityId]);
 
   const handleSelectZoo = (zoo: Zoo) => {
     router.push({
@@ -130,26 +150,48 @@ export default function TabOneScreen() {
 
   return (
     <View style={styles.container}>
-      {loading ? (
-        <ActivityIndicator size="large" style={styles.loader} />
-      ) : error ? (
+      <View style={styles.header}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
+          <TouchableOpacity 
+            style={[styles.filterChip, selectedCityId === null && styles.filterChipActive]}
+            onPress={() => setSelectedCityId(null)}
+          >
+            <Text style={[styles.filterChipText, selectedCityId === null && styles.filterChipTextActive]}>Все города</Text>
+          </TouchableOpacity>
+          {cities.map(c => (
+            <TouchableOpacity 
+              key={c.id}
+              style={[styles.filterChip, selectedCityId === c.id && styles.filterChipActive]}
+              onPress={() => setSelectedCityId(c.id)}
+            >
+              <Text style={[styles.filterChipText, selectedCityId === c.id && styles.filterChipTextActive]}>{c.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+
+      {loading && zoos.length === 0 ? (
+        <ActivityIndicator size="large" style={styles.loader} color={Colors.light.tint} />
+      ) : error && zoos.length === 0 ? (
         <View style={styles.centerContent}>
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity style={styles.retryButton} onPress={fetchZoos}>
             <Text style={styles.retryButtonText}>Повторить</Text>
           </TouchableOpacity>
         </View>
-      ) : zoos.length === 0 ? (
+      ) : filteredZoos.length === 0 ? (
         <View style={styles.centerContent}>
-          <Text style={styles.emptyText}>Зоопарков пока нет</Text>
+          <Text style={styles.emptyText}>Зоопарков не найдено</Text>
         </View>
       ) : (
         <FlatList
-          data={zoos}
+          data={filteredZoos}
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderZooItem}
           contentContainerStyle={styles.list}
           style={styles.flatList}
+          onRefresh={fetchZoos}
+          refreshing={loading}
         />
       )}
 
@@ -160,42 +202,79 @@ export default function TabOneScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    alignItems: 'center',
+    backgroundColor: '#f8f9fa',
+  },
+  header: {
+    paddingVertical: 12,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.05)',
+  },
+  filterScroll: {
+    paddingHorizontal: 12,
+  },
+  filterChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#f0f0f0',
+    marginHorizontal: 4,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  filterChipActive: {
+    backgroundColor: '#e3f2fd',
+    borderColor: Colors.light.tint,
+  },
+  filterChipText: {
+    fontSize: 14,
+    color: '#666',
+    fontWeight: '500',
+  },
+  filterChipTextActive: {
+    color: Colors.light.tint,
+    fontWeight: '700',
   },
   flatList: {
     width: '100%',
   },
   list: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
+    padding: 16,
+    paddingBottom: 32,
   },
   card: {
+    backgroundColor: '#fff',
     padding: 16,
-    marginBottom: 12,
-    borderRadius: 10,
+    marginBottom: 16,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(150,150,150,0.2)',
+    borderColor: 'rgba(150,150,150,0.1)',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
   },
   cardRow: {
     flexDirection: 'row',
-    alignItems: 'center',
   },
   cardInfo: {
     flex: 1,
   },
   zooIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    marginRight: 12,
+    width: 60,
+    height: 60,
+    borderRadius: 15,
+    marginRight: 16,
   },
   iconPlaceholder: {
-    backgroundColor: 'rgba(150,150,150,0.15)',
+    backgroundColor: '#f0f0f0',
   },
   zooName: {
     fontSize: 18,
     fontWeight: 'bold',
-    marginBottom: 4,
+    marginBottom: 2,
+    color: '#000',
   },
   zooCity: {
     fontSize: 14,
@@ -203,8 +282,9 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   zooDescription: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#555',
   },
   loader: {
     marginTop: 40,
@@ -213,6 +293,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: 20,
   },
   errorText: {
     fontSize: 16,
@@ -223,7 +304,7 @@ const styles = StyleSheet.create({
   retryButton: {
     paddingVertical: 10,
     paddingHorizontal: 24,
-    backgroundColor: '#2f95dc',
+    backgroundColor: Colors.light.tint,
     borderRadius: 8,
   },
   retryButtonText: {

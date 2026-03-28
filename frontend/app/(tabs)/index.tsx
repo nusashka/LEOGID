@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   Image,
   StyleSheet,
@@ -42,6 +42,9 @@ export default function AnimalsScreen() {
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+
+  const [selectedKindId, setSelectedKindId] = useState<number | null>(null);
+  const [selectedZooId, setSelectedZooId] = useState<number | null>(null);
 
   useEffect(() => {
     checkAuth();
@@ -111,6 +114,34 @@ export default function AnimalsScreen() {
     return () => clearTimeout(delayDebounceFn);
   }, [searchQuery]);
 
+  const kinds = useMemo(() => {
+    const uniqueKinds = new Map<number, any>();
+    animals.forEach(a => {
+      if (a.kind && a.kind.id) {
+        uniqueKinds.set(a.kind.id, a.kind);
+      }
+    });
+    return Array.from(uniqueKinds.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [animals]);
+
+  const zooOptions = useMemo(() => {
+    const uniqueZoos = new Map<number, any>();
+    animals.forEach(a => {
+      if (a.zoo && a.zoo.id) {
+        uniqueZoos.set(a.zoo.id, a.zoo);
+      }
+    });
+    return Array.from(uniqueZoos.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [animals]);
+
+  const filteredAnimals = useMemo(() => {
+    return animals.filter(a => {
+      const matchKind = selectedKindId ? a.kind?.id === selectedKindId : true;
+      const matchZoo = selectedZooId ? a.zoo?.id === selectedZooId : true;
+      return matchKind && matchZoo;
+    });
+  }, [animals, selectedKindId, selectedZooId]);
+
   const getAnimalIconUrl = (filename: string | null) => {
     if (!filename) return null;
     return `${API_URL}/uploads/animal_icons/${filename}`;
@@ -174,23 +205,63 @@ export default function AnimalsScreen() {
           title: 'Животные',
         }}
       />
-      <View style={styles.searchContainer}>
-        <View style={styles.searchWrapper}>
-          <FontAwesome name="search" size={18} color="#888" style={styles.searchIcon} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Поиск животных..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholderTextColor="#888"
-          />
-          {isSearching ? (
-            <ActivityIndicator size="small" color={Colors.light.tint} style={styles.searchLoaderSmall} />
-          ) : searchQuery.length > 0 ? (
-            <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearButton}>
-              <FontAwesome name="times-circle" size={18} color="#ccc" />
+      <View style={styles.topSection}>
+        <View style={styles.searchContainer}>
+          <View style={styles.searchWrapper}>
+            <FontAwesome name="search" size={18} color="#888" style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Поиск животных..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholderTextColor="#888"
+            />
+            {isSearching ? (
+              <ActivityIndicator size="small" color={Colors.light.tint} style={styles.searchLoaderSmall} />
+            ) : searchQuery.length > 0 ? (
+              <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearButton}>
+                <FontAwesome name="times-circle" size={18} color="#ccc" />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        </View>
+
+        <View style={styles.filtersContainer}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
+            <TouchableOpacity 
+              style={[styles.filterChip, selectedKindId === null && styles.filterChipActive]}
+              onPress={() => setSelectedKindId(null)}
+            >
+              <Text style={[styles.filterChipText, selectedKindId === null && styles.filterChipTextActive]}>Все виды</Text>
             </TouchableOpacity>
-          ) : null}
+            {kinds.map(k => (
+              <TouchableOpacity 
+                key={k.id}
+                style={[styles.filterChip, selectedKindId === k.id && styles.filterChipActive]}
+                onPress={() => setSelectedKindId(k.id)}
+              >
+                <Text style={[styles.filterChipText, selectedKindId === k.id && styles.filterChipTextActive]}>{k.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.filterScroll, { paddingTop: 4 }]}>
+            <TouchableOpacity 
+              style={[styles.filterChip, selectedZooId === null && styles.filterChipActive]}
+              onPress={() => setSelectedZooId(null)}
+            >
+              <Text style={[styles.filterChipText, selectedZooId === null && styles.filterChipTextActive]}>Все зоопарки</Text>
+            </TouchableOpacity>
+            {zooOptions.map(z => (
+              <TouchableOpacity 
+                key={z.id}
+                style={[styles.filterChip, selectedZooId === z.id && styles.filterChipActive]}
+                onPress={() => setSelectedZooId(z.id)}
+              >
+                <Text style={[styles.filterChipText, selectedZooId === z.id && styles.filterChipTextActive]}>{z.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
         </View>
       </View>
 
@@ -205,15 +276,15 @@ export default function AnimalsScreen() {
             <Text style={styles.retryButtonText}>Повторить</Text>
           </TouchableOpacity>
         </View>
-      ) : animals.length === 0 && !loading ? (
+      ) : filteredAnimals.length === 0 && !loading ? (
         <View style={styles.centerContent}>
           <FontAwesome name="search" size={50} color="#eee" style={{ marginBottom: 16 }} />
           <Text style={styles.noResultsText}>Животные не найдены</Text>
-          <Text style={styles.noResultsSubText}>Попробуйте изменить запрос</Text>
+          <Text style={styles.noResultsSubText}>Попробуйте изменить фильтры или запрос</Text>
         </View>
       ) : (
         <FlatList
-          data={animals}
+          data={filteredAnimals}
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderAnimalItem}
           contentContainerStyle={styles.list}
@@ -239,11 +310,45 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f8f9fa',
   },
+  topSection: {
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.05)',
+  },
   searchContainer: {
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 8,
-    backgroundColor: '#fff',
+  },
+  filtersContainer: {
+    paddingBottom: 12,
+  },
+  filterScroll: {
+    paddingHorizontal: 12,
+    paddingTop: 4,
+  },
+  filterChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#f0f0f0',
+    marginHorizontal: 4,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  filterChipActive: {
+    backgroundColor: '#e3f2fd',
+    borderColor: Colors.light.tint,
+  },
+  filterChipText: {
+    fontSize: 14,
+    color: '#666',
+    fontWeight: '500',
+    fontFamily: 'SNPro-Medium',
+  },
+  filterChipTextActive: {
+    color: Colors.light.tint,
+    fontWeight: '700',
   },
   searchWrapper: {
     flexDirection: 'row',
