@@ -1,18 +1,8 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Animal interface duplicated here for simplicity and to avoid circular deps if any.
-// In a larger app, this would be imported from a common types file.
-export interface Animal {
-    id: number;
-    kind: string;
-    name: string;
-    description: Record<string, any> | null;
-    description_short: string | null;
-    zoo_id: number;
-    icon_filepath: string | null;
-    created_at: string;
-}
+import { Animal } from '@/types/animal';
+
 
 const MAX_FAVORITES = 20;
 

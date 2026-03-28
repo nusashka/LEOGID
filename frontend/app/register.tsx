@@ -16,7 +16,8 @@ import {
 } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useRouter } from 'expo-router';
-import { register } from '@/api/auth';
+import { register, login, saveAuthData } from '@/api/auth';
+import { useLoading } from '@/context/LoadingContext';
 
 const AGE_CATEGORIES = [
     { id: 1, label: '5-7 лет' },
@@ -27,6 +28,7 @@ const AGE_CATEGORIES = [
 
 export default function RegisterScreen() {
     const router = useRouter();
+    const { showLoading } = useLoading();
     const [loading, setLoading] = useState(false);
 
     const [email, setEmail] = useState('');
@@ -98,14 +100,38 @@ export default function RegisterScreen() {
 
         setLoading(true);
         try {
-            await register({
-                email,
-                password,
-                username,
-                age_category_id: ageCategoryId!,
+            try {
+                await register({
+                    email,
+                    password,
+                    username,
+                    age_category_id: ageCategoryId!,
+                });
+            } catch (regError) {
+                const msg = regError instanceof Error ? regError.message : '';
+                // If it's 500 or "already exists", we try to proceed to login
+                // because the user says the account IS created despite the error.
+                if (!msg.includes('500') && !msg.toLowerCase().includes('уже существует') && !msg.toLowerCase().includes('already exists')) {
+                    throw regError;
+                }
+                console.warn('Registration returned error but might have succeeded:', msg);
+            }
+            
+            // Log in automatically after registration
+            try {
+                const authData = await login({ email, password });
+                await saveAuthData(authData.access_token, authData.refresh_token, authData.session_id);
+                showLoading();
+                router.replace('/(tabs)');
+            } catch (e) {
+                console.warn('Post-registration login/send-code failed:', e);
+                // We still redirect to verify-email, as the user can try "Resend" there
+            }
+
+            router.replace({
+                pathname: '/verify-email',
+                params: { email }
             });
-            Alert.alert('Успешно', 'Аккаунт создан. Теперь войдите');
-            router.replace('/login');
         } catch (error) {
             const msg = error instanceof Error ? error.message : 'Не удалось зарегистрироваться';
             const msgLower = msg.toLowerCase();

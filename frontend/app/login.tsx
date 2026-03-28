@@ -15,9 +15,11 @@ import {
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useRouter } from 'expo-router';
 import { login, saveAuthData } from '@/api/auth';
+import { useLoading } from '@/context/LoadingContext';
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { showLoading } = useLoading();
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,6 +44,7 @@ export default function LoginScreen() {
     try {
       const response = await login({ email, password });
       await saveAuthData(response.access_token, response.refresh_token, response.session_id);
+      showLoading();
       router.replace('/(tabs)');
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Не удалось войти';

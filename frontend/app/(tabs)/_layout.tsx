@@ -6,6 +6,8 @@ import { Pressable } from 'react-native';
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
+import { useLoading } from '@/context/LoadingContext';
+import { useEffect } from 'react';
 
 // You can explore the built-in icon families and icons on the web at https://icons.expo.fyi/
 function TabBarIcon(props: {
@@ -16,12 +18,22 @@ function TabBarIcon(props: {
 }
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const { hideLoading } = useLoading();
+
+  useEffect(() => {
+    // Safety hide when tabs are mounted
+    const timer = setTimeout(() => {
+      hideLoading();
+    }, 500);
+    return () => clearTimeout(timer);
+  }, []);
+
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
+        tabBarActiveTintColor: Colors.light.tint,
+
         // Disable the static render of the header on web
         // to prevent a hydration error in React Navigation v6.
         headerShown: useClientOnlyValue(false, true),
@@ -29,22 +41,16 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Зоопарки',
+          title: 'Животные',
           tabBarIcon: ({ color }) => <TabBarIcon name="paw" color={color} />,
-          headerRight: () => (
-            <Link href="/modal" asChild>
-              <Pressable>
-                {({ pressed }) => (
-                  <FontAwesome
-                    name="info-circle"
-                    size={25}
-                    color={Colors[colorScheme ?? 'light'].text}
-                    style={{ marginRight: 15, opacity: pressed ? 0.5 : 1 }}
-                  />
-                )}
-              </Pressable>
-            </Link>
-          ),
+        }}
+      />
+      <Tabs.Screen
+        name="zoos"
+        options={{
+          title: 'Зоопарки',
+          tabBarIcon: ({ color }) => <TabBarIcon name="university" color={color} />,
+          headerShown: false,
         }}
       />
       <Tabs.Screen
@@ -52,6 +58,13 @@ export default function TabLayout() {
         options={{
           title: 'Личный кабинет',
           tabBarIcon: ({ color }) => <TabBarIcon name="user" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="favorites"
+        options={{
+          title: 'Избранное',
+          tabBarIcon: ({ color }) => <TabBarIcon name="heart" color={color} />,
         }}
       />
     </Tabs>

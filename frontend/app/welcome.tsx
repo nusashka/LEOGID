@@ -14,11 +14,17 @@ import {
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useRouter } from 'expo-router';
 import { guestLogin, saveGuestAuthData } from '@/api/auth';
+import { useLoading } from '@/context/LoadingContext';
 
 export default function WelcomeScreen() {
     const router = useRouter();
     const [guestLoading, setGuestLoading] = useState(false);
     const [showGuestWarning, setShowGuestWarning] = useState(false);
+    const { showLoading, hideLoading } = useLoading();
+
+    React.useEffect(() => {
+        hideLoading();
+    }, []);
 
     const player = useVideoPlayer(require('../assets/video/welcome.mov'), p => {
         p.loop = true;
@@ -32,6 +38,7 @@ export default function WelcomeScreen() {
         try {
             const response = await guestLogin();
             await saveGuestAuthData(response.guest_token);
+            showLoading();
             router.replace('/(tabs)');
         } catch (error) {
             Alert.alert('Ошибка', error instanceof Error ? error.message : 'Не удалось войти как гость');

@@ -3,51 +3,40 @@ import {
   Image,
   StyleSheet,
   TouchableOpacity,
-
   ActivityIndicator,
   FlatList,
+  Modal,
+  Pressable,
+  ScrollView,
+  Alert,
 } from 'react-native';
-
 import { Text, View } from '@/components/Themed';
-import { isAuthenticated } from '@/api/auth';
-import { useRouter } from 'expo-router';
 import { apiRequest } from '@/api/apiClient';
 import { API_URL } from '@/constants/Config';
+import { useFavorites } from '@/context/FavoritesContext';
+import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { isAuthenticated } from '@/api/auth';
+import { useRouter, Stack } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useColorScheme } from '@/components/useColorScheme';
+import Colors from '@/constants/Colors';
+import { useLoading } from '@/context/LoadingContext';
 
-interface Classifier {
-  id: number;
-  code: string;
-  name: string;
-  description: string | null;
-}
+import { AnimalDetailModal } from '@/components/AnimalDetailModal';
+import { Animal } from '@/types/animal';
 
-interface Zoo {
-  id: number;
-  name: string;
-  phone_num: string;
-  contact_info: Record<string, any> | null;
-  description: string | null;
-  city: Classifier;
-  street: Classifier;
-  house: Classifier;
-  icon_filepath: string | null;
-  created_at: string;
-}
 
-const MAX_DESCRIPTION_LENGTH = 100;
 
-function truncateDescription(text: string | null): string {
-  if (!text) return '';
-  if (text.length <= MAX_DESCRIPTION_LENGTH) return text;
-  return text.slice(0, MAX_DESCRIPTION_LENGTH) + '…';
-}
-
-export default function TabOneScreen() {
+export default function AnimalsScreen() {
   const router = useRouter();
-  const [zoos, setZoos] = useState<Zoo[]>([]);
+  const { isFavorite, addFavorite, removeFavorite } = useFavorites();
+  const { hideLoading } = useLoading();
+
+
+  const [animals, setAnimals] = useState<Animal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
 
   useEffect(() => {
     checkAuth();
@@ -56,103 +45,132 @@ export default function TabOneScreen() {
   const checkAuth = async () => {
     const auth = await isAuthenticated();
     if (!auth) {
+      hideLoading();
       router.replace('/welcome');
     } else {
-      fetchZoos();
+      fetchAnimals();
     }
   };
 
-  const fetchZoos = async () => {
+  const fetchAnimals = async () => {
     let hasCachedData = false;
     try {
-      const cached = await AsyncStorage.getItem('zoos_cache');
+      const cached = await AsyncStorage.getItem('all_animals_cache');
       if (cached) {
-        setZoos(JSON.parse(cached));
+        setAnimals(JSON.parse(cached));
         hasCachedData = true;
         setLoading(false);
       } else {
         setLoading(true);
       }
       setError(null);
-      const data = await apiRequest<Zoo[]>('/zoo/');
-      setZoos(data);
-      await AsyncStorage.setItem('zoos_cache', JSON.stringify(data));
+      const data = await apiRequest<Animal[]>('/animals/');
+      setAnimals(data);
+      await AsyncStorage.setItem('all_animals_cache', JSON.stringify(data));
     } catch (e: any) {
       if (!hasCachedData) {
-        setError(e.message || 'Не удалось загрузить зоопарки');
+        setError(e.message || 'Не удалось загрузить животных');
       }
     } finally {
-      if (!hasCachedData || loading) {
-        setLoading(false);
-      }
+      setLoading(false);
+      // Give it a tiny bit of time to render the list before hiding the global overlay
+      setTimeout(() => {
+        hideLoading();
+      }, 500);
     }
   };
 
-  const handleSelectZoo = (zoo: Zoo) => {
-    router.push({
-      pathname: "/zoo/[id]",
-      params: { id: zoo.id.toString(), zooData: JSON.stringify(zoo) }
-    });
-  };
-
-
-
-  const getZooIconUrl = (filename: string | null) => {
+  const getAnimalIconUrl = (filename: string | null) => {
     if (!filename) return null;
-    return `${API_URL}/uploads/zoo_icons/${filename}`;
+    return `${API_URL}/uploads/animal_icons/${filename}`;
   };
 
-  const renderZooItem = ({ item }: { item: Zoo }) => (
-    <TouchableOpacity onPress={() => handleSelectZoo(item)} activeOpacity={0.7}>
-      <View style={styles.card}>
-        <View style={styles.cardRow}>
-          {item.icon_filepath ? (
-            <Image
-              source={{ uri: getZooIconUrl(item.icon_filepath)! }}
-              style={styles.zooIcon}
-            />
-          ) : (
-            <View style={[styles.zooIcon, styles.iconPlaceholder]} />
-          )}
-          <View style={styles.cardInfo}>
-            <Text style={styles.zooName}>{item.name}</Text>
-            <Text style={styles.zooCity}>{item.city.name}</Text>
-            {item.description ? (
-              <Text style={styles.zooDescription}>
-                {truncateDescription(item.description)}
-              </Text>
-            ) : null}
+  
+
+  const renderAnimalItem = ({ item }: { item: Animal }) => {
+    const isFav = isFavorite(item.id);
+    const kindName = typeof item.kind === 'object' ? item.kind.name : item.kind;
+
+    const toggleFavorite = () => {
+      if (isFav) {
+        removeFavorite(item.id);
+      } else {
+        const added = addFavorite(item);
+        if (!added) {
+          Alert.alert('Лимит избранного', 'в избранном может храниться максимум 20 животных');
+        }
+      }
+    };
+
+    return (
+      <TouchableOpacity onPress={() => setSelectedAnimal(item)} activeOpacity={0.7}>
+        <View style={styles.card}>
+          <View style={styles.cardRow}>
+            {item.icon_filepath ? (
+              <Image
+                source={{ uri: getAnimalIconUrl(item.icon_filepath)! }}
+                style={styles.animalIcon}
+              />
+            ) : (
+              <View style={[styles.animalIcon, styles.iconPlaceholder]} />
+            )}
+            <View style={styles.cardInfo}>
+              <Text style={styles.animalName}>{item.name}</Text>
+              <Text style={styles.animalKind}>{kindName}</Text>
+              <View style={styles.zooBadge}>
+                <FontAwesome name="map-marker" size={12} color="#888" />
+                <Text style={styles.zooName}>{item.zoo?.name || 'Н/Д'}</Text>
+              </View>
+              {item.description_short ? (
+                <Text style={styles.descriptionShort} numberOfLines={2}>
+                  {item.description_short}
+                </Text>
+              ) : null}
+            </View>
+            <TouchableOpacity onPress={toggleFavorite} style={styles.favoriteButton}>
+              <FontAwesome name={isFav ? "heart" : "heart-o"} size={22} color={isFav ? "#e74c3c" : "#ccc"} />
+            </TouchableOpacity>
           </View>
         </View>
-      </View>
-    </TouchableOpacity>
-  );
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <View style={styles.container}>
-      {loading ? (
-        <ActivityIndicator size="large" style={styles.loader} />
-      ) : error ? (
+      <Stack.Screen
+        options={{
+          title: 'Животные',
+        }}
+      />
+      {loading && animals.length === 0 ? (
+        <ActivityIndicator size="large" style={styles.loader} color={Colors.light.tint} />
+
+      ) : error && animals.length === 0 ? (
         <View style={styles.centerContent}>
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={fetchZoos}>
+          <TouchableOpacity style={styles.retryButton} onPress={fetchAnimals}>
             <Text style={styles.retryButtonText}>Повторить</Text>
           </TouchableOpacity>
         </View>
-      ) : zoos.length === 0 ? (
-        <View style={styles.centerContent}>
-          <Text style={styles.emptyText}>Зоопарков пока нет</Text>
-        </View>
       ) : (
         <FlatList
-          data={zoos}
+          data={animals}
           keyExtractor={(item) => item.id.toString()}
-          renderItem={renderZooItem}
+          renderItem={renderAnimalItem}
           contentContainerStyle={styles.list}
           style={styles.flatList}
+          onRefresh={fetchAnimals}
+          refreshing={loading}
         />
       )}
 
+      {/* Detail Modal */}
+      <AnimalDetailModal
+        animal={selectedAnimal}
+        visible={selectedAnimal !== null}
+        onClose={() => setSelectedAnimal(null)}
+      />
     </View>
   );
 }
@@ -160,81 +178,109 @@ export default function TabOneScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    alignItems: 'center',
-    paddingTop: 16,
+    backgroundColor: '#fff',
+  },
+  loader: {
+    marginTop: 50,
   },
   flatList: {
     width: '100%',
   },
   list: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
+    padding: 16,
+    paddingBottom: 40,
   },
   card: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
     padding: 16,
-    marginBottom: 12,
-    borderRadius: 10,
+    marginBottom: 16,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
     borderWidth: 1,
-    borderColor: 'rgba(150,150,150,0.2)',
+    borderColor: 'rgba(150,150,150,0.1)',
   },
   cardRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+  },
+  animalIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 15,
+    marginRight: 16,
+  },
+  iconPlaceholder: {
+    backgroundColor: '#f0f0f0',
   },
   cardInfo: {
     flex: 1,
+    justifyContent: 'center',
   },
-  zooIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    marginRight: 12,
-  },
-  iconPlaceholder: {
-    backgroundColor: 'rgba(150,150,150,0.15)',
-  },
-  zooName: {
+  animalName: {
     fontSize: 18,
     fontWeight: 'bold',
-    marginBottom: 4,
+    color: '#000',
+    marginBottom: 2,
   },
-  zooCity: {
+  animalKind: {
     fontSize: 14,
     color: '#888',
     marginBottom: 6,
   },
-  zooDescription: {
-    fontSize: 14,
-    lineHeight: 20,
+  zooBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    backgroundColor: '#f8f9fa',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
   },
-  loader: {
-    marginTop: 40,
+  zooName: {
+    fontSize: 12,
+    color: '#666',
+    marginLeft: 6,
+    fontWeight: '500',
+  },
+  descriptionShort: {
+    fontSize: 13,
+    color: '#555',
+    lineHeight: 18,
+  },
+  favoriteButton: {
+    padding: 8,
+    paddingRight: 0,
+    alignSelf: 'flex-start',
   },
   centerContent: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
   },
   errorText: {
-    fontSize: 16,
     color: '#dc3545',
     textAlign: 'center',
-    marginBottom: 12,
+    marginBottom: 16,
   },
   retryButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 24,
     backgroundColor: '#2f95dc',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
     borderRadius: 8,
   },
   retryButtonText: {
     color: '#fff',
-    fontSize: 16,
     fontWeight: 'bold',
   },
-  emptyText: {
+  closeButtonText: {
+    color: '#fff',
+    fontWeight: 'bold',
     fontSize: 16,
-    color: '#888',
   },
 
 });

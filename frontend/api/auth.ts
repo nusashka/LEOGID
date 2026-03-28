@@ -77,8 +77,34 @@ const VALIDATION_ERROR_TRANSLATIONS: Record<string, string> = {
   'url_path': 'Недопустимый путь URL',
 };
 
+const FIELD_NAME_TRANSLATIONS: Record<string, string> = {
+  'password': 'Пароль',
+  'username': 'Никнейм',
+  'email': 'Электронная почта',
+  'age_category_id': 'Возрастная категория',
+};
+
 function translateError(msg: string): string {
   const msgLower = msg.toLowerCase();
+
+  // Regex matches for Pydantic v2 parameterized messages
+  const atLeastMatch = msgLower.match(/string should have at least (\d+) characters/);
+  if (atLeastMatch) {
+    const count = atLeastMatch[1];
+    return `должен содержать от ${count} символов`;
+  }
+
+  const atMostMatch = msgLower.match(/string should have at most (\d+) characters/);
+  if (atMostMatch) {
+    const count = atMostMatch[1];
+    return `должен содержать не более ${count} символов`;
+  }
+
+  const minLengthMatch = msgLower.match(/ensure this value has at least (\d+)/);
+  if (minLengthMatch) {
+    const count = minLengthMatch[1];
+    return `должен содержать от ${count} символов`;
+  }
 
   for (const [key, translation] of Object.entries(VALIDATION_ERROR_TRANSLATIONS)) {
     if (key.replace(/_/g, ' ') === msgLower || key === msgLower) {
@@ -86,7 +112,7 @@ function translateError(msg: string): string {
     }
   }
 
-  if (msgLower.includes('value is not a valid email address')) {
+  if (msgLower.includes('value is not a valid email address') || msgLower.includes('input should be a valid email')) {
     return 'Некорректный адрес';
   }
   if (msgLower.includes('string should match pattern')) {
@@ -104,6 +130,15 @@ function translateError(msg: string): string {
   if (msgLower.includes('unexpected value')) {
     return 'Неожиданное значение';
   }
+  if (msgLower.includes('user not found')) {
+    return 'Пользователь не найден';
+  }
+  if (msgLower.includes('account already exists') || msgLower.includes('пользователь уже существует')) {
+    return 'Аккаунт на эту почту уже зарегистрирован';
+  }
+  if (msgLower.includes('invalid credentials') || msgLower.includes('incorrect email or password')) {
+    return 'Неверная почта или пароль';
+  }
   if (msgLower.includes('unknown error')) {
     return 'Неизвестная ошибка';
   }
@@ -111,19 +146,31 @@ function translateError(msg: string): string {
   return msg;
 }
 
+async function safeJson(response: Response) {
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    return { detail: text };
+  }
+}
+
 function formatError(error: any): string {
   if (!error) return 'Неизвестная ошибка';
 
   if (typeof error.detail === 'string') {
-    return error.detail;
+    return translateError(error.detail);
   }
 
   if (Array.isArray(error.detail)) {
     return error.detail
       .map((err: any) => {
         const path = err.loc?.slice(1).join('.') || err.path?.join('.') || '';
+        const field = path.toLowerCase();
+        const translatedPath = FIELD_NAME_TRANSLATIONS[field] || path;
         const msg = translateError(err.msg || '');
-        return path ? `${path}: ${msg}` : msg;
+        const sep = msg.startsWith('должен') ? ' ' : ': ';
+        return path ? `${translatedPath}${sep}${msg}` : msg;
       })
       .join('; ');
   }
@@ -156,11 +203,53 @@ export async function login(data: LoginRequest): Promise<AuthResponse> {
   });
 
   if (!response.ok) {
-    const error = await response.json();
+    const error = await safeJson(response);
     throw new Error(formatError(error));
   }
 
-  const result = await response.json();
+  const result = await safeJson(response);
+  return {
+    access_token: result.access_token,
+    refresh_token: result.refresh_token,
+    session_id: result.session_id,
+    token_type: 'bearer',
+  };
+}
+
+export async function sendVerificationCode(email: string): Promise<void> {
+  const token = await getToken();
+  const response = await fetch(`${API_URL}/user/verification/send-code/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token && { 'Authorization': `Bearer ${token}` }),
+    },
+    body: JSON.stringify({ email }),
+  });
+
+  if (!response.ok) {
+    const error = await safeJson(response);
+    throw new Error(formatError(error));
+  }
+}
+
+export async function verifyEmail(email: string, code: string): Promise<AuthResponse> {
+  const token = await getToken();
+  const response = await fetch(`${API_URL}/user/verify/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token && { 'Authorization': `Bearer ${token}` }),
+    },
+    body: JSON.stringify({ email, code }),
+  });
+
+  if (!response.ok) {
+    const error = await safeJson(response);
+    throw new Error(formatError(error));
+  }
+
+  const result = await safeJson(response);
   return {
     access_token: result.access_token,
     refresh_token: result.refresh_token,
@@ -179,7 +268,7 @@ export async function register(data: RegisterRequest): Promise<void> {
   });
 
   if (!response.ok) {
-    const error = await response.json();
+    const error = await safeJson(response);
     throw new Error(formatError(error));
   }
 }
@@ -199,11 +288,11 @@ export async function guestLogin(): Promise<GuestAuthResponse> {
   });
 
   if (!response.ok) {
-    const error = await response.json();
+    const error = await safeJson(response);
     throw new Error(formatError(error));
   }
 
-  return response.json();
+  return safeJson(response);
 }
 
 export async function saveGuestAuthData(token: string): Promise<void> {
@@ -301,11 +390,11 @@ export async function refreshSession(sessionId: number, refreshToken: string): P
   });
 
   if (!response.ok) {
-    const error = await response.json();
+    const error = await safeJson(response);
     throw new Error(formatError(error));
   }
 
-  const result = await response.json();
+  const result = await safeJson(response);
   return {
     access_token: result.access_token,
     refresh_token: result.refresh_token,

@@ -9,14 +9,13 @@ import {
   Alert,
   Image,
 } from 'react-native';
-import { ScrollView, Swipeable } from 'react-native-gesture-handler';
+import { ScrollView } from 'react-native-gesture-handler';
 import { Text, View } from '@/components/Themed';
 import { fetchMe, fetchAgeCategoryName, updateUser, UserProfile } from '@/api/user';
 import { getRefreshToken, removeToken } from '@/api/auth';
 import { useRouter } from 'expo-router';
-import { useFavorites } from '@/context/FavoritesContext';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { API_URL } from '@/constants/Config';
+import { useLoading } from '@/context/LoadingContext';
 
 const AGE_CATEGORIES = [
   { id: 1, label: '5-7 лет' },
@@ -25,55 +24,18 @@ const AGE_CATEGORIES = [
   { id: 4, label: 'Взрослый' },
 ];
 
-const SwipeableFavoriteItem = ({ animal, onRemove }: { animal: any, onRemove: (id: number) => void }) => {
-  const renderRightActions = () => (
-    <TouchableOpacity
-      style={styles.deleteButton}
-      activeOpacity={0.6}
-      onPress={() => onRemove(animal.id)}
-    >
-      <Text style={styles.deleteButtonText}>Удалить</Text>
-    </TouchableOpacity>
-  );
 
-  return (
-    <View style={styles.swipeContainer}>
-      <Swipeable
-        renderRightActions={renderRightActions}
-        friction={2}
-        rightThreshold={40}
-      >
-        <View style={styles.favoriteCard}>
-          <View style={styles.favoriteRow}>
-            {animal.icon_filepath ? (
-              <Image
-                source={{ uri: `${API_URL}/uploads/animal_icons/${animal.icon_filepath}` }}
-                style={styles.favoriteIcon}
-              />
-            ) : (
-              <View style={[styles.favoriteIcon, styles.iconPlaceholder]} />
-            )}
-            <View style={styles.favoriteInfo}>
-              <Text style={styles.favoriteName}>{animal.name}</Text>
-              <Text style={styles.favoriteKind}>{animal.kind}</Text>
-            </View>
-          </View>
-        </View>
-      </Swipeable>
-    </View>
-  );
-};
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { showLoading } = useLoading();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [ageCategoryName, setAgeCategoryName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isGuest, setIsGuest] = useState(false);
-  const { favorites, removeFavorite } = useFavorites();
 
-  // Edit states
+
   const [editingNickname, setEditingNickname] = useState(false);
   const [editingAge, setEditingAge] = useState(false);
   const [newUsername, setNewUsername] = useState('');
@@ -187,6 +149,7 @@ export default function ProfileScreen() {
           text: 'Выйти',
           style: 'destructive',
           onPress: async () => {
+            showLoading();
             await removeToken();
             router.replace('/welcome');
           },
@@ -195,21 +158,7 @@ export default function ProfileScreen() {
     );
   };
 
-  const renderFavoritesSection = () => (
-    <View style={styles.favoritesSection}>
-    <View style={styles.favoritesHeader}>
-      <Text style={styles.favoritesTitle}>Избранные животные</Text>
-      <Text style={styles.favoritesCount}>{favorites.length}</Text>
-    </View>
-      {favorites.length === 0 ? (
-        <Text style={styles.emptyFavorites}>У вас пока нет избранных животных</Text>
-      ) : (
-        favorites.map((animal) => (
-          <SwipeableFavoriteItem key={animal.id} animal={animal} onRemove={removeFavorite} />
-        ))
-      )}
-    </View>
-  );
+
 
   if (loading) {
     return (
@@ -228,7 +177,7 @@ export default function ProfileScreen() {
             <Text style={styles.value}>Гость</Text>
           </View>
 
-          {renderFavoritesSection()}
+
 
           <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
             <Text style={styles.logoutButtonText}>Выйти</Text>
@@ -255,7 +204,6 @@ export default function ProfileScreen() {
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.card}>
-          {/* Nickname */}
           <Text style={styles.label}>Никнейм</Text>
           {editingNickname ? (
             <View style={styles.editRow}>
@@ -296,15 +244,15 @@ export default function ProfileScreen() {
             </View>
           )}
 
-          <View style={styles.separator} lightColor="#eee" darkColor="rgba(255,255,255,0.1)" />
+          <View style={styles.separator} lightColor="#eee" />
 
-          {/* Email */}
+
           <Text style={styles.label}>Почта</Text>
           <Text style={styles.value}>{profile?.email}</Text>
 
-          <View style={styles.separator} lightColor="#eee" darkColor="rgba(255,255,255,0.1)" />
+          <View style={styles.separator} lightColor="#eee" />
 
-          {/* Age Category */}
+
           <Text style={styles.label}>Возрастная категория</Text>
           {editingAge ? (
             <View style={styles.editRow}>
@@ -350,15 +298,13 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        {renderFavoritesSection()}
 
-        {/* Logout Button */}
+
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
           <Text style={styles.logoutButtonText}>Выйти</Text>
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Age Category Picker Modal */}
       <Modal
         visible={agePickerVisible}
         transparent
@@ -588,94 +534,5 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
-  },
-  favoritesSection: {
-    marginTop: 24,
-  },
-  favoritesHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  favoritesTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  favoritesCount: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#2DB744',
-    backgroundColor: '#F0FAF0',
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  emptyFavorites: {
-    fontSize: 16,
-    color: '#888',
-    fontStyle: 'italic',
-  },
-  swipeContainer: {
-    position: 'relative',
-    marginBottom: 10,
-  },
-  deleteButton: {
-    width: 80,
-    marginLeft: 10,
-    backgroundColor: '#dc3545',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 12,
-  },
-  deleteButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  favoriteCard: {
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: 'rgba(150,150,150,0.2)',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-  },
-  favoriteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  favoriteIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    marginRight: 12,
-  },
-  iconPlaceholder: {
-    backgroundColor: 'rgba(150,150,150,0.15)',
-  },
-  favoriteInfo: {
-    flex: 1,
-  },
-  favoriteName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 4,
-    color: '#000',
-  },
-  favoriteKind: {
-    fontSize: 14,
-    color: '#888',
-  },
-  removeFavoriteBtn: {
-    padding: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
 });

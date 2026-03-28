@@ -18,36 +18,9 @@ import { API_URL } from '@/constants/Config';
 import { useFavorites } from '@/context/FavoritesContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-interface Classifier {
-    id: number;
-    code: string;
-    name: string;
-    description: string | null;
-}
+import { Animal, Zoo, Classifier } from '@/types/animal';
+import { AnimalDetailModal } from '@/components/AnimalDetailModal';
 
-interface Zoo {
-    id: number;
-    name: string;
-    phone_num: string;
-    contact_info: Record<string, any> | null;
-    description: string | null;
-    city: Classifier;
-    street: Classifier;
-    house: Classifier;
-    icon_filepath: string | null;
-    created_at: string;
-}
-
-interface Animal {
-    id: number;
-    kind: string;
-    name: string;
-    description: Record<string, any> | null;
-    description_short: string | null;
-    zoo_id: number;
-    icon_filepath: string | null;
-    created_at: string;
-}
 
 const MAX_DESCRIPTION_LENGTH = 100;
 
@@ -156,13 +129,11 @@ export default function ZooDetailsScreen() {
         return `${API_URL}/uploads/animal_icons/${filename}`;
     };
 
-    const formatDate = (dateStr: string) => {
-        const d = new Date(dateStr);
-        return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
-    };
+
 
     const renderAnimalItem = (animal: Animal) => {
         const isFav = isFavorite(animal.id);
+        const kindName = typeof animal.kind === 'object' ? animal.kind.name : animal.kind;
 
         const toggleFavorite = () => {
             if (isFav) {
@@ -192,7 +163,7 @@ export default function ZooDetailsScreen() {
                         )}
                         <View style={styles.cardInfo}>
                             <Text style={styles.animalName}>{animal.name}</Text>
-                            <Text style={styles.animalKind}>{animal.kind}</Text>
+                            <Text style={styles.animalKind}>{kindName}</Text>
                             {animal.description_short ? (
                                 <Text style={styles.animalDescription}>
                                     {truncateDescription(animal.description_short)}
@@ -228,10 +199,11 @@ export default function ZooDetailsScreen() {
     }
 
     return (
-        <SafeAreaView style={styles.container} edges={['top']}>
+        <SafeAreaView style={styles.container} edges={['left', 'right']}>
             <Stack.Screen
                 options={{
-                    headerShown: false,
+                    headerShown: true,
+                    title: zoo?.name || 'Зоопарк',
                 }}
             />
 
@@ -262,8 +234,9 @@ export default function ZooDetailsScreen() {
 
                     <Text style={styles.detailLabel}>Адрес:</Text>
                     <Text style={styles.detailValue}>
-                        {zoo.city.name}, {zoo.street.name}, {zoo.house.name}
+                        {zoo.city.name}{zoo.street ? `, ${zoo.street.name}` : ''}{zoo.house ? `, ${zoo.house.name}` : ''}
                     </Text>
+
                 </View>
 
                 {/* Animals Section */}
@@ -291,68 +264,12 @@ export default function ZooDetailsScreen() {
             </ScrollView>
 
             {/* Animal Detail Modal */}
-            <Modal
+            <AnimalDetailModal
+                animal={selectedAnimal}
                 visible={selectedAnimal !== null}
-                animationType="fade"
-                transparent={true}
-                onRequestClose={() => setSelectedAnimal(null)}
-            >
-                <Pressable
-                    style={styles.animalModalOverlay}
-                    onPress={() => setSelectedAnimal(null)}
-                >
-                    <Pressable
-                        style={styles.animalModalContent}
-                        onPress={(e) => e.stopPropagation()}
-                    >
-                        {selectedAnimal && (
-                            <ScrollView showsVerticalScrollIndicator={false}>
-                                {selectedAnimal.icon_filepath ? (
-                                    <Image
-                                        source={{ uri: getAnimalIconUrl(selectedAnimal.icon_filepath)! }}
-                                        style={styles.animalDetailIcon}
-                                    />
-                                ) : (
-                                    <View style={[styles.animalDetailIcon, styles.iconPlaceholder]} />
-                                )}
+                onClose={() => setSelectedAnimal(null)}
+            />
 
-                                <Text style={styles.animalDetailName}>{selectedAnimal.name}</Text>
-                                <Text style={styles.animalDetailKind}>{selectedAnimal.kind}</Text>
-
-                                {selectedAnimal.description_short ? (
-                                    <>
-                                        <Text style={styles.detailLabel}>Краткое описание:</Text>
-                                        <Text style={styles.detailValue}>{selectedAnimal.description_short}</Text>
-                                    </>
-                                ) : null}
-
-                                {selectedAnimal.description && Object.keys(selectedAnimal.description).length > 0 ? (
-                                    <>
-                                        <Text style={styles.detailLabel}>Подробная информация:</Text>
-                                        {Object.entries(selectedAnimal.description).map(([key, value]) => (
-                                            <View key={key} style={styles.descriptionRow}>
-                                                <Text style={styles.descriptionKey}>{key}:</Text>
-                                                <Text style={styles.descriptionValue}>{String(value)}</Text>
-                                            </View>
-                                        ))}
-                                    </>
-                                ) : null}
-
-                                <Text style={styles.animalDetailDate}>
-                                    Добавлено: {formatDate(selectedAnimal.created_at)}
-                                </Text>
-
-                                <TouchableOpacity
-                                    style={styles.closeAnimalButton}
-                                    onPress={() => setSelectedAnimal(null)}
-                                >
-                                    <Text style={styles.closeAnimalButtonText}>Закрыть</Text>
-                                </TouchableOpacity>
-                            </ScrollView>
-                        )}
-                    </Pressable>
-                </Pressable>
-            </Modal>
         </SafeAreaView>
     );
 }
@@ -505,79 +422,10 @@ const styles = StyleSheet.create({
     loader: {
         marginTop: 40,
     },
-    /* Animal detail modal styles */
-    animalModalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    animalModalContent: {
-        width: '90%',
-        maxHeight: '85%',
-        backgroundColor: '#fff',
-        borderRadius: 20,
-        padding: 24,
-        elevation: 5,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 4,
-    },
-    animalDetailIcon: {
-        width: 120,
-        height: 120,
-        borderRadius: 60,
-        alignSelf: 'center',
-        marginBottom: 16,
-    },
-    animalDetailName: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        textAlign: 'center',
-        color: '#000',
-        marginBottom: 4,
-    },
-    animalDetailKind: {
-        fontSize: 18,
-        color: '#888',
-        textAlign: 'center',
-        marginBottom: 20,
-    },
-    descriptionRow: {
-        flexDirection: 'row',
-        marginBottom: 8,
-        paddingLeft: 4,
-    },
-    descriptionKey: {
-        fontSize: 15,
-        fontWeight: '600',
-        color: '#444',
-        marginRight: 8,
-    },
-    descriptionValue: {
-        fontSize: 15,
-        color: '#555',
-        flex: 1,
-    },
-    animalDetailDate: {
-        fontSize: 14,
-        color: '#aaa',
-        textAlign: 'center',
-        marginTop: 20,
-        marginBottom: 10,
-    },
-    closeAnimalButton: {
-        marginTop: 15,
-        alignSelf: 'center',
-        paddingVertical: 12,
-        paddingHorizontal: 40,
-        backgroundColor: '#2f95dc',
-        borderRadius: 10,
-    },
     closeAnimalButtonText: {
         color: '#fff',
         fontSize: 16,
         fontWeight: 'bold',
     },
+
 });
