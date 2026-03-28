@@ -9,7 +9,10 @@ import {
   Pressable,
   ScrollView,
   Alert,
+  TextInput,
+  View as DefaultView,
 } from 'react-native';
+
 import { Text, View } from '@/components/Themed';
 import { apiRequest } from '@/api/apiClient';
 import { API_URL } from '@/constants/Config';
@@ -37,6 +40,8 @@ export default function AnimalsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
 
   useEffect(() => {
     checkAuth();
@@ -52,33 +57,59 @@ export default function AnimalsScreen() {
     }
   };
 
-  const fetchAnimals = async () => {
+  const fetchAnimals = async (query = '') => {
     let hasCachedData = false;
     try {
-      const cached = await AsyncStorage.getItem('all_animals_cache');
-      if (cached) {
-        setAnimals(JSON.parse(cached));
-        hasCachedData = true;
-        setLoading(false);
+      if (query.length === 0) {
+        const cached = await AsyncStorage.getItem('all_animals_cache');
+        if (cached) {
+          setAnimals(JSON.parse(cached));
+          hasCachedData = true;
+          setLoading(false);
+        } else {
+          setLoading(true);
+        }
       } else {
-        setLoading(true);
+        setIsSearching(true);
       }
+      
       setError(null);
-      const data = await apiRequest<Animal[]>('/animals/');
+      let data: Animal[];
+      if (query.length >= 2) {
+        data = await apiRequest<Animal[]>(`/animals/search?query=${encodeURIComponent(query)}`);
+      } else {
+        data = await apiRequest<Animal[]>('/animals/');
+      }
+      
       setAnimals(data);
-      await AsyncStorage.setItem('all_animals_cache', JSON.stringify(data));
+      if (query.length === 0) {
+        await AsyncStorage.setItem('all_animals_cache', JSON.stringify(data));
+      }
     } catch (e: any) {
       if (!hasCachedData) {
         setError(e.message || 'Не удалось загрузить животных');
       }
     } finally {
       setLoading(false);
+      setIsSearching(false);
       // Give it a tiny bit of time to render the list before hiding the global overlay
       setTimeout(() => {
         hideLoading();
       }, 500);
     }
   };
+
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      if (searchQuery.length >= 2) {
+        fetchAnimals(searchQuery);
+      } else if (searchQuery.length === 0) {
+        fetchAnimals();
+      }
+    }, 200);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchQuery]);
 
   const getAnimalIconUrl = (filename: string | null) => {
     if (!filename) return null;
@@ -143,15 +174,42 @@ export default function AnimalsScreen() {
           title: 'Животные',
         }}
       />
+      <View style={styles.searchContainer}>
+        <View style={styles.searchWrapper}>
+          <FontAwesome name="search" size={18} color="#888" style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Поиск животных..."
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholderTextColor="#888"
+          />
+          {isSearching ? (
+            <ActivityIndicator size="small" color={Colors.light.tint} style={styles.searchLoaderSmall} />
+          ) : searchQuery.length > 0 ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearButton}>
+              <FontAwesome name="times-circle" size={18} color="#ccc" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
+
+
       {loading && animals.length === 0 ? (
         <ActivityIndicator size="large" style={styles.loader} color={Colors.light.tint} />
 
       ) : error && animals.length === 0 ? (
         <View style={styles.centerContent}>
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={fetchAnimals}>
+          <TouchableOpacity style={styles.retryButton} onPress={() => fetchAnimals(searchQuery)}>
             <Text style={styles.retryButtonText}>Повторить</Text>
           </TouchableOpacity>
+        </View>
+      ) : animals.length === 0 && !loading ? (
+        <View style={styles.centerContent}>
+          <FontAwesome name="search" size={50} color="#eee" style={{ marginBottom: 16 }} />
+          <Text style={styles.noResultsText}>Животные не найдены</Text>
+          <Text style={styles.noResultsSubText}>Попробуйте изменить запрос</Text>
         </View>
       ) : (
         <FlatList
@@ -160,8 +218,9 @@ export default function AnimalsScreen() {
           renderItem={renderAnimalItem}
           contentContainerStyle={styles.list}
           style={styles.flatList}
-          onRefresh={fetchAnimals}
+          onRefresh={() => fetchAnimals(searchQuery)}
           refreshing={loading}
+          keyboardShouldPersistTaps="handled"
         />
       )}
 
@@ -178,7 +237,46 @@ export default function AnimalsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#f8f9fa',
+  },
+  searchContainer: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 8,
     backgroundColor: '#fff',
+  },
+  searchWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0f0f0',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 44,
+  },
+  searchIcon: {
+    marginRight: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#000',
+    fontFamily: 'SNPro-Regular',
+  },
+  clearButton: {
+    padding: 4,
+  },
+  searchLoaderSmall: {
+    padding: 4,
+  },
+  noResultsText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 4,
+  },
+  noResultsSubText: {
+    fontSize: 14,
+    color: '#888',
   },
   loader: {
     marginTop: 50,
