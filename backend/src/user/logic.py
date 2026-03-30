@@ -94,7 +94,7 @@ class UserLogic(UserDAO):
             session_data=UserSessionUpdate(refresh_token=new_refresh_token)
         )
         
-        set_token(token=new_access_token, name='access_user_token', response=response, max_age=1000)
+        set_token(token=new_access_token, name='access_user_token', response=response, max_age=10000)
         set_token(token=new_refresh_token, name='refresh_token', response=response, max_age=2592000)
         
         return {
