@@ -16,6 +16,7 @@ from src.verification.model import Verification
 from src.favorites.model import user_favorite_animals
 from src.photo.model import Photo
 from src.quiz.models import Quiz, Question, QuizAttempt, UserAnswer
+from src.audio.model import Audio
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
