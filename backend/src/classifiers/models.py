@@ -4,25 +4,31 @@ from sqlalchemy import Index, func
 
 
 class ClassifierBase(Base):
-    __abstract__  = True
+    __abstract__ = True
     
     id: Mapped[int_pk]
     code: Mapped[str_uniq]
     name: Mapped[str | None]
     description: Mapped[str | None]
 
+
 class AgeCategory(ClassifierBase):
     users: Mapped[list["User"]] = relationship(back_populates="age_category")
-    
+    quizzes: Mapped[list["Quiz"]] = relationship("Quiz", back_populates="age_category")
+
+
 class City(ClassifierBase):
     ...
+
 
 class Street(ClassifierBase):
     ...
 
+
 class House(ClassifierBase):
     ...
     
+
 class Kind(ClassifierBase):
     name: Mapped[str | None]
     
@@ -38,4 +44,12 @@ class Kind(ClassifierBase):
             'name',
             postgresql_ops={'name': 'text_pattern_ops'}
         )
+    )
+
+
+class QuestionType(ClassifierBase):
+    questions: Mapped[list["Question"]] = relationship("Question", back_populates="question_type")
+    
+    __table_args__ = (
+        Index('ix_question_type_code', 'code'),
     )
