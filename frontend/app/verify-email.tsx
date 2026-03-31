@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { sendVerificationCode, verifyEmail, saveAuthData } from '@/api/auth';
+import { sendVerificationCode, verifyEmail } from '@/api/auth';
 import { useLoading } from '@/context/LoadingContext';
 
 export default function VerifyEmailScreen() {
@@ -52,8 +52,8 @@ export default function VerifyEmailScreen() {
 
         setSendingCode(true);
         try {
-            await sendVerificationCode(email);
-            setTimer(30);
+            await sendVerificationCode();
+            setTimer(60);
             Alert.alert('Успешно', 'Код отправлен на вашу почту');
         } catch (error) {
             Alert.alert('Ошибка', error instanceof Error ? error.message : 'Не удалось отправить код');
@@ -68,8 +68,7 @@ export default function VerifyEmailScreen() {
         setLoading(true);
         setCodeError(null);
         try {
-            const response = await verifyEmail(email, code);
-            await saveAuthData(response.access_token, response.refresh_token, response.session_id);
+            await verifyEmail(code);
             setSuccess(true);
             setTimeout(() => {
                 showLoading();

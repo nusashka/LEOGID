@@ -216,15 +216,14 @@ export async function login(data: LoginRequest): Promise<AuthResponse> {
   };
 }
 
-export async function sendVerificationCode(email: string): Promise<void> {
+export async function sendVerificationCode(): Promise<void> {
   const token = await getToken();
-  const response = await fetch(`${API_URL}/user/verification/send-code/`, {
+  const response = await fetch(`${API_URL}/verification/send-code`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       ...(token && { 'Authorization': `Bearer ${token}` }),
     },
-    body: JSON.stringify({ email }),
   });
 
   if (!response.ok) {
@@ -233,29 +232,20 @@ export async function sendVerificationCode(email: string): Promise<void> {
   }
 }
 
-export async function verifyEmail(email: string, code: string): Promise<AuthResponse> {
+export async function verifyEmail(code: string): Promise<void> {
   const token = await getToken();
-  const response = await fetch(`${API_URL}/user/verify/`, {
+  const response = await fetch(`${API_URL}/verification/verify?code=${encodeURIComponent(code)}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       ...(token && { 'Authorization': `Bearer ${token}` }),
     },
-    body: JSON.stringify({ email, code }),
   });
 
   if (!response.ok) {
     const error = await safeJson(response);
     throw new Error(formatError(error));
   }
-
-  const result = await safeJson(response);
-  return {
-    access_token: result.access_token,
-    refresh_token: result.refresh_token,
-    session_id: result.session_id,
-    token_type: 'bearer',
-  };
 }
 
 export async function register(data: RegisterRequest): Promise<void> {

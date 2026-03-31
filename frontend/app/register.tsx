@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useRouter } from 'expo-router';
-import { register, login, saveAuthData } from '@/api/auth';
+import { register, login, saveAuthData, sendVerificationCode } from '@/api/auth';
 import { useLoading } from '@/context/LoadingContext';
 
 const AGE_CATEGORIES = [
@@ -109,25 +109,19 @@ export default function RegisterScreen() {
                 });
             } catch (regError) {
                 const msg = regError instanceof Error ? regError.message : '';
-                // If it's 500 or "already exists", we try to proceed to login
-                // because the user says the account IS created despite the error.
-                if (!msg.includes('500') && !msg.toLowerCase().includes('уже существует') && !msg.toLowerCase().includes('already exists')) {
-                    throw regError;
-                }
-                console.warn('Registration returned error but might have succeeded:', msg);
-            }
-            
-            // Log in automatically after registration
-            try {
-                const authData = await login({ email, password });
-                await saveAuthData(authData.access_token, authData.refresh_token, authData.session_id);
-                showLoading();
-                router.replace('/(tabs)');
-            } catch (e) {
-                console.warn('Post-registration login/send-code failed:', e);
-                // We still redirect to verify-email, as the user can try "Resend" there
+                // Always proceed to login since the account might be created despite the error
+                // (backend may return 500 due to response validation issues)
+                console.warn('Registration returned error but proceeding to login:', msg);
             }
 
+            // Log in automatically after registration
+            const authData = await login({ email, password });
+            await saveAuthData(authData.access_token, authData.refresh_token, authData.session_id);
+
+            // Send verification code
+            await sendVerificationCode();
+
+            // Navigate to verify-email screen
             router.replace({
                 pathname: '/verify-email',
                 params: { email }
