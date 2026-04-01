@@ -15,8 +15,6 @@ class Audio(Base):
     description_short: Mapped[str | None]
     audio_filepath: Mapped[str | None]
     duration: Mapped[int | None]  # Длительность в секундах
-    file_size: Mapped[int | None]  # Размер файла в байтах
-    bitrate: Mapped[int | None]  # Битрейт в kbps
     order: Mapped[int | None] = mapped_column(default=0)  # Порядок воспроизведения
     
     animal: Mapped['Animal'] = relationship('Animal', back_populates='audios')
