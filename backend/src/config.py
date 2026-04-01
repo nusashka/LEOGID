@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     ZOO_ICONS_DIR: str
     QUIZ_ICONS_DIR: str
     PHOTOS_STORAGE_DIR: str
+    AUDIO_FILES_DIR: str
     MAIL_SERVER: str
     MAIL_PORT: str
     MAIL_USE_TLS: str
@@ -66,6 +67,14 @@ class Settings(BaseSettings):
         path = self.UPLOAD_DIR_PATH / self.QUIZ_ICONS_DIR
         path.mkdir(parents=True, exist_ok=True)
         return path
+    
+    @property
+    def AUDIO_FILES_PATH(self) -> Path:
+        # Полный путь к директории фотографий
+        path = self.UPLOAD_DIR_PATH / self.AUDIO_FILES_DIR
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+    
     
 settings = Settings() 
 

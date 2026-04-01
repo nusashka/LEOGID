@@ -18,6 +18,7 @@ class Animal(Base):
     
     zoo: Mapped['Zoo'] = relationship('Zoo', back_populates='animals')
     kind: Mapped['Kind'] = relationship('Kind')
+    audios: Mapped['Audio'] = relationship(back_populates='animal')
     favorited_by: Mapped[list['User']] = relationship(
         'User',
         secondary=user_favorite_animals,
