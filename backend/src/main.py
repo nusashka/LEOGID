@@ -15,6 +15,7 @@ from src.verification.router import router as verification_router
 from src.favorites.router import router as favorites_router
 from src.photo.router import router as photo_router
 from src.quiz.router import router as quiz_router
+from src.audio.router import router as audio_router
 
 
 app = FastAPI(title='LEOGID')
@@ -42,6 +43,7 @@ app.include_router(verification_router)
 app.include_router(favorites_router)
 app.include_router(photo_router)
 app.include_router(quiz_router)
+app.include_router(audio_router)
 
 
 @app.exception_handler(TokenExpiredException)

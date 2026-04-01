@@ -1,30 +1,44 @@
 import os
 import uuid
-from typing import Optional, list
+from typing import Optional, List
 from fastapi import UploadFile, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audio.dao import AudioDAO
-from src.audio.schemas import AddAudio, UpdateAudio, GetAudio, AudioList
+from src.audio.schemas import AddAudio, UpdateAudio, GetAudio
 from src.animal.dao import AnimalDAO
-from src.classifiers.dao import ClassifierDAO
-from src.classifiers.models import AgeCategory
 from src.config import settings
 
 
-class AudioService(AudioDAO):
+class AudioLogic(AudioDAO):
     @classmethod
-    async def get_audio(cls, audio_id: int) -> Optional[GetAudio]:
+    async def get_audio(cls, audio_id: int) -> None | GetAudio:
         """Получить аудио по ID"""
-        audio = await cls.get_one_by_id(
-            audio_id, 
-            session=cls.session,
-            *['animal', 'age_category']
-        )
+        audio = await cls.get_one_by_id(id=audio_id)
         if not audio:
             return None
         
         return cls._to_get_schema(audio)
+    
+    @classmethod
+    async def get_all_audios(
+        cls,
+        animal_id: Optional[int] = None,
+        age_category_id: Optional[int] = None,
+        skip: int = 0,
+        limit: int = 100
+    ) -> List[GetAudio]:
+        """Получить все аудио с фильтрацией"""
+        filters = {}
+        if animal_id is not None:
+            filters['animal_id'] = animal_id
+        if age_category_id is not None:
+            filters['age_category_id'] = age_category_id
+        
+        audios = await cls.get_all(**filters)
+        
+        audios = audios[skip:skip + limit]
+        
+        return [cls._to_get_schema(audio) for audio in audios]
     
     @classmethod
     async def get_audios_by_animal(
@@ -32,24 +46,17 @@ class AudioService(AudioDAO):
         animal_id: int,
         skip: int = 0,
         limit: int = 100
-    ) -> list[GetAudio]:
+    ) -> List[GetAudio]:
         """Получить все аудио для животного"""
-        # Проверяем существование животного
-        animal = await AnimalDAO.get_one_by_id(animal_id, session=cls.session)
+        animal = await AnimalDAO.get_one_by_id(id=animal_id)
         if not animal:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Animal with id {animal_id} not found"
             )
         
-        # Получаем аудио с подгрузкой связей
-        audios = await cls.get_all(
-            session=cls.session,
-            *['animal', 'age_category'],
-            animal_id=animal_id
-        )
+        audios = await cls.get_all(animal_id=animal_id)
         
-        # Применяем пагинацию вручную (так как get_all не поддерживает пагинацию)
         audios = audios[skip:skip + limit]
         
         return [cls._to_get_schema(audio) for audio in audios]
@@ -60,25 +67,9 @@ class AudioService(AudioDAO):
         age_category_id: int,
         skip: int = 0,
         limit: int = 100
-    ) -> list[GetAudio]:
+    ) -> List[GetAudio]:
         """Получить все аудио для возрастной категории"""
-        # Проверяем существование категории
-        age_category = await ClassifierDAO.get_one(
-            session=cls.session,
-            model=AgeCategory,
-            id=age_category_id
-        )
-        if not age_category:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Age category with id {age_category_id} not found"
-            )
-        
-        audios = await cls.get_all(
-            session=cls.session,
-            *['animal', 'age_category'],
-            age_category_id=age_category_id
-        )
+        audios = await cls.get_all(age_category_id=age_category_id)
         
         audios = audios[skip:skip + limit]
         return [cls._to_get_schema(audio) for audio in audios]
@@ -88,11 +79,9 @@ class AudioService(AudioDAO):
         cls,
         animal_id: int,
         age_category_id: int
-    ) -> list[GetAudio]:
+    ) -> List[GetAudio]:
         """Получить аудио для животного по возрастной категории"""
         audios = await cls.get_all(
-            session=cls.session,
-            *['animal', 'age_category'],
             animal_id=animal_id,
             age_category_id=age_category_id
         )
@@ -100,109 +89,78 @@ class AudioService(AudioDAO):
         return [cls._to_get_schema(audio) for audio in audios]
     
     @classmethod
-    async def create_audio(cls, audio_data: AddAudio) -> GetAudio:
+    async def create_audio(cls, audio_data: AddAudio, audio_file: Optional[UploadFile] = None) -> GetAudio:
         """Создать новое аудио"""
-        # Проверяем существование животного
-        animal = await AnimalDAO.get_one_by_id(audio_data.animal_id, session=cls.session)
+        animal = await AnimalDAO.get_one_by_id(id=audio_data.animal_id)
         if not animal:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Animal with id {audio_data.animal_id} not found"
             )
         
-        # Проверяем существование возрастной категории
-        age_category = await ClassifierDAO.get_one(
-            session=cls.session,
-            model=AgeCategory,
-            id=audio_data.age_category_id
-        )
-        if not age_category:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Age category with id {audio_data.age_category_id} not found"
-            )
-        
-        # Создаем аудио
         audio = await cls.add(
-            session=cls.session,
             **audio_data.model_dump(exclude_none=True)
         )
         
-        # Получаем созданное аудио со связями
-        audio_with_relations = await cls.get_one_by_id(
-            audio.id,
-            session=cls.session,
-            *['animal', 'age_category']
-        )
+        if audio_file:
+            filepath = await cls._save_audio_file(audio.id, audio_file)
+            audio = await cls.update(
+                id=audio.id,
+                audio_filepath=filepath
+            )
         
-        return cls._to_get_schema(audio_with_relations)
+        return cls._to_get_schema(audio)
     
     @classmethod
     async def update_audio(
         cls, 
         audio_id: int, 
-        audio_data: UpdateAudio
+        audio_data: UpdateAudio,
+        audio_file: Optional[UploadFile] = None
     ) -> GetAudio:
         """Обновить аудио"""
-        # Проверяем существование аудио
-        existing_audio = await cls.get_one_by_id(audio_id, session=cls.session)
+        existing_audio = await cls.get_one_by_id(id=audio_id)
         if not existing_audio:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Audio with id {audio_id} not found"
             )
         
-        # Если меняется возрастная категория, проверяем её существование
-        if audio_data.age_category_id is not None:
-            age_category = await ClassifierDAO.get_one(
-                session=cls.session,
-                model=AgeCategory,
-                id=audio_data.age_category_id
-            )
-            if not age_category:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail=f"Age category with id {audio_data.age_category_id} not found"
-                )
-        
-        # Обновляем
         update_data = audio_data.model_dump(exclude_none=True)
         if update_data:
             audio = await cls.update(
-                audio_id,
-                session=cls.session,
+                id=audio_id,
                 **update_data
             )
         
-        # Получаем обновленное аудио со связями
-        audio_with_relations = await cls.get_one_by_id(
-            audio_id,
-            session=cls.session,
-            *['animal', 'age_category']
-        )
+        if audio_file:
+            if existing_audio.audio_filepath:
+                await cls._delete_audio_file(existing_audio.audio_filepath)
+            
+            filepath = await cls._save_audio_file(audio_id, audio_file)
+            await cls.update(
+                id=audio_id,
+                audio_filepath=filepath
+            )
         
-        return cls._to_get_schema(audio_with_relations)
+        return cls._to_get_schema(existing_audio)
     
     @classmethod
-    async def delete_audio(cls, audio_id: int) -> bool:
+    async def delete_audio(cls, audio_id: int):
         """Удалить аудио"""
-        # Проверяем существование
-        audio = await cls.get_one_by_id(audio_id, session=cls.session)
+        audio = await cls.get_one_by_id(id=audio_id)
         if not audio:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Audio with id {audio_id} not found"
             )
         
-        # Удаляем файл, если он существует
         if audio.audio_filepath:
-            file_path = os.path.join(settings.AUDIO_FILES_PATH, audio.audio_filepath)
-            if os.path.exists(file_path):
-                os.remove(file_path)
+            await cls._delete_audio_file(audio.audio_filepath)
         
-        # Удаляем запись из БД
-        rows_deleted = await cls.delete(audio_id, session=cls.session)
-        return rows_deleted > 0
+        await cls.delete(id=audio_id)
+        
+        return {"message": "Audio deleted successfully"}
     
     @classmethod
     async def upload_audio_file(
@@ -211,53 +169,35 @@ class AudioService(AudioDAO):
         file: UploadFile
     ) -> str:
         """Загрузить аудиофайл"""
-        # Проверяем существование аудио
-        audio = await cls.get_one_by_id(audio_id, session=cls.session)
+        audio = await cls.get_one_by_id(id=audio_id)
         if not audio:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Audio with id {audio_id} not found"
             )
         
-        # Проверяем тип файла
         if not file.content_type.startswith('audio/'):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="File must be an audio file"
             )
         
-        # Создаем директорию если не существует
-        os.makedirs(settings.AUDIO_FILES_PATH, exist_ok=True)
+        if audio.audio_filepath:
+            await cls._delete_audio_file(audio.audio_filepath)
         
-        # Генерируем уникальное имя файла
-        file_extension = os.path.splitext(file.filename)[1]
-        unique_filename = f"{uuid.uuid4()}{file_extension}"
-        file_path = os.path.join(settings.AUDIO_FILES_PATH, unique_filename)
+        filepath = await cls._save_audio_file(audio_id, file)
         
-        # Сохраняем файл
-        try:
-            content = await file.read()
-            with open(file_path, "wb") as f:
-                f.write(content)
-        except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Failed to save file: {str(e)}"
-            )
-        
-        # Обновляем запись в БД
         await cls.update(
-            audio_id,
-            session=cls.session,
-            audio_filepath=unique_filename
+            id=audio_id,
+            audio_filepath=filepath
         )
         
-        return unique_filename
+        return filepath
     
     @classmethod
-    async def get_audio_file_path(cls, audio_id: int) -> str:
-        """Получить путь к аудиофайлу"""
-        audio = await cls.get_one_by_id(audio_id, session=cls.session)
+    async def delete_audio_file(cls, audio_id: int):
+        """Удалить аудиофайл"""
+        audio = await cls.get_one_by_id(id=audio_id)
         if not audio:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -270,6 +210,32 @@ class AudioService(AudioDAO):
                 detail="Audio file not found"
             )
         
+        await cls._delete_audio_file(audio.audio_filepath)
+        
+        await cls.update(
+            id=audio_id,
+            audio_filepath=None
+        )
+        
+        return {"message": "Audio file deleted successfully"}
+    
+    @classmethod
+    async def get_audio_file_path(cls, audio_id: int) -> str:
+        """Получить путь к аудиофайлу"""
+        audio = await cls.get_one_by_id(id=audio_id)
+        if not audio:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Audio with id {audio_id} not found"
+            )
+        
+        if not audio.audio_filepath:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Audio file not found"
+            )
+        
+        # audio_filepath - это только имя файла, добавляем полный путь
         file_path = os.path.join(settings.AUDIO_FILES_PATH, audio.audio_filepath)
         if not os.path.exists(file_path):
             raise HTTPException(
@@ -279,6 +245,34 @@ class AudioService(AudioDAO):
         
         return file_path
     
+    @staticmethod
+    async def _save_audio_file(audio_id: int, file: UploadFile) -> str:
+        """Сохранить аудиофайл на диск"""
+        os.makedirs(settings.AUDIO_FILES_PATH, exist_ok=True)
+        
+        file_extension = os.path.splitext(file.filename)[1]
+        unique_filename = f"audio_{audio_id}_{uuid.uuid4()}{file_extension}"
+        file_path = os.path.join(settings.AUDIO_FILES_PATH, unique_filename)
+        
+        try:
+            content = await file.read()
+            with open(file_path, "wb") as f:
+                f.write(content)
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to save file: {str(e)}"
+            )
+        
+        return unique_filename
+    
+    @staticmethod
+    async def _delete_audio_file(filepath: str):
+        """Удалить аудиофайл"""
+        full_path = os.path.join(settings.AUDIO_FILES_PATH, filepath)
+        if os.path.exists(full_path):
+            os.remove(full_path)
+    
     @classmethod
     def _to_get_schema(cls, audio) -> GetAudio:
         """Конвертирует модель в схему GetAudio"""
@@ -286,7 +280,7 @@ class AudioService(AudioDAO):
             id=audio.id,
             animal_id=audio.animal_id,
             name=audio.name,
-            age_category=audio.age_category,
+            age_category_id=audio.age_category_id,
             description=audio.description,
             description_short=audio.description_short,
             audio_filepath=audio.audio_filepath,

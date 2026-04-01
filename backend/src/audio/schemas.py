@@ -8,7 +8,7 @@ class GetAudio(BaseModel):
     id: int
     animal_id: int
     name: str
-    age_category: ClassifierRead
+    age_category_id: int
     description: None | dict = None
     description_short: None | str = None
     audio_filepath: None | str = None
