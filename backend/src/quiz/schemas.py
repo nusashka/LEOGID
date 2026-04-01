@@ -11,7 +11,9 @@ class QuizBase(BaseModel):
     title: str = Field(..., min_length=3, max_length=200)
     description: Optional[str] = Field(None, max_length=1000)
     age_category_id: Optional[int] = Field(None, gt=0)
+    animal_id: int = Field(..., gt=0, description="ID животного") 
     is_active: bool = True
+
 
 
 class QuizCreate(QuizBase):
@@ -21,20 +23,24 @@ class QuizCreate(QuizBase):
         title: str = Form(...),
         description: str = Form(None),
         age_category_id: int = Form(None),
+        animal_id: int = Form(...), 
         is_active: bool = Form(True)
     ):
         return cls(
             title=title,
             description=description,
             age_category_id=age_category_id,
+            animal_id=animal_id, 
             is_active=is_active
         )
+
 
 
 class QuizUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=3, max_length=200)
     description: Optional[str] = Field(None, max_length=1000)
     age_category_id: Optional[int] = Field(None, gt=0)
+    animal_id: Optional[int] = Field(None, gt=0) 
     is_active: Optional[bool] = None
     
     @classmethod
@@ -43,6 +49,7 @@ class QuizUpdate(BaseModel):
         title: str = Form(None),
         description: str = Form(None),
         age_category_id: int = Form(None),
+        animal_id: int = Form(None), 
         is_active: bool = Form(None)
     ):
         data = {}
@@ -52,6 +59,8 @@ class QuizUpdate(BaseModel):
             data['description'] = description
         if age_category_id is not None:
             data['age_category_id'] = age_category_id
+        if animal_id is not None: 
+            data['animal_id'] = animal_id
         if is_active is not None:
             data['is_active'] = is_active
         
@@ -60,11 +69,13 @@ class QuizUpdate(BaseModel):
         return cls(**data)
 
 
+
 class QuizResponse(BaseModel):
     id: int
     title: str
     description: Optional[str]
     age_category: Optional[ClassifierRead]
+    animal_id: int  
     icon_filepath: Optional[str]
     icon_url: Optional[str]
     total_questions: int
@@ -76,12 +87,14 @@ class QuizResponse(BaseModel):
         from_attributes = True
 
 
+
 class QuizList(BaseModel):
     """Для списка викторин (без вложенных объектов)"""
     id: int
     title: str
     description: Optional[str]
     age_category_id: Optional[int]
+    animal_id: int  
     icon_filepath: Optional[str]
     icon_url: Optional[str]
     total_questions: int

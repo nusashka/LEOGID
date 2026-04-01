@@ -4,18 +4,22 @@ class RBQuiz:
         id: int | None = None,
         title: str | None = None,
         age_category_id: int | None = None,
+        animal_id: int | None = None, 
         is_active: bool | None = None
     ):
         self.id = id
         self.title = title
         self.age_category_id = age_category_id
+        self.animal_id = animal_id 
         self.is_active = is_active
+
 
     def to_dict(self) -> dict:
         data = {
             "id": self.id,
             "title": self.title,
             "age_category_id": self.age_category_id,
+            "animal_id": self.animal_id, 
             "is_active": self.is_active
         }
         return {k: v for k, v in data.items() if v is not None}

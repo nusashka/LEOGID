@@ -1,4 +1,4 @@
-from sqlalchemy import ForeignKey, func, Index, Integer, Boolean, Text
+from sqlalchemy import JSON, ForeignKey, func, Index, Integer, Boolean, Text
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from datetime import datetime
 from src.database import Base, int_pk
@@ -16,6 +16,7 @@ class Quiz(Base):
         ForeignKey('agecategories.id', ondelete='SET NULL'),
         nullable=True
     )
+    animal_id: Mapped[int] = mapped_column(ForeignKey('animals.id', ondelete="CASCADE"))
     total_questions: Mapped[int] = mapped_column(Integer, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
@@ -33,6 +34,7 @@ class Quiz(Base):
         back_populates='quiz',
         cascade='all, delete-orphan'
     )
+    animal: Mapped['Animal'] = relationship(back_populates='quizzes')
     
     @property
     def icon_url(self):
@@ -47,13 +49,6 @@ class Quiz(Base):
         Index('ix_quiz_age_category', 'age_category_id'),
         Index('ix_quiz_active', 'is_active'),
     )
-
-
-from sqlalchemy import JSON, ForeignKey, func, Index, Integer, Boolean, Text
-from sqlalchemy.orm import relationship, Mapped, mapped_column
-from datetime import datetime
-from src.database import Base, int_pk
-
 
 class Question(Base):
     __tablename__ = "questions"

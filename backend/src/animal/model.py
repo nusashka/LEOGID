@@ -3,6 +3,7 @@ from sqlalchemy.orm import relationship, Mapped, mapped_column
 from src.database import Base, int_pk
 from src.zoo.model import Zoo
 from src.classifiers.models import Kind
+from src.audio.model import Audio
 from src.config import settings
 from src.favorites.model  import user_favorite_animals
 
@@ -24,6 +25,7 @@ class Animal(Base):
         secondary=user_favorite_animals,
         back_populates='animals'
     )
+    quizzes: Mapped['Quiz'] = relationship(back_populates='animal')
     
     @property
     def icon_url(self):
