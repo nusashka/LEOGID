@@ -37,10 +37,9 @@ async def update_zoo(
     id: int = Path(..., gt=0),
     form_data: UpdateZoo = Depends(UpdateZoo.as_form),
     icon: UploadFile = File(None, description="Новая иконка зоопарка"),
-    gallery_photos: list[UploadFile] = File(None),
     user: str = Depends(get_current_admin)
 ):
-    return await ZooLogic.update_zoo(id=id, update_data=form_data, icon=icon, gallery_photos=gallery_photos)
+    return await ZooLogic.update_zoo(id=id, update_data=form_data, icon=icon)
 
 @router.post("/{id}/icon", summary="Загрузить иконку", response_model=UploadIconResponse)
 async def upload_icon(
@@ -55,26 +54,3 @@ async def upload_icon(
 async def delete_icon(id: int = Path(..., gt=0), user = Depends(get_current_admin)):
     await ZooLogic.delete_icon(id=id)
     return {"message": f"Иконка зоопарка с id={id} удалена"}
-
-@router.post("/{id}/gallery", summary="Загрузить галерею")
-async def upload_gallery(
-    id: int = Path(..., gt=0),
-    photos: list[UploadFile] = File(..., description="Фото"),
-    user=Depends(get_current_admin)
-):
-    return await ZooLogic.upload_gallery(id=id, photos=photos)
-
-@router.delete("/{id}/gallery/{photo_idx}", summary="Удалить фото")
-async def delete_gallery_photo(
-    id: int = Path(..., gt=0),
-    photo_idx: int = Path(..., ge=0, le=19),
-    user=Depends(get_current_admin)
-):
-    return await ZooLogic.delete_gallery_photo(id=id, photo_idx=photo_idx)
-
-@router.get("/{id}/gallery", summary="Галерея")
-async def get_gallery(
-    id: int = Path(..., gt=0),
-    user=Depends(get_guest_or_user)
-):
-    return await ZooLogic.get_gallery(id=id)

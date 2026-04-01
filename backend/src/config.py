@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str
     ANIMAL_ICONS_DIR: str
     ZOO_ICONS_DIR: str
+    QUIZ_ICONS_DIR: str
+    PHOTOS_STORAGE_DIR: str
     MAIL_SERVER: str
     MAIL_PORT: str
     MAIL_USE_TLS: str
@@ -48,6 +50,20 @@ class Settings(BaseSettings):
     def ANIMAL_ICONS_PATH(self) -> Path:
         # Полный путь к директории иконок животных
         path = self.UPLOAD_DIR_PATH / self.ANIMAL_ICONS_DIR
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+    
+    @property
+    def PHOTOS_STORAGE_PATH(self) -> Path:
+        # Полный путь к директории фотографий
+        path = self.UPLOAD_DIR_PATH / self.PHOTOS_STORAGE_DIR
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+    
+    @property
+    def QUIZ_ICONS_PATH(self) -> Path:
+        # Полный путь к директории фотографий
+        path = self.UPLOAD_DIR_PATH / self.QUIZ_ICONS_DIR
         path.mkdir(parents=True, exist_ok=True)
         return path
     
