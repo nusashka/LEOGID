@@ -1,6 +1,7 @@
 from src.database import Base, int_pk, str_uniq
 from sqlalchemy.orm import Mapped, relationship
-from sqlalchemy import Index, func
+from sqlalchemy import Index
+from src.quiz.models import Quiz, Question
 
 
 class ClassifierBase(Base):
@@ -14,7 +15,7 @@ class ClassifierBase(Base):
 
 class AgeCategory(ClassifierBase):
     users: Mapped[list["User"]] = relationship(back_populates="age_category")
-    quizzes: Mapped[list["Quiz"]] = relationship("Quiz", back_populates="age_category")
+    quizzes: Mapped[list["Quiz"]] = relationship(back_populates="age_category")
 
 
 class City(ClassifierBase):
@@ -48,7 +49,7 @@ class Kind(ClassifierBase):
 
 
 class QuestionType(ClassifierBase):
-    questions: Mapped[list["Question"]] = relationship("Question", back_populates="question_type")
+    questions: Mapped[list["Question"]] = relationship(back_populates="question_type")
     
     __table_args__ = (
         Index('ix_question_type_code', 'code'),
