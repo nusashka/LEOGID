@@ -7,8 +7,10 @@ import {
   Pressable,
   ScrollView,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Text, View } from './Themed';
 import { API_URL } from '@/constants/Config';
+import { useFavorites } from '@/context/FavoritesContext';
 
 import { Animal } from '@/types/animal';
 
@@ -30,6 +32,21 @@ const getAnimalIconUrl = (filename: string | null) => {
 };
 
 export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, visible, onClose }) => {
+  const { addFavorite, removeFavorite, isFavorite } = useFavorites();
+
+  const handleToggleFavorite = () => {
+    if (!animal) return;
+    
+    if (isFavorite(animal.id)) {
+      removeFavorite(animal.id);
+    } else {
+      const success = addFavorite(animal);
+      if (!success) {
+        alert('Максимальное количество избранных: 20');
+      }
+    }
+  };
+
   return (
     <Modal
       visible={visible}
@@ -41,14 +58,28 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
         {animal && (
           <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
             <ScrollView showsVerticalScrollIndicator={false}>
-              {animal.icon_filepath ? (
-                <Image
-                  source={{ uri: getAnimalIconUrl(animal.icon_filepath)! }}
-                  style={styles.modalHeroIcon}
-                />
-              ) : (
-                <View style={[styles.modalHeroIcon, styles.iconPlaceholder]} />
-              )}
+              <View style={styles.headerRow}>
+                {animal.icon_filepath ? (
+                  <Image
+                    source={{ uri: getAnimalIconUrl(animal.icon_filepath)! }}
+                    style={styles.modalHeroIcon}
+                  />
+                ) : (
+                  <View style={[styles.modalHeroIcon, styles.iconPlaceholder]} />
+                )}
+                
+                <TouchableOpacity
+                  style={styles.favoriteButton}
+                  onPress={handleToggleFavorite}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name={isFavorite(animal.id) ? 'heart' : 'heart-outline'}
+                    size={32}
+                    color={isFavorite(animal.id) ? '#dc3545' : '#888'}
+                  />
+                </TouchableOpacity>
+              </View>
 
               <Text style={styles.modalTitle}>{animal.name}</Text>
               <Text style={styles.modalSubtitle}>
@@ -126,6 +157,25 @@ const styles = StyleSheet.create({
     borderRadius: 60,
     alignSelf: 'center',
     marginBottom: 16,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  favoriteButton: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    padding: 8,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
   },
   iconPlaceholder: {
     backgroundColor: '#f0f0f0',

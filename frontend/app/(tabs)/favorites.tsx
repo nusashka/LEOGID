@@ -11,18 +11,29 @@ import { useFavorites } from '@/context/FavoritesContext';
 import { API_URL } from '@/constants/Config';
 import { Stack } from 'expo-router';
 import { AnimalDetailModal } from '@/components/AnimalDetailModal';
+import { ConfirmModal } from '@/components/ConfirmModal';
 import { Animal } from '@/types/animal';
 
 import { useState } from 'react';
 
 
-const SwipeableFavoriteItem = ({ animal, onRemove, onOpen }: { animal: Animal, onRemove: (id: number) => void, onOpen: (animal: Animal) => void }) => {
+const SwipeableFavoriteItem = ({ 
+  animal, 
+  onRemove, 
+  onOpen,
+  onRequestRemove 
+}: { 
+  animal: Animal, 
+  onRemove: (id: number) => void, 
+  onOpen: (animal: Animal) => void,
+  onRequestRemove: (animal: Animal) => void,
+}) => {
 
   const renderRightActions = () => (
     <TouchableOpacity
       style={styles.deleteButton}
       activeOpacity={0.6}
-      onPress={() => onRemove(animal.id)}
+      onPress={() => onRequestRemove(animal)}
     >
       <Text style={styles.deleteButtonText}>Удалить</Text>
     </TouchableOpacity>
@@ -64,6 +75,26 @@ const SwipeableFavoriteItem = ({ animal, onRemove, onOpen }: { animal: Animal, o
 export default function FavoritesScreen() {
   const { favorites, removeFavorite } = useFavorites();
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
+  const [animalToRemove, setAnimalToRemove] = useState<Animal | null>(null);
+  const [isModalVisible, setIsModalVisible] = useState(false);
+
+  const handleRequestRemove = (animal: Animal) => {
+    setAnimalToRemove(animal);
+    setIsModalVisible(true);
+  };
+
+  const handleConfirmRemove = () => {
+    if (animalToRemove) {
+      removeFavorite(animalToRemove.id);
+      setAnimalToRemove(null);
+      setIsModalVisible(false);
+    }
+  };
+
+  const handleCancelRemove = () => {
+    setAnimalToRemove(null);
+    setIsModalVisible(false);
+  };
 
 
   return (
@@ -84,21 +115,32 @@ export default function FavoritesScreen() {
             <Text style={styles.emptyFavorites}>У вас пока нет избранных животных</Text>
           ) : (
             favorites.map((animal) => (
-              <SwipeableFavoriteItem 
-                key={animal.id} 
-                animal={animal} 
-                onRemove={removeFavorite} 
+              <SwipeableFavoriteItem
+                key={animal.id}
+                animal={animal}
+                onRemove={removeFavorite}
                 onOpen={setSelectedAnimal}
+                onRequestRemove={handleRequestRemove}
               />
             ))
           )}
         </View>
       </ScrollView>
 
-      <AnimalDetailModal 
+      <AnimalDetailModal
         animal={selectedAnimal}
         visible={selectedAnimal !== null}
         onClose={() => setSelectedAnimal(null)}
+      />
+
+      <ConfirmModal
+        visible={isModalVisible}
+        title="Удаление животного"
+        message={`Вы уверены, что хотите удалить "${animalToRemove?.name}" из избранного?`}
+        confirmText="Удалить"
+        cancelText="Отмена"
+        onConfirm={handleConfirmRemove}
+        onCancel={handleCancelRemove}
       />
     </View>
 
