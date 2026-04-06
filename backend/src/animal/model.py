@@ -6,20 +6,20 @@ from src.classifiers.models import Kind
 from src.audio.model import Audio
 from src.config import settings
 from src.favorites.model  import user_favorite_animals
+from src.description.model import Description
 
 
 class Animal(Base):
     id: Mapped[int_pk]
     kind_id: Mapped[int] = mapped_column(ForeignKey('kinds.id', ondelete='CASCADE'))
     name: Mapped[str]
-    description: Mapped[dict | None] = mapped_column(JSON)
     description_short: Mapped[str | None]
     zoo_id: Mapped[int] = mapped_column(ForeignKey('zooes.id', ondelete="CASCADE"))
     icon_filepath: Mapped[str | None]
     
     zoo: Mapped['Zoo'] = relationship('Zoo', back_populates='animals')
     kind: Mapped['Kind'] = relationship('Kind')
-    audios: Mapped['Audio'] = relationship(back_populates='animal')
+    audios: Mapped[list['Audio']] = relationship(back_populates='animal')
     favorited_by: Mapped[list['User']] = relationship(
         'User',
         secondary=user_favorite_animals,
