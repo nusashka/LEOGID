@@ -59,7 +59,7 @@ class AudioLogic(AudioDAO):
                 audio_filepath=filepath
             )
         
-        return cls._to_get_schema(audio)
+        return audio
     
     @classmethod
     async def update_audio(
@@ -205,21 +205,3 @@ class AudioLogic(AudioDAO):
         full_path = os.path.join(settings.AUDIO_FILES_PATH, filepath)
         if os.path.exists(full_path):
             os.remove(full_path)
-    
-    @classmethod
-    def _to_get_schema(cls, audio) -> GetAudio:
-        """Конвертирует модель в схему GetAudio"""
-        return GetAudio(
-            id=audio.id,
-            animal_id=audio.animal_id,
-            name=audio.name,
-            age_category_id=audio.age_category_id,
-            description=audio.description,
-            description_short=audio.description_short,
-            audio_filepath=audio.audio_filepath,
-            duration=audio.duration,
-            order=audio.order,
-            audio_url=audio.audio_url if hasattr(audio, 'audio_url') else None,
-            file_info=audio.file_info if hasattr(audio, 'file_info') else None,
-            created_at=audio.created_at if hasattr(audio, 'created_at') else None
-        )
