@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile, status
 from fastapi.responses import FileResponse
-from src.user.dependencies import get_guest_or_user, get_current_admin, get_current_user
+from src.user.dependencies import get_guest_or_user, get_current_admin
 from src.audio.logic import AudioLogic
 from src.audio.schemas import GetAudio, AddAudio, UpdateAudio, UploadAudioResponse
 from src.audio.rb import RBAudio
@@ -19,46 +19,6 @@ async def get_audios(
         age_category_id=filters.age_category_id,
         skip=filters.skip,
         limit=filters.limit
-    )
-
-@router.get("/animal/{animal_id}", summary="Получить аудио животного", response_model=list[GetAudio])
-async def get_audios_by_animal(
-    animal_id: int = Path(..., gt=0),
-    skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=100),
-    user: str = Depends(get_guest_or_user)
-):
-    """Получить все аудио для конкретного животного"""
-    return await AudioLogic.get_audios_by_animal(
-        animal_id=animal_id,
-        skip=skip,
-        limit=limit
-    )
-
-@router.get("/age-category/{age_category_id}", summary="Получить аудио по возрастной категории", response_model=list[GetAudio])
-async def get_audios_by_age_category(
-    age_category_id: int = Path(..., gt=0),
-    skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=100),
-    user: str = Depends(get_current_user)
-):
-    """Получить все аудио для определенной возрастной категории"""
-    return await AudioLogic.get_audios_by_age_category(
-        age_category_id=age_category_id,
-        skip=skip,
-        limit=limit
-    )
-
-@router.get("/animal/{animal_id}/age/{age_category_id}", summary="Получить аудио животного по возрасту", response_model=list[GetAudio])
-async def get_audios_by_animal_and_age(
-    animal_id: int = Path(..., gt=0),
-    age_category_id: int = Path(..., gt=0),
-    user: str = Depends(get_current_user)
-):
-    """Получить аудио для животного по возрастной категории"""
-    return await AudioLogic.get_audios_by_animal_and_age(
-        animal_id=animal_id,
-        age_category_id=age_category_id
     )
 
 @router.get("/{id}", summary="Получить аудио по id", response_model=GetAudio)
@@ -109,14 +69,6 @@ async def update_audio(
         audio_data=form_data,
         audio_file=audio_file
     )
-
-@router.delete("/{id}", summary="Удалить аудио")
-async def delete_audio(
-    id: int = Path(..., gt=0),
-    user: str = Depends(get_current_admin)
-):
-    """Удалить аудио (только для администратора)"""
-    return await AudioLogic.delete_audio(id)
 
 @router.post("/{id}/upload", summary="Загрузить аудиофайл", response_model=UploadAudioResponse)
 async def upload_audio_file(
