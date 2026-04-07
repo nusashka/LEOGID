@@ -36,7 +36,7 @@ class AudioLogic(AudioDAO):
         
         audios = await cls.get_all(**filters)
         
-        return [cls._to_get_schema(audio) for audio in audios]
+        return [audio for audio in audios]
     
     @classmethod
     async def create_audio(cls, audio_data: AddAudio, audio_file: Optional[UploadFile] = None) -> GetAudio:
