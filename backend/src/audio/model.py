@@ -11,10 +11,8 @@ class Audio(Base):
         ForeignKey('agecategories.id', ondelete='RESTRICT'),
         nullable=False
     )
-    description: Mapped[dict | None] = mapped_column(JSON)
-    description_short: Mapped[str | None]
+    description: Mapped[str | None]
     audio_filepath: Mapped[str | None]
-    duration: Mapped[int | None]  # Длительность в секундах
     order: Mapped[int | None] = mapped_column(default=0)  # Порядок воспроизведения
     
     animal: Mapped['Animal'] = relationship('Animal', back_populates='audios')

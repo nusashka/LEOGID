@@ -2,9 +2,8 @@ from sqlalchemy import JSON, ForeignKey, func, Index, Integer, Boolean, Text
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from datetime import datetime
 from src.database import Base, int_pk
-from src.user.models import User
+from src.verification.model import Verification
 from src.config import settings
-from src.classifiers.models import QuestionType, AgeCategory
 
 
 class Quiz(Base):
