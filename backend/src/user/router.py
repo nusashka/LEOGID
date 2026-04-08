@@ -1,14 +1,14 @@
-from fastapi import APIRouter, Depends, Response, Request
-from src.user.schemas import SUserRegisterValidate, SUserAuth, SUser
+from fastapi import APIRouter, BackgroundTasks, Depends, Response, Request
+from src.user.schemas import SUserRegisterValidate, SUserAuth, SUser, SUserUpdate
 from src.user.logic import UserLogic
 from src.user.dependencies import get_current_user, get_refresh_token
 
 
 router = APIRouter(prefix='/user', tags=['Auth'])
 
-@router.post('/register/', response_model=SUser)
-async def register_user(user_data: SUserRegisterValidate) -> dict:
-    new_user = await UserLogic.register(user_data)
+@router.post('/register/', response_model = SUser)
+async def register_user(user_data: SUserRegisterValidate, background_tasks: BackgroundTasks) -> dict:
+    new_user = await UserLogic.register(user_data, background_tasks)
     return new_user
 
 @router.get('/me/', response_model=SUser)
@@ -41,3 +41,8 @@ async def refresh_token(
     refresh_token: str = Depends(get_refresh_token)
 ) -> dict:    
     return await UserLogic.refresh_session(refresh_token, response)
+
+@router.put('/', summary='Обновить пользователя', response_model=SUser)
+async def update_user(user_info: SUserUpdate, user: str = Depends(get_current_user)):
+    values = user_info.model_dump(exclude_unset=True)
+    return await UserLogic.update_user(user_id=user.id, **values)

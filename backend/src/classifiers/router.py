@@ -5,13 +5,18 @@ from .schemas import (
     ClassifierUpdate
 )
 from .logic import ClassifierLogic
-from .models import AgeCategory
+from .models import AgeCategory, Street, City, House, Kind, QuestionType
 from src.user.dependencies import get_current_user
 
 router = APIRouter(prefix="/classifiers", tags=["Классификаторы"])
 
 MODEL_MAP = {
-    "AgeCategory": AgeCategory
+    "AgeCategory": AgeCategory,
+    "City": City,
+    "Street": Street,
+    "House": House,
+    "Kind": Kind,
+    "QuestionType": QuestionType
 }
 
 @router.post("/{classifier}", summary="Добавить запись в классификатор", response_model=ClassifierRead)

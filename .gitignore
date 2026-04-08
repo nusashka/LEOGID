@@ -41,10 +41,12 @@ yarn-error.*
 /android
 
 .venv
+uploads
 
 .env
 __pycache__
 __pycache__/
+.pytest_cache
 files/
 .venv
 database/
@@ -81,3 +83,8 @@ coverage
 .vscode
 
 *.tsbuildinfo
+
+# qwen
+.qwenignore
+package-lock.json
+QWEN.md

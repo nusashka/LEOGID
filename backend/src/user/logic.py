@@ -1,15 +1,17 @@
-from fastapi import HTTPException, Request, Response, status
+from fastapi import BackgroundTasks, HTTPException, Request, Response, status
+from src.verification.logic import VerificationLogic
 from src.userSessions.schemas import UserSessionCreate, UserSessionUpdate
 from src.user.dao import UserDAO
 from src.exceptions import UserAlreadyExistsException, IncorrectEmailOrPasswordException
 from src.user.auth import get_pass_hashed, authenticate_user, create_token, create_refresh_token, verify_token
 from src.userSessions.logic import UserSessionLogic
 from src.user.auth import set_token
+from src.animal.logic import AnimalLogic
 
 
 class UserLogic(UserDAO):
     @classmethod
-    async def register(cls, user_data) -> dict:
+    async def register(cls, user_data, background_tasks: BackgroundTasks) -> dict:
         user = await cls.get_one_or_none(email=user_data.email)
         if user:
             raise UserAlreadyExistsException
@@ -22,7 +24,12 @@ class UserLogic(UserDAO):
             password = hashed_password,
             age_category_id = user_data.age_category_id,
         )
-        return new_user
+        background_tasks.add_task(
+            VerificationLogic.send_verification_code,
+            new_user.id
+        )
+        
+        return {"user": new_user, "message": "Registration successful. Please check your email for verification code."}
 
     async def auth(user_data: str, response: Response, request: Request) -> dict:
         user = await authenticate_user(**user_data.model_dump())
@@ -32,8 +39,8 @@ class UserLogic(UserDAO):
         access_token = create_token({'sub': str(user.id)})
         refresh_token = create_refresh_token({'sub': str(user.id)})
          
-        set_token(token=access_token, name='access_user_token', response=response)
-        set_token(token=refresh_token, name='refresh_token', response=response)
+        set_token(token=access_token, name='access_user_token', response=response, max_age=1000)
+        set_token(token=refresh_token, name='refresh_token', response=response, max_age=2592000)
             
         device_info = request.headers.get('user-agent', 'Unknown device')
         session_data = UserSessionCreate(
@@ -87,8 +94,8 @@ class UserLogic(UserDAO):
             session_data=UserSessionUpdate(refresh_token=new_refresh_token)
         )
         
-        set_token(token=new_access_token, name='access_user_token', response=response)
-        set_token(token=new_refresh_token, name='refresh_token', response=response)
+        set_token(token=new_access_token, name='access_user_token', response=response, max_age=10000)
+        set_token(token=new_refresh_token, name='refresh_token', response=response, max_age=2592000)
         
         return {
             'ok': True,
@@ -130,3 +137,19 @@ class UserLogic(UserDAO):
             'guest_token': guest_token,
             'message': 'Добавлен токен для гостя'
         }
+        
+    @classmethod 
+    async def add_favorite_animal(cls, user_id: int, animal_id: int):
+        animal = await AnimalLogic.get_animal_by_id(id=animal_id)
+        if not animal:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Такого животного не существует')
+        
+    @classmethod
+    async def update_user(cls, user_id: int, **values):
+        if not values:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Нет полей для обновления"
+            )
+        
+        return await cls.update(id=user_id, **values)

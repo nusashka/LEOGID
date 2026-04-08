@@ -45,7 +45,7 @@ app.include_router(favorites_router)
 app.include_router(photo_router)
 app.include_router(quiz_router)
 app.include_router(audio_router)
-app.include_router(description_router)  
+app.include_router(description_router)
 
 
 @app.exception_handler(TokenExpiredException)

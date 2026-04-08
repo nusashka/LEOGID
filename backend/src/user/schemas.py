@@ -2,18 +2,6 @@ from pydantic import BaseModel, EmailStr, Field, ConfigDict
 from datetime import datetime, timedelta
 
 
-class SUserRegister(BaseModel):
-    email: EmailStr
-    username: str
-    password: str
-    age_category_id: int | None
-    
-    model_config = ConfigDict(
-        from_attributes=True,
-        extra='forbid'
-    )
-
-
 class SUserRegisterValidate(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=5, max_length=50, description='Пароль от 5 до 50 символов')
@@ -24,27 +12,26 @@ class SUserRegisterValidate(BaseModel):
         extra='forbid'
     )
 
-
 class SUserAuth(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=5, max_length=50)
+    password: str = Field(..., min_length=5, max_length=50) 
     
     model_config = ConfigDict(
         extra='forbid'
     )
-
 
 class SUser(BaseModel):
     id: int
     email: EmailStr
     username: str
+    role: str
     age_category_id: int | None
+    email_verified: bool | None = None
     
     model_config = ConfigDict(
         from_attributes=True,
         extra='forbid'
     )
-
 
 class Guest(BaseModel):
     username: str
@@ -61,3 +48,7 @@ class Guest(BaseModel):
             username="Guest",
             expires_at=datetime.now() + timedelta(hours=24)
         )
+        
+class SUserUpdate(BaseModel):
+    username: str | None = None
+    age_category_id: int | None = None
