@@ -21,6 +21,17 @@ app.add_middleware(
 
 app.include_router(users_router)
 app.include_router(classifiers_router)
+<<<<<<< Updated upstream
+=======
+app.include_router(zoo_router)
+app.include_router(animal_router)
+app.include_router(verification_router)
+app.include_router(favorites_router)
+app.include_router(photo_router)
+app.include_router(quiz_router)
+app.include_router(audio_router)
+app.include_router(description_router)  
+>>>>>>> Stashed changes
 
 
 @app.exception_handler(TokenExpiredException)
@@ -29,7 +40,6 @@ async def token_expired_exception_handler(request: Request, exc: HTTPException):
         status_code=exc.status_code,
         content={"detail": exc.detail}
     )
-
 
 @app.exception_handler(TokenNoFoundException)
 async def token_no_found_exception_handler(request: Request, exc: HTTPException):
