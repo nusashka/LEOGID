@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Image,
   StyleSheet,
@@ -10,10 +10,10 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Text, View } from './Themed';
 import { API_URL } from '@/constants/Config';
+import { fetchAnimalDescription } from '@/api/description';
+import { fetchMe } from '@/api/user';
 import { useFavorites } from '@/context/FavoritesContext';
-
 import { Animal } from '@/types/animal';
-
 
 interface AnimalDetailModalProps {
   animal: Animal | null;
@@ -33,10 +33,12 @@ const getAnimalIconUrl = (filename: string | null) => {
 
 export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, visible, onClose }) => {
   const { addFavorite, removeFavorite, isFavorite } = useFavorites();
+  const [fullDescription, setFullDescription] = useState<string | null>(null);
+  const [descriptionLoading, setDescriptionLoading] = useState(false);
 
   const handleToggleFavorite = () => {
     if (!animal) return;
-    
+
     if (isFavorite(animal.id)) {
       removeFavorite(animal.id);
     } else {
@@ -46,6 +48,56 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
       }
     }
   };
+
+  useEffect(() => {
+    let isActive = true;
+
+    const loadDescription = async () => {
+      if (!visible || !animal) {
+        if (isActive) {
+          setFullDescription(null);
+          setDescriptionLoading(false);
+        }
+        return;
+      }
+
+      setDescriptionLoading(true);
+      setFullDescription(null);
+
+      try {
+        const user = await fetchMe();
+
+        if (!user.age_category_id) {
+          if (isActive) {
+            setFullDescription(null);
+          }
+          return;
+        }
+
+        const description = await fetchAnimalDescription(animal.id, user.age_category_id);
+
+        if (isActive) {
+          setFullDescription(description?.text ?? null);
+        }
+      } catch {
+        if (isActive) {
+          setFullDescription(null);
+        }
+      } finally {
+        if (isActive) {
+          setDescriptionLoading(false);
+        }
+      }
+    };
+
+    loadDescription();
+
+    return () => {
+      isActive = false;
+    };
+  }, [animal, visible]);
+
+  const descriptionText = fullDescription ?? animal?.description_short ?? null;
 
   return (
     <Modal
@@ -67,7 +119,7 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
                 ) : (
                   <View style={[styles.modalHeroIcon, styles.iconPlaceholder]} />
                 )}
-                
+
                 <TouchableOpacity
                   style={styles.favoriteButton}
                   onPress={handleToggleFavorite}
@@ -87,30 +139,34 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
               </Text>
 
               <View style={styles.modalZooInfo}>
-                 <Text style={styles.label}>Зоопарк:</Text>
-                 <Text style={styles.value}>{animal.zoo?.name || 'Н/Д'}</Text>
-                 {animal.zoo?.city && (
-                   <Text style={styles.value}>{animal.zoo.city.name}</Text>
-                 )}
+                <Text style={styles.label}>Зоопарк:</Text>
+                <Text style={styles.value}>{animal.zoo?.name || 'Н/Д'}</Text>
+                {animal.zoo?.city && (
+                  <Text style={styles.value}>{animal.zoo.city.name}</Text>
+                )}
               </View>
 
-              {animal.description_short ? (
+              {descriptionLoading || descriptionText ? (
                 <>
                   <Text style={styles.label}>Описание:</Text>
-                  <Text style={styles.value}>{animal.description_short}</Text>
+                  {descriptionLoading ? (
+                    <Text style={styles.value}>Загружаем описание...</Text>
+                  ) : (
+                    <Text style={styles.value}>{descriptionText}</Text>
+                  )}
                 </>
               ) : null}
 
               {animal.description && Object.keys(animal.description).length > 0 ? (
-                  <>
-                      <Text style={styles.label}>Характеристики:</Text>
-                      {Object.entries(animal.description).map(([key, value]) => (
-                          <View key={key} style={styles.descRow}>
-                              <Text style={styles.descKey}>{key}:</Text>
-                              <Text style={styles.descValue}>{String(value)}</Text>
-                          </View>
-                      ))}
-                  </>
+                <>
+                  <Text style={styles.label}>Характеристики:</Text>
+                  {Object.entries(animal.description).map(([key, value]) => (
+                    <View key={key} style={styles.descRow}>
+                      <Text style={styles.descKey}>{key}:</Text>
+                      <Text style={styles.descValue}>{String(value)}</Text>
+                    </View>
+                  ))}
+                </>
               ) : null}
 
               <Text style={styles.modalDate}>
@@ -128,7 +184,6 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
         )}
       </Pressable>
     </Modal>
-
   );
 };
 
