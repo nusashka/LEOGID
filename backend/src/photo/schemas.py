@@ -1,4 +1,3 @@
-# src/photo/schemas.py
 from fastapi import Form
 from pydantic import BaseModel, Field
 from datetime import datetime

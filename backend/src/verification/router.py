@@ -1,4 +1,3 @@
-# src/verification/router.py
 from fastapi import APIRouter, Depends, BackgroundTasks
 from src.verification.logic import VerificationLogic
 from src.user.dependencies import get_current_user
