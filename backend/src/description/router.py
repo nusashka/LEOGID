@@ -21,7 +21,7 @@ async def get_description_by_id(
     user: str = Depends(get_guest_or_user)
 ):
     """Получить описание по ID"""
-    description = await DescriptionLogic.get_one_by_id(id)
+    description = await DescriptionLogic.get_one_by_id(id=id)
     if not description:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -35,7 +35,7 @@ async def add_description(
     user: str = Depends(get_current_admin)
 ):
     """Добавить новое описание (только для администратора)"""
-    return await DescriptionLogic.add(**form_data.dict())
+    return await DescriptionLogic.add(**form_data.model_dump())
 
 @router.put("/{id}", summary="Обновить описание", response_model=GetDescription)
 async def update_description(
@@ -44,7 +44,7 @@ async def update_description(
     user: str = Depends(get_current_admin)
 ):
     """Обновить описание (только для администратора)"""
-    return await DescriptionLogic.update(id, **form_data.dict(exclude_unset=True))
+    return await DescriptionLogic.update(id=id, **form_data.model_dump(exclude_unset=True))
 
 @router.delete("/{id}", summary="Удалить описание")
 async def delete_description(
@@ -52,4 +52,4 @@ async def delete_description(
     user: str = Depends(get_current_admin)
 ):
     """Удалить описание (только для администратора)"""
-    return await DescriptionLogic.delete(id)
+    return await DescriptionLogic.delete(id=id)

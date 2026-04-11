@@ -32,6 +32,16 @@ async def get_refresh_token(request: Request, credentials: HTTPAuthorizationCred
     
     raise TokenNoFoundException
 
+async def get_reset_token(request: Request, credentials: HTTPAuthorizationCredentials = Depends(security)):
+    if credentials:
+        return credentials.credentials
+    
+    token = request.cookies.get("reset_token")
+    if token:
+        return token
+    
+    raise TokenNoFoundException
+
 async def get_current_user(token: str = Depends(get_token)):
     try:
         auth_data = get_auth_data()

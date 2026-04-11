@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends, File, Path, Query, UploadFile, Body
-from src.user.dependencies import get_guest_or_user, get_current_admin
+from fastapi import APIRouter, Depends, File, Path, UploadFile, Body
+from src.user.dependencies import get_current_admin, get_current_user
 from src.quiz.logic import QuizLogic, QuestionLogic
 from src.quiz.dao import QuizAttemptDAO
 from src.quiz.schemas import *
@@ -11,7 +11,7 @@ router = APIRouter(prefix="/quiz", tags=["Викторины"])
 # ==================== Викторины ====================
 
 @router.get("/", summary="Получить список викторин", response_model=list[QuizList])
-async def get_quizzes(filters: RBQuiz = Depends(), user: str = Depends(get_guest_or_user)):
+async def get_quizzes(filters: RBQuiz = Depends(), user: str = Depends(get_current_user)):
     return await QuizLogic.get_all_quizzes(**filters.to_dict())
 
 
@@ -25,13 +25,13 @@ async def get_questions(filters: RBQuestion = Depends(), user: str = Depends(get
 @router.get("/attempts", summary="Получить историю прохождения", response_model=list[QuizAttemptResponse])
 async def get_user_attempts(
     filters: RBQuizAttempt = Depends(),
-    user: str = Depends(get_guest_or_user)
+    user: str = Depends(get_current_user)
 ):
     return await QuizAttemptDAO.get_user_attempts(user_id=user.id, **filters.to_dict())
 
 
 @router.get("/{id}", summary="Получить викторину по id", response_model=QuizResponse)
-async def get_quiz_by_id(id: int = Path(..., gt=0), user: str = Depends(get_guest_or_user)):
+async def get_quiz_by_id(id: int = Path(..., gt=0), user: str = Depends(get_current_user)):
     return await QuizLogic.get_quiz_by_id(id=id)
 
 
@@ -117,7 +117,6 @@ async def get_question_by_id(id: int = Path(..., gt=0), user: str = Depends(get_
     return await QuizLogic.get_question_by_id(id=id)
 
 
-
 @router.put("/questions/{id}", summary="Обновить вопрос", response_model=QuestionResponse)
 async def update_question(
     id: int = Path(..., gt=0),
@@ -136,7 +135,7 @@ async def delete_question(id: int = Path(..., gt=0), user: str = Depends(get_cur
 @router.post("/start", summary="Начать викторину", response_model=StartQuizResponse)
 async def start_quiz(
     request: StartQuizRequest,
-    user: str = Depends(get_guest_or_user)
+    user: str = Depends(get_current_user)
 ):
     return await QuizLogic.start_quiz(user_id=user.id, quiz_id=request.quiz_id)
 
@@ -144,7 +143,7 @@ async def start_quiz(
 @router.get("/attempt/{attempt_id}/current-question", summary="Получить текущий вопрос")
 async def get_current_question(
     attempt_id: int = Path(..., gt=0),
-    user: str = Depends(get_guest_or_user)
+    user: str = Depends(get_current_user)
 ):
     # Проверяем, что попытка принадлежит пользователю
     attempt = await QuizAttemptDAO.get_one_by_id(attempt_id)
@@ -158,24 +157,19 @@ async def get_current_question(
 @router.post("/submit", summary="Отправить ответ", response_model=SubmitAnswerResponse)
 async def submit_answer(
     request: SubmitAnswerRequest,
-    user: str = Depends(get_guest_or_user)
+    user: str = Depends(get_current_user)
 ):
-    # Проверяем, что попытка принадлежит пользователю
-    attempt = await QuizAttemptDAO.get_one_by_id(request.attempt_id)
-    if not attempt or attempt.user_id != user.id:
-        raise HTTPException(status_code=403, detail="Доступ запрещен")
-    
     return await QuizLogic.submit_answer(
         attempt_id=request.attempt_id,
         question_id=request.question_id,
         user_answer=request.user_answer  # Теперь просто текст
     )
-
-
+    
+    
 @router.get("/attempt/{attempt_id}/results", summary="Получить результаты викторины", response_model=QuizResultResponse)
 async def get_quiz_results(
     attempt_id: int = Path(..., gt=0),
-    user: str = Depends(get_guest_or_user)
+    user: str = Depends(get_current_user)
 ):
     # Проверяем, что попытка принадлежит пользователю
     attempt = await QuizAttemptDAO.get_one_by_id(attempt_id)
@@ -184,3 +178,8 @@ async def get_quiz_results(
         raise HTTPException(status_code=403, detail="Доступ запрещен")
     
     return await QuizLogic.get_quiz_results(attempt_id=attempt_id)
+
+
+@router.get("/attempts", summary="Получить результаты всех викторин", response_model=list[QuizResultResponse])
+async def get_quizes_resultes(user: str = Depends(get_current_user)):
+    return await QuizLogic.get(user_id=user.id)

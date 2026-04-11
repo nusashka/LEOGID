@@ -27,6 +27,18 @@ def create_refresh_token(data: dict) -> str:
     encode_jwt = jwt.encode(to_encode, key=auth_data['secret_key'], algorithm=auth_data['algorithm'])
     return encode_jwt
 
+def create_reset_token(data: dict) -> str:
+    """Создает временный токен для сброса пароля (действует 10 минут)"""
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + timedelta(minutes=10)
+    to_encode.update({
+        "exp": expire,
+        "type": "reset"
+    })
+    auth_data = get_auth_data()
+    encode_jwt = jwt.encode(to_encode, key=auth_data['secret_key'], algorithm=auth_data['algorithm'])
+    return encode_jwt
+
 def verify_token(token: str, token_type: str = None):
     try:
         auth_data = get_auth_data()

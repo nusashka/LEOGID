@@ -3,9 +3,8 @@ from src.verification.logic import VerificationLogic
 from src.userSessions.schemas import UserSessionCreate, UserSessionUpdate
 from src.user.dao import UserDAO
 from src.exceptions import UserAlreadyExistsException, IncorrectEmailOrPasswordException
-from src.user.auth import get_pass_hashed, authenticate_user, create_token, create_refresh_token, verify_token
+from src.user.auth import get_pass_hashed, authenticate_user, create_token, create_refresh_token, verify_token, set_token
 from src.userSessions.logic import UserSessionLogic
-from src.user.auth import set_token
 from src.animal.logic import AnimalLogic
 
 
@@ -145,7 +144,16 @@ class UserLogic(UserDAO):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Такого животного не существует')
         
     @classmethod
-    async def update_user(cls, user_id: int, **values):
+    async def update_user(cls, user_id: int, request: Request, response: Response, **values):
+        reset_token = request.cookies.get('reset_user_token')
+        if not reset_token:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Введите код подтверждения')
+        response.delete_cookie(
+            key="reset_user_token",
+            path="/",
+            secure=True,
+            samesite="None"
+        )
         if not values:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
