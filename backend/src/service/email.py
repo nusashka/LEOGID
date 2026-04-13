@@ -1,4 +1,5 @@
 import smtplib
+from fastapi import HTTPException, status
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from src.config import settings
@@ -73,8 +74,7 @@ class EmailService:
             server.quit()
             return True
         except Exception as e:
-            print(f"Email sending error: {e}")
-            return False
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Email sending error: {e}")
         
     @classmethod
     async def send_reset_code(cls, recipient: str, code: str) -> bool:
@@ -168,5 +168,4 @@ class EmailService:
             server.quit()
             return True
         except Exception as e:
-            print(f"Password reset email sending error: {e}")
-            return False
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Password reset email sending error: {e}")

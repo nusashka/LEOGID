@@ -142,22 +142,3 @@ class UserLogic(UserDAO):
         animal = await AnimalLogic.get_animal_by_id(id=animal_id)
         if not animal:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Такого животного не существует')
-        
-    @classmethod
-    async def update_user(cls, user_id: int, request: Request, response: Response, **values):
-        reset_token = request.cookies.get('reset_user_token')
-        if not reset_token:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Введите код подтверждения')
-        response.delete_cookie(
-            key="reset_user_token",
-            path="/",
-            secure=True,
-            samesite="None"
-        )
-        if not values:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Нет полей для обновления"
-            )
-        
-        return await cls.update(id=user_id, **values)
