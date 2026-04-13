@@ -60,7 +60,7 @@ class Question(Base):
         nullable=True
     )
     answers: Mapped[list] = mapped_column(JSON, nullable=False)
-    correct_answer: Mapped[str] = mapped_column(Text, nullable=False)
+    correct_answers: Mapped[list] = mapped_column(JSON, nullable=False)
     explanation: Mapped[str | None] = mapped_column(Text)
     hint: Mapped[str | None] = mapped_column(Text)
     points: Mapped[int] = mapped_column(Integer, default=10)
@@ -144,7 +144,7 @@ class UserAnswer(Base):
         ForeignKey('questions.id', ondelete='CASCADE'),
         nullable=False
     )
-    user_answer: Mapped[str] = mapped_column(Text, nullable=False)  # Ответ пользователя
+    user_answers: Mapped[list] = mapped_column(JSON, nullable=False)
     is_correct: Mapped[bool] = mapped_column(Boolean, default=False)
     points_earned: Mapped[int] = mapped_column(Integer, default=0)
     answered_at: Mapped[datetime] = mapped_column(

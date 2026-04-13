@@ -3,9 +3,8 @@ from src.verification.logic import VerificationLogic
 from src.userSessions.schemas import UserSessionCreate, UserSessionUpdate
 from src.user.dao import UserDAO
 from src.exceptions import UserAlreadyExistsException, IncorrectEmailOrPasswordException
-from src.user.auth import get_pass_hashed, authenticate_user, create_token, create_refresh_token, verify_token, set_token
+from src.user.auth import get_pass_hashed, authenticate_user, create_token, create_refresh_token, verify_token, set_token, verify_password
 from src.userSessions.logic import UserSessionLogic
-from src.animal.logic import AnimalLogic
 
 
 class UserLogic(UserDAO):
@@ -137,8 +136,10 @@ class UserLogic(UserDAO):
             'message': 'Добавлен токен для гостя'
         }
         
-    @classmethod 
-    async def add_favorite_animal(cls, user_id: int, animal_id: int):
-        animal = await AnimalLogic.get_animal_by_id(id=animal_id)
-        if not animal:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Такого животного не существует')
+    @classmethod
+    async def reset_pass(cls, user_id: int, password: str):
+        user = await cls.get_one_or_none_by_id(id=user_id)
+        if verify_password(plain_pass=password, hashed_password=user.password):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Новый пароль должен отличаться от старого')
+        
+        return cls.update(id=user_id, password=get_pass_hashed(password))
