@@ -1,32 +1,40 @@
-from pathlib import Path
 from datetime import datetime
 import shutil
 import uuid
 
 from fastapi import HTTPException, status, UploadFile
 
-from src.quiz.dao import *
-from src.quiz.schemas import *
+from src.quiz.dao import QuizDAO, QuestionDAO, QuizAttemptDAO, UserAnswerDAO
+from src.quiz.schemas import (
+    QuizCreate,
+    QuizUpdate,
+    StartQuizResponse,
+    QuestionCreate,
+    QuestionUpdate,
+    QuestionForUser,
+    SubmitAnswerResponse,
+)
 from src.config import settings
 
 
 class QuizLogic(QuizDAO):
     @classmethod
     async def _save_icon_file(cls, icon: UploadFile, quiz_id: int = None) -> str:
-        """Сохранить файл иконки"""
-        if not icon.content_type.startswith("image/"):
+        if not icon.content_type or not icon.content_type.startswith("image/"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Файл должен быть изображением"
             )
 
-        ext = icon.filename.split(".")[-1] if "." in icon.filename else "png"
-        if quiz_id:
-            icon_filepath = f"quiz_{quiz_id}_{uuid.uuid4().hex}.{ext}"
-        else:
-            icon_filepath = f"temp_{uuid.uuid4().hex}.{ext}"
+        ext = icon.filename.split(".")[-1] if icon.filename and "." in icon.filename else "png"
+        icon_filepath = (
+            f"quiz_{quiz_id}_{uuid.uuid4().hex}.{ext}"
+            if quiz_id
+            else f"temp_{uuid.uuid4().hex}.{ext}"
+        )
 
         file_path = settings.QUIZ_ICONS_PATH / icon_filepath
+
         try:
             with open(file_path, "wb") as buffer:
                 shutil.copyfileobj(icon.file, buffer)
@@ -42,7 +50,6 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def _delete_icon_file(cls, icon_filepath: str | None):
-        """Удалить файл иконки"""
         if not icon_filepath:
             return
 
@@ -53,11 +60,50 @@ class QuizLogic(QuizDAO):
             except Exception:
                 pass
 
+    @classmethod
+    def _normalize_answers(cls, answers: list[str]) -> list[str]:
+        normalized = []
+        for answer in answers:
+            if answer is None:
+                continue
+            cleaned = answer.strip()
+            if cleaned:
+                normalized.append(cleaned)
+        return list(dict.fromkeys(normalized))
+
+    @classmethod
+    def _validate_correct_answers(cls, answers: list[str], correct_answers: list[str]):
+        normalized_answers = cls._normalize_answers(answers)
+        normalized_correct_answers = cls._normalize_answers(correct_answers)
+
+        if len(normalized_answers) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Должно быть минимум 2 варианта ответа"
+            )
+
+        if not normalized_correct_answers:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Должен быть хотя бы один правильный ответ"
+            )
+
+        invalid_answers = [
+            answer for answer in normalized_correct_answers
+            if answer not in normalized_answers
+        ]
+        if invalid_answers:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Все правильные ответы должны быть в списке вариантов"
+            )
+
+        return normalized_answers, normalized_correct_answers
+
     # ==================== CRUD для викторин ====================
 
     @classmethod
     async def create_quiz(cls, quiz_data: QuizCreate, icon: UploadFile = None):
-        """Создать викторину"""
         quiz_dict = quiz_data.model_dump()
 
         icon_filepath = None
@@ -89,7 +135,6 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def get_quiz_by_id(cls, id: int):
-        """Получить викторину по ID"""
         quiz = await cls.get_one_with_relations(id=id)
         if not quiz:
             raise HTTPException(
@@ -100,12 +145,10 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def get_all_quizzes(cls, **filter_by):
-        """Получить все викторины"""
         return await cls.get_all_with_relations(**filter_by)
 
     @classmethod
     async def update_quiz(cls, id: int, update_data: QuizUpdate, icon: UploadFile = None):
-        """Обновить викторину"""
         quiz = await cls.get_one_with_relations(id=id)
         if not quiz:
             raise HTTPException(
@@ -129,7 +172,6 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def delete_quiz(cls, id: int):
-        """Удалить викторину"""
         quiz = await cls.get_one_with_relations(id=id)
         if not quiz:
             raise HTTPException(
@@ -153,7 +195,6 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def create_question(cls, quiz_id: int, question_data: QuestionCreate):
-        """Создать вопрос"""
         quiz = await cls.get_one_by_id(id=quiz_id)
         if not quiz:
             raise HTTPException(
@@ -161,24 +202,20 @@ class QuizLogic(QuizDAO):
                 detail="Викторина не найдена"
             )
 
-        invalid_answers = [
-            answer for answer in question_data.correct_answers
-            if answer not in question_data.answers
-        ]
-        if invalid_answers:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Все правильные ответы должны быть в списке вариантов"
-            )
-
         question_dict = question_data.model_dump()
+
+        answers, correct_answers = cls._validate_correct_answers(
+            question_dict["answers"],
+            question_dict["correct_answers"]
+        )
+
+        question_dict["answers"] = answers
+        question_dict["correct_answers"] = correct_answers
         question_dict["quiz_id"] = quiz_id
 
         try:
             new_question = await QuestionDAO.add(**question_dict)
-
             await cls.update_total_questions(quiz_id=quiz_id)
-
             return await QuestionDAO.get_one_with_relations(id=new_question.id)
 
         except Exception as e:
@@ -189,7 +226,6 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def get_question_by_id(cls, id: int):
-        """Получить вопрос по ID"""
         question = await QuestionDAO.get_one_with_relations(id=id)
         if not question:
             raise HTTPException(
@@ -200,7 +236,6 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def get_quiz_questions(cls, quiz_id: int):
-        """Получить все вопросы викторины"""
         quiz = await cls.get_one_by_id(id=quiz_id)
         if not quiz:
             raise HTTPException(
@@ -211,7 +246,6 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def update_question(cls, id: int, update_data: QuestionUpdate):
-        """Обновить вопрос"""
         question = await QuestionDAO.get_one_with_relations(id=id)
         if not question:
             raise HTTPException(
@@ -221,18 +255,17 @@ class QuizLogic(QuizDAO):
 
         values = update_data.model_dump(exclude_unset=True)
 
-        new_answers = values.get("answers", question.answers)
-        new_correct_answers = values.get("correct_answers", question.correct_answers)
+        if "answers" in values or "correct_answers" in values:
+            new_answers = values.get("answers", question.answers)
+            new_correct_answers = values.get("correct_answers", question.correct_answers)
 
-        invalid_answers = [
-            answer for answer in new_correct_answers
-            if answer not in new_answers
-        ]
-        if invalid_answers:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Все правильные ответы должны быть в списке вариантов"
+            normalized_answers, normalized_correct_answers = cls._validate_correct_answers(
+                new_answers,
+                new_correct_answers
             )
+
+            values["answers"] = normalized_answers
+            values["correct_answers"] = normalized_correct_answers
 
         if values:
             await QuestionDAO.update(id=id, **values)
@@ -241,7 +274,6 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def delete_question(cls, id: int):
-        """Удалить вопрос"""
         question = await QuestionDAO.get_one_with_relations(id=id)
         if not question:
             raise HTTPException(
@@ -261,7 +293,6 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def start_quiz(cls, user_id: int, quiz_id: int):
-        """Начать прохождение викторины"""
         quiz = await cls.get_one_with_relations(id=quiz_id)
         if not quiz:
             raise HTTPException(
@@ -285,10 +316,7 @@ class QuizLogic(QuizDAO):
                 started_at=active_attempt.started_at
             )
 
-        new_attempt = await QuizAttemptDAO.add(
-            user_id=user_id,
-            quiz_id=quiz_id
-        )
+        new_attempt = await QuizAttemptDAO.add(user_id=user_id, quiz_id=quiz_id)
 
         return StartQuizResponse(
             attempt_id=new_attempt.id,
@@ -300,7 +328,6 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def get_current_question(cls, attempt_id: int):
-        """Получить текущий вопрос для пользователя"""
         attempt = await QuizAttemptDAO.get_with_details(attempt_id=attempt_id)
         if not attempt:
             raise HTTPException(
@@ -323,9 +350,9 @@ class QuizLogic(QuizDAO):
                     id=question.id,
                     text=question.text,
                     question_type=question.question_type,
+                    answers=question.answers,
                     points=question.points,
-                    order=question.order,
-                    answers=question.answers
+                    order=question.order
                 )
 
         await cls.complete_quiz(attempt_id=attempt_id)
@@ -333,7 +360,6 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def submit_answer(cls, attempt_id: int, question_id: int, user_answers: list[str]):
-        """Отправить ответ на вопрос"""
         attempt = await QuizAttemptDAO.get_with_details(attempt_id=attempt_id)
         if not attempt:
             raise HTTPException(
@@ -364,38 +390,29 @@ class QuizLogic(QuizDAO):
                 detail="Ответ на этот вопрос уже был дан"
             )
 
-        cleaned_user_answers = []
-        for answer in user_answers:
-            if answer and answer.strip():
-                cleaned_user_answers.append(answer.strip())
-
-        if not cleaned_user_answers:
+        normalized_user_answers = cls._normalize_answers(user_answers)
+        if not normalized_user_answers:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Нужно передать хотя бы один ответ"
             )
 
-        invalid_answers = [
-            answer for answer in cleaned_user_answers
-            if answer not in question.answers
-        ]
+        invalid_answers = [answer for answer in normalized_user_answers if answer not in question.answers]
         if invalid_answers:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Некорректный ответ"
             )
 
-        # Убираем дубли, сохраняя порядок
-        unique_user_answers = list(dict.fromkeys(cleaned_user_answers))
-        correct_answers = list(dict.fromkeys(question.correct_answers))
+        correct_answers = cls._normalize_answers(question.correct_answers)
 
-        is_correct = set(unique_user_answers) == set(correct_answers)
+        is_correct = set(normalized_user_answers) == set(correct_answers)
         points_earned = question.points if is_correct else 0
 
         await UserAnswerDAO.add(
             attempt_id=attempt_id,
             question_id=question_id,
-            user_answers=unique_user_answers,
+            user_answers=normalized_user_answers,
             is_correct=is_correct,
             points_earned=points_earned,
             question_order=question.order
@@ -416,8 +433,8 @@ class QuizLogic(QuizDAO):
             attempt_id=attempt_id,
             current_question_order=question.order
         )
-        next_question_data = None
 
+        next_question_data = None
         is_completed = new_answered_count >= attempt.quiz.total_questions
 
         if is_completed:
@@ -427,9 +444,9 @@ class QuizLogic(QuizDAO):
                 id=next_question.id,
                 text=next_question.text,
                 question_type=next_question.question_type,
+                answers=next_question.answers,
                 points=next_question.points,
-                order=next_question.order,
-                answers=next_question.answers
+                order=next_question.order
             )
 
         return SubmitAnswerResponse(
@@ -447,7 +464,6 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def complete_quiz(cls, attempt_id: int):
-        """Завершить викторину"""
         await QuizAttemptDAO.update(
             id=attempt_id,
             completed_at=datetime.now()
@@ -455,7 +471,6 @@ class QuizLogic(QuizDAO):
 
     @classmethod
     async def get_quiz_results(cls, attempt_id: int):
-        """Получить результаты викторины"""
         attempt = await QuizAttemptDAO.get_with_details(attempt_id=attempt_id)
         if not attempt:
             raise HTTPException(
@@ -501,9 +516,6 @@ class QuizLogic(QuizDAO):
 
 
 class QuestionLogic(QuestionDAO):
-    """Логика для работы с вопросами (для админских операций)"""
-
     @classmethod
     async def get_all_questions(cls, **filter_by):
-        """Получить все вопросы"""
         return await cls.get_all(relations=["question_type"], **filter_by)
