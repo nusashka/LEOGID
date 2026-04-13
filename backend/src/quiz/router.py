@@ -162,7 +162,7 @@ async def submit_answer(
     return await QuizLogic.submit_answer(
         attempt_id=request.attempt_id,
         question_id=request.question_id,
-        user_answer=request.user_answer  # Теперь просто текст
+        user_answers=request.user_answers
     )
     
     
