@@ -1,7 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, Response, Request
 from src.user.schemas import SUserRegisterValidate, SUserAuth, SUser, SUserUpdate
 from src.user.logic import UserLogic
-from src.user.dependencies import get_current_user, get_refresh_token
+from src.user.dependencies import get_current_user, get_refresh_token, get_reset_token
 
 
 router = APIRouter(prefix='/user', tags=['Auth'])
@@ -46,3 +46,7 @@ async def refresh_token(
 async def update_user(user_info: SUserUpdate, user: str = Depends(get_current_user)):
     values = user_info.model_dump(exclude_unset=True)
     return await UserLogic.update_user(user_id=user.id, **values)
+
+@router.put('/reset_password', summary='Сменить пароль')
+async def reset_password(password: str, user: str = Depends(get_reset_token)):
+    return await UserLogic.update_user(user_id=user.id, password=password)

@@ -23,22 +23,20 @@ class VerificationLogic(VerificationDAO):
                 detail="Email already verified"
             )
         
-        # Проверяем, есть ли уже активный код
-        existing_code = await cls.get_one_or_none(user_id=user_id, type='verification')
-        if existing_code:
-            if existing_code.expires_at > datetime.now():
+        if code:
+            if code.expires_at > datetime.now():
                 email_sent = await EmailService.send_verification_code(
                     recipient=user.email, 
-                    code=existing_code.code
+                    code=code.code
                 )
                 if not email_sent:
                     raise HTTPException(
                         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                         detail="Failed to send email"
                     )
-                return {"message": "Verification code resent", "code": existing_code.code}
+                return {"message": "Verification code resent"}
             else:
-                await cls.delete(id=existing_code.id)
+                await cls.delete(id=code.id)
         
         code = cls._generate_code()
         expires_at = datetime.now() + timedelta(minutes=15)
@@ -68,7 +66,7 @@ class VerificationLogic(VerificationDAO):
     @classmethod
     async def verify_code(cls, user_id: int, code: str):
         # Получаем пользователя
-        user = await UserDAO.get_one_by_id(id=user_id)
+        user = await UserDAO.get_one_or_none_by_id(id=user_id)
         
         if user.email_verified:
             raise HTTPException(
@@ -104,7 +102,7 @@ class VerificationLogic(VerificationDAO):
         # Подтверждаем email пользователя
         await UserDAO.update(
             id=user_id, 
-            verified=True
+            email_verified=True
         )
         
         return {"message": "Email successfully verified"}
@@ -112,7 +110,7 @@ class VerificationLogic(VerificationDAO):
     @classmethod
     async def check_verification_status(cls, user_id: int) -> bool:
         """Проверяет, подтвержден ли email пользователя"""
-        user = await UserDAO.get_one_by_id(id=user_id)
+        user = await UserDAO.get_one_or_none_by_id(id=user_id)
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -141,7 +139,7 @@ class VerificationLogic(VerificationDAO):
         )
         
         user = await UserDAO.get_one_or_none_by_id(id=user_id)
-        code_sent = EmailService.send_reset_code(recipient=user.email, code=code)
+        code_sent = await EmailService.send_reset_code(recipient=user.email, code=code)
         if not code_sent:
             await cls.delete(id=new_code.id)
             raise HTTPException(
