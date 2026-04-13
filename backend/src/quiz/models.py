@@ -2,7 +2,6 @@ from sqlalchemy import JSON, ForeignKey, func, Index, Integer, Boolean, Text
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from datetime import datetime
 from src.database import Base, int_pk
-from src.verification.model import Verification
 from src.config import settings
 
 
@@ -50,8 +49,6 @@ class Quiz(Base):
     )
 
 class Question(Base):
-    __tablename__ = "questions"
-    
     id: Mapped[int_pk]
     quiz_id: Mapped[int] = mapped_column(
         ForeignKey('quizzes.id', ondelete='CASCADE'),
@@ -138,8 +135,6 @@ class QuizAttempt(Base):
 
 
 class UserAnswer(Base):
-    __tablename__ = "useranswers"
-    
     id: Mapped[int_pk]
     attempt_id: Mapped[int] = mapped_column(
         ForeignKey('quizattempts.id', ondelete='CASCADE'),

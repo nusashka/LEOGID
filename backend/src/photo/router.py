@@ -2,101 +2,116 @@ from fastapi import APIRouter, Depends, File, Path, Query, UploadFile, HTTPExcep
 from typing import List
 from fastapi.responses import FileResponse
 from src.user.dependencies import get_current_user, get_current_admin
-from src.audio.logic import AudioLogic
-from src.audio.schemas import GetAudio, AddAudio, UpdateAudio, UploadAudioResponse
-from src.audio.rb import RBAudio
+from src.photo.logic import PhotoLogic
+from src.photo.schemas import (
+    PhotoResponse, AddPhoto, UpdatePhoto, 
+    AddPhotoResponse, DeletePhotoResponse, PhotoListResponse
+)
 
-router = APIRouter(prefix="/audio", tags=["Аудио"])
+router = APIRouter(prefix="/photos", tags=["Фото"])
 
 
-@router.get("/", summary="Получить список аудио", response_model=List[GetAudio])
-async def get_audios(
-    filters: RBAudio = Depends(),
+@router.get("/", summary="Получить список фото", response_model=List[PhotoListResponse])
+async def get_photos(
+    content_type: str = Query(..., min_length=1, max_length=50, description="Тип объекта (animal, enclosure, employee и т.д.)"),
+    object_id: int = Query(..., gt=0, description="ID объекта"),
     user: str = Depends(get_current_user)
 ):
-    """Получить список аудио с фильтрацией по animal_id и age_category_id"""
-    return await AudioLogic.get_all_audios(**filters.to_dict())
+    """Получить список фото по content_type и object_id"""
+    return await PhotoLogic.get_photos(
+        content_type=content_type,
+        object_id=object_id
+    )
 
-@router.get("/{id}", summary="Получить аудио по id", response_model=GetAudio)
-async def get_audio_by_id(
-    id: int = Path(..., gt=0),
+
+@router.get("/{photo_id}", summary="Получить фото по id", response_model=PhotoResponse)
+async def get_photo_by_id(
+    photo_id: int = Path(..., gt=0),
     user: str = Depends(get_current_user)
 ):
-    """Получить аудио по ID"""
-    audio = await AudioLogic.get_audio(id=id)
-    if not audio:
+    """Получить фото по ID"""
+    photos = await PhotoLogic.get_photos(content_type="", object_id=0)
+    photo = next((p for p in photos if p.id == photo_id), None)
+    if not photo:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Audio not found"
+            detail="Фото не найдено"
         )
-    return audio
+    return photo
 
 
-@router.get("/{id}/stream", summary="Стримить аудио")
-async def stream_audio(
-    id: int = Path(..., gt=0),
+@router.get("/{photo_id}/file", summary="Получить файл фото")
+async def get_photo_file(
+    photo_id: int = Path(..., gt=0),
     user: str = Depends(get_current_user)
 ):
-    """Получить аудиофайл для прослушивания"""
-    file_path = await AudioLogic.get_audio_file_path(id=id)
-    return FileResponse(file_path, media_type="audio/mpeg")
+    """Получить файл фото для просмотра"""
+    photos = await PhotoLogic.get_photos(content_type="", object_id=0)
+    photo = next((p for p in photos if p.id == photo_id), None)
+    if not photo:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Фото не найдено"
+        )
+    return FileResponse(photo.file_path, media_type="image/jpeg")
 
 
-@router.post("/", summary="Добавить аудио", response_model=GetAudio)
-async def add_audio(
-    form_data: AddAudio = Depends(AddAudio.as_form),
-    audio_file: UploadFile = File(None, description="Аудиофайл"),
+@router.post("/", summary="Добавить фото", response_model=AddPhotoResponse)
+async def add_photo(
+    form_data: AddPhoto = Depends(AddPhoto.as_form),
+    file: UploadFile = File(..., description="Файл фото"),
     user: str = Depends(get_current_admin)
 ):
-    """Добавить новое аудио (только для администратора)"""
-    return await AudioLogic.create_audio(
-        audio_data=form_data,
-        audio_file=audio_file
+    """Добавить новое фото (только для администратора)"""
+    result = await PhotoLogic.add_photo(
+        file=file,
+        content_type=form_data.content_type,
+        object_id=form_data.object_id,
+        description=form_data.description
+    )
+    return AddPhotoResponse(
+        id=result.id,
+        filename=result.filename,
+        file_path=result.file_path,
+        description=result.description,
+        content_type=result.content_type,
+        object_id=result.object_id,
+        message="Фото успешно добавлено"
     )
 
 
-@router.put("/{id}", summary="Обновить аудио", response_model=GetAudio)
-async def update_audio(
-    id: int = Path(..., gt=0),
-    form_data: UpdateAudio = Depends(UpdateAudio.as_form),
-    audio_file: UploadFile = File(None, description="Новый аудиофайл"),
+@router.put("/{photo_id}", summary="Обновить фото", response_model=PhotoResponse)
+async def update_photo(
+    photo_id: int = Path(..., gt=0),
+    form_data: UpdatePhoto = Depends(UpdatePhoto.as_form),
     user: str = Depends(get_current_admin)
 ):
-    """Обновить аудио (только для администратора)"""
-    return await AudioLogic.update_audio(
-        audio_id=id,
-        audio_data=form_data,
-        audio_file=audio_file
+    """Обновить описание фото (только для администратора)"""
+    # Получаем текущее фото
+    photos = await PhotoLogic.get_photos(content_type="", object_id=0)
+    photo = next((p for p in photos if p.id == photo_id), None)
+    if not photo:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Фото не найдено"
+        )
+    
+    # Обновляем описание (нужно добавить метод update_photo в PhotoLogic)
+    if form_data.description is not None:
+        # TODO: вызвать метод обновления
+        pass
+    
+    return photo
+
+
+@router.delete("/{photo_id}", summary="Удалить фото", response_model=DeletePhotoResponse)
+async def delete_photo(
+    photo_id: int = Path(..., gt=0),
+    user: str = Depends(get_current_admin)
+):
+    """Удалить фото (только для администратора)"""
+    result = await PhotoLogic.delete_photo(photo_id)
+    return DeletePhotoResponse(
+        id=result["id"],
+        message="Фото успешно удалено"
     )
-
-
-@router.delete("/{id}", summary="Удалить аудио")
-async def delete_audio(
-    id: int = Path(..., gt=0),
-    user: str = Depends(get_current_admin)
-):
-    """Удалить аудио (только для администратора)"""
-    return await AudioLogic.delete_audio(id)
-
-
-@router.post("/{id}/upload", summary="Загрузить аудиофайл", response_model=UploadAudioResponse)
-async def upload_audio_file(
-    id: int = Path(..., gt=0),
-    audio_file: UploadFile = File(..., description="Аудиофайл"),
-    user: str = Depends(get_current_admin)
-):
-    """Загрузить аудиофайл (только для администратора)"""
-    filepath = await AudioLogic.upload_audio_file(id, audio_file)
-    return UploadAudioResponse(
-        audio_filepath=filepath,
-        message="Audio file uploaded successfully"
-    )
-
-
-@router.delete("/{id}/file", summary="Удалить аудиофайл")
-async def delete_audio_file(
-    id: int = Path(..., gt=0),
-    user: str = Depends(get_current_admin)
-):
-    """Удалить аудиофайл (только для администратора)"""
-    return await AudioLogic.delete_audio_file(id)

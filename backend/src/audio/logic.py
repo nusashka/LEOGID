@@ -128,7 +128,7 @@ class AudioLogic(AudioDAO):
         return filepath
     
     @classmethod
-    async def delete_audio_file(cls, audio_id: int):
+    async def delete_audio(cls, audio_id: int):
         """Удалить аудиофайл"""
         audio = await cls.get_one_by_id(id=audio_id)
         if not audio:
@@ -145,12 +145,9 @@ class AudioLogic(AudioDAO):
         
         await cls._delete_audio_file(audio.audio_filepath)
         
-        await cls.update(
-            id=audio_id,
-            audio_filepath=None
-        )
+        await cls.delete(id=audio_id)
         
-        return {"message": "Audio file deleted successfully"}
+        return {"message": "Audio deleted successfully"}
     
     @classmethod
     async def get_audio_file_path(cls, audio_id: int) -> str:

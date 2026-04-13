@@ -16,9 +16,7 @@ async def get_audios(
     """Получить список аудио с фильтрацией по animal_id и age_category_id"""
     return await AudioLogic.get_all_audios(
         animal_id=filters.animal_id,
-        age_category_id=filters.age_category_id,
-        skip=filters.skip,
-        limit=filters.limit
+        age_category_id=filters.age_category_id
     )
 
 @router.get("/{id}", summary="Получить аудио по id", response_model=GetAudio)
@@ -89,4 +87,4 @@ async def delete_audio_file(
     user: str = Depends(get_current_admin)
 ):
     """Удалить аудиофайл (только для администратора)"""
-    return await AudioLogic.delete_audio_file(id)
+    return await AudioLogic.delete_audio(audio_id=id)
