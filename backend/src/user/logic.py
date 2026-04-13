@@ -137,9 +137,16 @@ class UserLogic(UserDAO):
         }
         
     @classmethod
-    async def reset_pass(cls, user_id: int, password: str):
+    async def reset_pass(cls, response: Response, user_id: int, password: str):
         user = await cls.get_one_or_none_by_id(id=user_id)
         if verify_password(plain_pass=password, hashed_password=user.password):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Новый пароль должен отличаться от старого')
         
-        return cls.update(id=user_id, password=get_pass_hashed(password))
+        response.delete_cookie(
+            key="reset_user_token",
+            path="/",
+            secure=True,
+            samesite="None"
+        )
+        
+        return await cls.update(id=user_id, password=get_pass_hashed(password))
