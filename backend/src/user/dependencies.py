@@ -20,6 +20,7 @@ async def get_token(request: Request, credentials: HTTPAuthorizationCredentials 
     token = request.cookies.get('guest_token')
     if token: 
         return token
+    
     raise TokenNoFoundException
 
 async def get_refresh_token(request: Request, credentials: HTTPAuthorizationCredentials = Depends(security)):
@@ -36,7 +37,7 @@ async def get_reset_token(request: Request, credentials: HTTPAuthorizationCreden
     if credentials:
         return credentials.credentials
     
-    token = request.cookies.get("reset_token")
+    token = request.cookies.get("reset_user_token")
     if token:
         return token
     
@@ -56,6 +57,28 @@ async def get_current_user(token: str = Depends(get_token)):
     
     if payload.get('is_guest'):
         raise ForbiddenException
+    
+    user_id: str = payload.get('sub')
+    if not user_id:
+        raise NoUserIdException
+    
+    user = await UserDAO.get_one_or_none_by_id(id = int(user_id))
+    if not user:
+        raise NoUserException
+    
+    return user
+
+async def get_user_for_pass_reset(token: str = Depends(get_reset_token)):
+    try:
+        auth_data = get_auth_data()
+        payload = jwt.decode(token, key=auth_data['secret_key'], algorithms=auth_data['algorithm'])
+    except JWTError:
+        raise NoJwtException
+    
+    expire: str = payload.get('exp')
+    expire_time = datetime.fromtimestamp(int(expire), tz=timezone.utc)
+    if not expire or expire_time < datetime.now(timezone.utc):
+        raise TokenExpiredException
     
     user_id: str = payload.get('sub')
     if not user_id:
