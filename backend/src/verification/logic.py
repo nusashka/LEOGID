@@ -5,6 +5,7 @@ from fastapi import HTTPException, Response, status
 from datetime import datetime, timedelta
 import random
 import string
+from src.exceptions import NoUserException
 from src.user.auth import create_reset_token, verify_token, set_token
 
 
@@ -124,21 +125,24 @@ class VerificationLogic(VerificationDAO):
         return ''.join(random.choices(string.digits, k=6))
     
     @classmethod
-    async def send_reset_pass_code(cls, user_id: int):
-        code = await cls.get_one_or_none(user_id=user_id, type='reset')
+    async def send_reset_pass_code(cls, email: str):
+        user = await UserDAO.get_one_or_none(email=email)
+        if not user:
+            raise NoUserException
+        
+        code = await cls.get_one_or_none(user_id=user.id, type='reset')
         if code:
             await cls.delete(id=code.id)
         
         code = cls._generate_code()
         expires_at = datetime.now() + timedelta(minutes=15)
         new_code = await cls.add(
-            user_id=user_id, 
+            user_id=user.id, 
             code=code,
             type='reset',
             expires_at=expires_at
         )
         
-        user = await UserDAO.get_one_or_none_by_id(id=user_id)
         code_sent = await EmailService.send_reset_code(recipient=user.email, code=code)
         if not code_sent:
             await cls.delete(id=new_code.id)
@@ -150,10 +154,13 @@ class VerificationLogic(VerificationDAO):
         return {'ok': True, 'message': 'Код для смены пароля успешно отправлен!'}
     
     @classmethod
-    async def verify_reset_code(cls, user_id: int, code: str, response: Response):
-        # Получаем код из БД
+    async def verify_reset_code(cls, email: str, code: str, response: Response):
+        user = await UserDAO.get_one_or_none(email=email)
+        if not user:
+            raise NoUserException
+        
         verification = await cls.get_one_or_none(
-            user_id=user_id,
+            user_id=user.id,
             type='reset',
             code=code
         )
@@ -176,7 +183,7 @@ class VerificationLogic(VerificationDAO):
         # Код верный - удаляем
         await cls.delete(id=verification.id)
         
-        reset_token = create_reset_token({'sub': str(user_id)})
+        reset_token = create_reset_token({'sub': str(user.id)})
         set_token(token=reset_token, name='reset_user_token', response=response, max_age=1000)
         
         return {'ok': True, "message": "Reset code is right"}

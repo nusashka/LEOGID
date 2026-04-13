@@ -11,14 +11,9 @@ router = APIRouter(prefix="/verification", tags=["Verification"])
 # -----------------------------
 @router.post("/send-code")
 async def send_verification_code(
-    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user)
 ):
-    background_tasks.add_task(
-        VerificationLogic.send_verification_code,
-        current_user.id
-    )
-    return {"message": "Verification code will be sent shortly"}
+    return await VerificationLogic.send_verification_code(user_id=current_user.id)
 
 
 @router.post("/verify")
@@ -43,24 +38,19 @@ async def get_verification_status(
 # -----------------------------
 @router.post("/send-reset-code")
 async def send_reset_password_code(
-    background_tasks: BackgroundTasks,
-    current_user: User = Depends(get_current_user)
+    email: str
 ):
-    background_tasks.add_task(
-        VerificationLogic.send_reset_pass_code,
-        current_user.id
-    )
-    return {"message": "Reset password code will be sent shortly"}
+    return await VerificationLogic.send_reset_pass_code(email=email)
 
 
 @router.post("/verify-reset-code")
 async def verify_reset_password_code(
     code: str,
     response: Response,
-    current_user: User = Depends(get_current_user)
+    email: str
 ):
     result = await VerificationLogic.verify_reset_code(
-        user_id=current_user.id,
+        email=email,
         code=code,
         response=response
     )

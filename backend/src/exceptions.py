@@ -26,4 +26,4 @@ NoUserIdException = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
                                   detail='Не найден ID пользователя')
 
 ForbiddenException = HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Недостаточно прав!')
-NoUserException = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='User not found')
+NoUserException = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Такого пользователя не существует')
