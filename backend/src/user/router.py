@@ -48,5 +48,5 @@ async def update_user(user_info: SUserUpdate, user: str = Depends(get_current_us
     return await UserLogic.update(id=user.id, **values)
 
 @router.put('/reset_password', summary='Сменить пароль', response_model=SUser)
-async def reset_password(password: str, user: str = Depends(get_user_for_pass_reset)):
-    return await UserLogic.update(id=user.id, password=password)
+async def reset_password(password: str, response: Response, user: str = Depends(get_user_for_pass_reset)):
+    return await UserLogic.reset_pass(response=response, user_id=user.id, password=password)
