@@ -9,7 +9,7 @@ class Description(Base):
     name: Mapped[str]
     age_category_id: Mapped[int] = mapped_column(
         ForeignKey('agecategories.id', ondelete='RESTRICT'),
-        nullable=False
+        nullable=False, unique=True
     )
     text: Mapped[str]
     
