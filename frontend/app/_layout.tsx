@@ -8,14 +8,15 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/components/useColorScheme';
-import { isAuthenticated, getToken, getRefreshToken } from '@/api/auth';
-import { FavoritesProvider } from '@/context/FavoritesContext';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { StatusBar } from 'expo-status-bar';
-import { LoadingProvider, useLoading } from '@/context/LoadingContext';
+import { isAuthenticated, getRefreshToken } from '@/api/auth';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
-
+import { GlobalAudioPlayer } from '@/components/GlobalAudioPlayer';
+import { AudioPlayerProvider } from '@/context/AudioPlayerContext';
+import { FavoritesProvider } from '@/context/FavoritesContext';
+import { LoadingProvider, useLoading } from '@/context/LoadingContext';
+import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 export {
   ErrorBoundary,
@@ -37,7 +38,9 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (error) throw error;
+    if (error) {
+      throw error;
+    }
   }, [error]);
 
   if (!loaded) {
@@ -45,16 +48,20 @@ export default function RootLayout() {
   }
 
   return (
-    <LoadingProvider>
-      <RootLayoutNav />
-    </LoadingProvider>
+    <SafeAreaProvider>
+      <LoadingProvider>
+        <AudioPlayerProvider>
+          <RootLayoutNav />
+        </AudioPlayerProvider>
+      </LoadingProvider>
+    </SafeAreaProvider>
   );
 }
 
 function RootLayoutNav() {
   const router = useRouter();
   const { hideLoading } = useLoading();
-  const [isReady, setIsReady] = useState(false);
+  const [, setIsReady] = useState(false);
 
   useEffect(() => {
     checkAuthAndNavigate();
@@ -64,6 +71,7 @@ function RootLayoutNav() {
     try {
       const auth = await isAuthenticated();
       let hasAuth = auth;
+
       if (!auth) {
         const refreshToken = await getRefreshToken();
         hasAuth = !!refreshToken;
@@ -72,7 +80,7 @@ function RootLayoutNav() {
       if (hasAuth) {
         router.replace('/(tabs)');
       }
-    } catch (e) {
+    } catch {
     } finally {
       setIsReady(true);
       await SplashScreen.hideAsync();
@@ -84,39 +92,38 @@ function RootLayoutNav() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style="dark" />
       <LoadingOverlay />
-        <FavoritesProvider>
-
-          <ThemeProvider value={DefaultTheme}>
-
-            <Stack>
-              <Stack.Screen
-                name="welcome"
-                options={{
-                  headerShown: false,
-                  gestureEnabled: false,
-                }}
-              />
-              <Stack.Screen
-                name="login"
-                options={{
-                  headerShown: false,
-                }}
-              />
-              <Stack.Screen
-                name="register"
-                options={{
-                  headerShown: false,
-                }}
-              />
-              <Stack.Screen
-                name="(tabs)"
-                options={{
-                  headerShown: false,
-                  gestureEnabled: false,
-                }}
-              />
-              <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-            </Stack>
+      <FavoritesProvider>
+        <ThemeProvider value={DefaultTheme}>
+          <Stack>
+            <Stack.Screen
+              name="welcome"
+              options={{
+                headerShown: false,
+                gestureEnabled: false,
+              }}
+            />
+            <Stack.Screen
+              name="login"
+              options={{
+                headerShown: false,
+              }}
+            />
+            <Stack.Screen
+              name="register"
+              options={{
+                headerShown: false,
+              }}
+            />
+            <Stack.Screen
+              name="(tabs)"
+              options={{
+                headerShown: false,
+                gestureEnabled: false,
+              }}
+            />
+            <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+          </Stack>
+          <GlobalAudioPlayer />
         </ThemeProvider>
       </FavoritesProvider>
     </GestureHandlerRootView>

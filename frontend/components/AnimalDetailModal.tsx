@@ -8,10 +8,13 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Text, View } from './Themed';
-import { API_URL } from '@/constants/Config';
+
+import { AudioGuide, fetchAnimalAudioGuides } from '@/api/audio';
 import { fetchAnimalDescription } from '@/api/description';
 import { fetchMe } from '@/api/user';
+import { Text, View } from '@/components/Themed';
+import { API_URL } from '@/constants/Config';
+import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { useFavorites } from '@/context/FavoritesContext';
 import { Animal } from '@/types/animal';
 
@@ -20,6 +23,19 @@ interface AnimalDetailModalProps {
   visible: boolean;
   onClose: () => void;
 }
+
+const UI_TEXT = {
+  zoo: '\u0417\u043e\u043e\u043f\u0430\u0440\u043a:',
+  noData: '\u041d/\u0414',
+  description: '\u041e\u043f\u0438\u0441\u0430\u043d\u0438\u0435:',
+  descriptionLoading: '\u0417\u0430\u0433\u0440\u0443\u0436\u0430\u0435\u043c \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u0435...',
+  audioGuides: '\u0410\u0443\u0434\u0438\u043e\u0433\u0438\u0434\u044b:',
+  audioLoading: '\u041f\u043e\u0434\u0431\u0438\u0440\u0430\u0435\u043c \u0430\u0443\u0434\u0438\u043e\u0433\u0438\u0434 \u0434\u043b\u044f \u0432\u0430\u0448\u0435\u0439 \u0432\u043e\u0437\u0440\u0430\u0441\u0442\u043d\u043e\u0439 \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u0438...',
+  characteristics: '\u0425\u0430\u0440\u0430\u043a\u0442\u0435\u0440\u0438\u0441\u0442\u0438\u043a\u0438:',
+  added: '\u0414\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u043e:',
+  close: '\u0417\u0430\u043a\u0440\u044b\u0442\u044c',
+  favoritesLimit: '\u041c\u0430\u043a\u0441\u0438\u043c\u0430\u043b\u044c\u043d\u043e\u0435 \u043a\u043e\u043b\u0438\u0447\u0435\u0441\u0442\u0432\u043e \u0438\u0437\u0431\u0440\u0430\u043d\u043d\u044b\u0445: 20',
+};
 
 const formatDate = (dateStr: string) => {
   const d = new Date(dateStr);
@@ -33,8 +49,11 @@ const getAnimalIconUrl = (filename: string | null) => {
 
 export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, visible, onClose }) => {
   const { addFavorite, removeFavorite, isFavorite } = useFavorites();
+  const { currentGuide, isPlaying, isLoading, error, playGuide, togglePlayback, isCurrentGuide } = useAudioPlayer();
   const [fullDescription, setFullDescription] = useState<string | null>(null);
   const [descriptionLoading, setDescriptionLoading] = useState(false);
+  const [audioGuides, setAudioGuides] = useState<AudioGuide[]>([]);
+  const [audioGuidesLoading, setAudioGuidesLoading] = useState(false);
 
   const handleToggleFavorite = () => {
     if (!animal) return;
@@ -44,7 +63,7 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
     } else {
       const success = addFavorite(animal);
       if (!success) {
-        alert('Максимальное количество избранных: 20');
+        alert(UI_TEXT.favoritesLimit);
       }
     }
   };
@@ -52,17 +71,21 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
   useEffect(() => {
     let isActive = true;
 
-    const loadDescription = async () => {
+    const loadAnimalContent = async () => {
       if (!visible || !animal) {
         if (isActive) {
           setFullDescription(null);
           setDescriptionLoading(false);
+          setAudioGuides([]);
+          setAudioGuidesLoading(false);
         }
         return;
       }
 
       setDescriptionLoading(true);
+      setAudioGuidesLoading(true);
       setFullDescription(null);
+      setAudioGuides([]);
 
       try {
         const user = await fetchMe();
@@ -70,27 +93,34 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
         if (!user.age_category_id) {
           if (isActive) {
             setFullDescription(null);
+            setAudioGuides([]);
           }
           return;
         }
 
-        const description = await fetchAnimalDescription(animal.id, user.age_category_id);
+        const [description, guides] = await Promise.all([
+          fetchAnimalDescription(animal.id, user.age_category_id),
+          fetchAnimalAudioGuides(animal.id, user.age_category_id),
+        ]);
 
         if (isActive) {
           setFullDescription(description?.text ?? null);
+          setAudioGuides(guides.filter((guide) => Boolean(guide.audio_filepath)));
         }
       } catch {
         if (isActive) {
           setFullDescription(null);
+          setAudioGuides([]);
         }
       } finally {
         if (isActive) {
           setDescriptionLoading(false);
+          setAudioGuidesLoading(false);
         }
       }
     };
 
-    loadDescription();
+    loadAnimalContent();
 
     return () => {
       isActive = false;
@@ -98,6 +128,24 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
   }, [animal, visible]);
 
   const descriptionText = fullDescription ?? animal?.description_short ?? null;
+  const animalIconUrl = getAnimalIconUrl(animal?.icon_filepath ?? null);
+
+  const handleGuidePress = async (guide: AudioGuide) => {
+    if (!animal) {
+      return;
+    }
+
+    if (isCurrentGuide(guide.id) && (isPlaying || isLoading)) {
+      togglePlayback();
+      return;
+    }
+
+    await playGuide(guide, {
+      id: animal.id,
+      name: animal.name,
+      iconUrl: animalIconUrl,
+    });
+  };
 
   return (
     <Modal
@@ -139,8 +187,8 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
               </Text>
 
               <View style={styles.modalZooInfo}>
-                <Text style={styles.label}>Зоопарк:</Text>
-                <Text style={styles.value}>{animal.zoo?.name || 'Н/Д'}</Text>
+                <Text style={styles.label}>{UI_TEXT.zoo}</Text>
+                <Text style={styles.value}>{animal.zoo?.name || UI_TEXT.noData}</Text>
                 {animal.zoo?.city && (
                   <Text style={styles.value}>{animal.zoo.city.name}</Text>
                 )}
@@ -148,18 +196,83 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
 
               {descriptionLoading || descriptionText ? (
                 <>
-                  <Text style={styles.label}>Описание:</Text>
+                  <Text style={styles.label}>{UI_TEXT.description}</Text>
                   {descriptionLoading ? (
-                    <Text style={styles.value}>Загружаем описание...</Text>
+                    <Text style={styles.value}>{UI_TEXT.descriptionLoading}</Text>
                   ) : (
                     <Text style={styles.value}>{descriptionText}</Text>
                   )}
                 </>
               ) : null}
 
+              {audioGuidesLoading || audioGuides.length > 0 ? (
+                <>
+                  <Text style={styles.label}>{UI_TEXT.audioGuides}</Text>
+                  {audioGuidesLoading ? (
+                    <Text style={styles.value}>{UI_TEXT.audioLoading}</Text>
+                  ) : (
+                    <View style={styles.audioGuidesList}>
+                      {audioGuides.map((guide) => {
+                        const guideIsCurrent = currentGuide?.id === guide.id;
+                        const guideIsPlaying = guideIsCurrent && isPlaying && !isLoading;
+
+                        return (
+                          <TouchableOpacity
+                            key={guide.id}
+                            style={[
+                              styles.audioGuideCard,
+                              guideIsCurrent && styles.audioGuideCardActive,
+                            ]}
+                            onPress={() => handleGuidePress(guide)}
+                            activeOpacity={0.8}
+                          >
+                            <View style={styles.audioGuideMeta}>
+                              <Text
+                                style={[
+                                  styles.audioGuideTitle,
+                                  guideIsCurrent && styles.audioGuideTitleActive,
+                                ]}
+                              >
+                                {guide.name}
+                              </Text>
+                              {guide.description ? (
+                                <Text
+                                  style={[
+                                    styles.audioGuideDescription,
+                                    guideIsCurrent && styles.audioGuideDescriptionActive,
+                                  ]}
+                                >
+                                  {guide.description}
+                                </Text>
+                              ) : null}
+                              {guideIsCurrent && error ? (
+                                <Text style={styles.audioGuideError}>{error}</Text>
+                              ) : null}
+                            </View>
+
+                            <View
+                              style={[
+                                styles.audioGuideButton,
+                                guideIsCurrent && styles.audioGuideButtonActive,
+                              ]}
+                            >
+                              <Ionicons
+                                name={guideIsPlaying ? 'pause' : 'play'}
+                                size={22}
+                                color={guideIsCurrent ? '#fff' : '#2DB744'}
+                              />
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  )}
+                </>
+              ) : null}
+
               {animal.description && Object.keys(animal.description).length > 0 ? (
                 <>
-                  <Text style={styles.label}>Характеристики:</Text>
+                  <Text style={styles.label}>{UI_TEXT.characteristics}</Text>
                   {Object.entries(animal.description).map(([key, value]) => (
                     <View key={key} style={styles.descRow}>
                       <Text style={styles.descKey}>{key}:</Text>
@@ -170,14 +283,14 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
               ) : null}
 
               <Text style={styles.modalDate}>
-                Добавлено: {formatDate(animal.created_at)}
+                {`${UI_TEXT.added} ${formatDate(animal.created_at)}`}
               </Text>
 
               <TouchableOpacity
                 style={styles.closeButton}
                 onPress={onClose}
               >
-                <Text style={styles.closeButtonText}>Закрыть</Text>
+                <Text style={styles.closeButtonText}>{UI_TEXT.close}</Text>
               </TouchableOpacity>
             </ScrollView>
           </Pressable>
@@ -259,17 +372,73 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#444',
     marginTop: 12,
-    marginBottom: 4,
+    marginBottom: 8,
   },
   value: {
     fontSize: 15,
     color: '#333',
     lineHeight: 22,
   },
+  audioGuidesList: {
+    gap: 10,
+    marginBottom: 6,
+  },
+  audioGuideCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#f8f9fa',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+  },
+  audioGuideCardActive: {
+    backgroundColor: '#2DB744',
+    borderColor: '#2DB744',
+  },
+  audioGuideMeta: {
+    flex: 1,
+    backgroundColor: 'transparent',
+  },
+  audioGuideTitle: {
+    fontSize: 16,
+    color: '#111827',
+    fontFamily: 'SNPro-SemiBold',
+  },
+  audioGuideTitleActive: {
+    color: '#fff',
+  },
+  audioGuideDescription: {
+    marginTop: 4,
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#6b7280',
+  },
+  audioGuideDescriptionActive: {
+    color: 'rgba(255,255,255,0.88)',
+  },
+  audioGuideError: {
+    marginTop: 6,
+    fontSize: 12,
+    color: '#ffe5e5',
+  },
+  audioGuideButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+  },
+  audioGuideButtonActive: {
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
   descRow: {
     flexDirection: 'row',
     marginBottom: 6,
     paddingLeft: 4,
+    backgroundColor: 'transparent',
   },
   descKey: {
     fontWeight: '600',

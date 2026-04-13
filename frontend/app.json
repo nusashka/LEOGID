@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "ЛЕОГИД",
-    "slug": "ЛЕОГИД",
+    "name": "\u041b\u0415\u041e\u0413\u0418\u0414",
+    "slug": "\u041b\u0415\u041e\u0413\u0418\u0414",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "ЛЕОГИД",
+    "scheme": "\u041b\u0415\u041e\u0413\u0418\u0414",
     "userInterfaceStyle": "light",
 
     "newArchEnabled": true,
@@ -37,7 +37,12 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-video"
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
