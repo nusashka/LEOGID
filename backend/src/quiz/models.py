@@ -12,7 +12,7 @@ class Quiz(Base):
     icon_filepath: Mapped[str | None]
     age_category_id: Mapped[int] = mapped_column(
         ForeignKey('agecategories.id', ondelete='SET NULL'),
-        nullable=True
+        nullable=False, unique=True
     )
     animal_id: Mapped[int] = mapped_column(ForeignKey('animals.id', ondelete="CASCADE"))
     total_questions: Mapped[int] = mapped_column(Integer, default=0)

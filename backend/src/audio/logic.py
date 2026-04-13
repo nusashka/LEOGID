@@ -202,3 +202,24 @@ class AudioLogic(AudioDAO):
         full_path = os.path.join(settings.AUDIO_FILES_PATH, filepath)
         if os.path.exists(full_path):
             os.remove(full_path)
+            
+    @classmethod
+    async def get_suitable_audio(cls, age_category_id: int, animal_id: int):
+        if not age_category_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Возрастная категория не определена"
+            )
+
+        audio = await cls.get_one_or_none(
+            animal_id=animal_id,
+            age_category_id=age_category_id
+        )
+        
+        if not audio:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Audio not found"
+            )
+
+        return audio

@@ -39,3 +39,9 @@ class Guest(BaseModel):
 class SUserUpdate(BaseModel):
     username: str | None = None
     age_category_id: int | None = None
+    
+class SessionSubject(BaseModel):
+    id: str | int
+    role: str
+    is_guest: bool
+    age_category_id: int

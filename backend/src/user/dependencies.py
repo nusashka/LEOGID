@@ -2,6 +2,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from src.exceptions import TokenNoFoundException, NoJwtException, TokenExpiredException, NoUserIdException, NoUserException, ForbiddenException
 from src.user.auth import get_auth_data
+from src.user.schemas import SessionSubject
 from jose import jwt, JWTError
 from datetime import datetime, timezone
 from src.user.dao import UserDAO
@@ -97,9 +98,16 @@ async def get_guest_or_user(token: str = Depends(get_token)):
     except JWTError:
         raise NoJwtException
     
-    if not payload.get('isGuest'):
+    if not payload.get('is_guest'):
         return await get_current_user(token)
-    return {"name": 'Guest', 'is_guest': True}
+    
+    guest_id = payload.get("sub")
+    return SessionSubject(
+            id=guest_id,
+            role="guest",
+            is_guest=True,
+            age_category_id=payload.get("age_category_id")
+        )
 
 async def get_current_admin(current_user = Depends(get_current_user)):
     if not current_user or current_user.role != 'admin':

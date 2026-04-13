@@ -13,11 +13,14 @@ async def get_audios(
     filters: RBAudio = Depends(),
     user: str = Depends(get_guest_or_user)
 ):
-    """Получить список аудио с фильтрацией по animal_id и age_category_id"""
-    return await AudioLogic.get_all_audios(
-        animal_id=filters.animal_id,
-        age_category_id=filters.age_category_id
-    )
+    return await AudioLogic.get_all(**filters.to_dict())
+    
+@router.get("/get_suitable_audio", summary="Получить нужное аудио", response_model=GetAudio)
+async def get_audio_for_animal(
+    animal_id: int,
+    user: str = Depends(get_guest_or_user)
+):
+    return await AudioLogic.get_suitable_audio(age_category_id=user.age_category_id, animal_id=animal_id)
 
 @router.get("/{id}", summary="Получить аудио по id", response_model=GetAudio)
 async def get_audio_by_id(

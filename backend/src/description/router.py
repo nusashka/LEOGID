@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Path, status
-from src.user.dependencies import get_guest_or_user, get_current_admin, get_current_user
+from src.user.dependencies import get_guest_or_user, get_current_admin
 from src.description.logic import DescriptionLogic
 from src.description.schemas import GetDescription, AddDescription, UpdateDescription
 from src.description.rb import RBDescription
@@ -14,6 +14,13 @@ async def get_descriptions(
 ):
     """Получить список описаний с фильтрацией по animal_id и age_category_id"""
     return await DescriptionLogic.get_all(**filters.to_dict())
+
+@router.get("/get_suitable_description", summary="Получить нужное описание", response_model=GetDescription)
+async def get_description_for_animal(
+    animal_id: int,
+    user: str = Depends(get_guest_or_user)
+):
+    return await DescriptionLogic.get_suitable_description(age_category_id=user.age_category_id, animal_id=animal_id)
 
 @router.get("/{id}", summary="Получить описание по id", response_model=GetDescription)
 async def get_description_by_id(
