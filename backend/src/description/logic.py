@@ -1,5 +1,6 @@
 from fastapi import HTTPException, status
 from src.description.dao import DescriptionDAO
+from src.classifiers.logic import ClassifierLogic
 
 class DescriptionLogic(DescriptionDAO):
     @classmethod
@@ -16,9 +17,13 @@ class DescriptionLogic(DescriptionDAO):
         )
         
         if not description:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Description not found"
-            )
-
+            descriptions = await cls.get_all(animal_id=animal_id)
+            if not descriptions:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Description not found"
+                )
+            
+            description = descriptions[-1]              
+        
         return description

@@ -38,7 +38,7 @@ class UserLogic(UserDAO):
             raise IncorrectEmailOrPasswordException
         
         access_token = create_token({'sub': str(user.id), 'is_guest': False})
-        refresh_token = create_refresh_token({'sub': str(user.id), is_guest: False})
+        refresh_token = create_refresh_token({'sub': str(user.id), 'is_guest': False})
          
         set_token(token=access_token, name='access_user_token', response=response, max_age=1000)
         set_token(token=refresh_token, name='refresh_token', response=response, max_age=2592000)
