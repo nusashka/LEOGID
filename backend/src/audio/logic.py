@@ -215,11 +215,15 @@ class AudioLogic(AudioDAO):
             animal_id=animal_id,
             age_category_id=age_category_id
         )
-        
+            
         if not audio:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Audio not found"
-            )
+            audioes = await cls.get_all(animal_id=animal_id)
+            if not audioes:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="audio not found"
+                )
+            
+            audio = audioes[-1]    
 
         return audio
