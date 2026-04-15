@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_URL } from '@/constants/Config';
+import { logApiRequest, logApiResponse } from '@/api/requestLogger';
 
 export interface LoginRequest {
   email: string;
@@ -14,6 +15,11 @@ export interface RegisterRequest {
   age_category_id: number;
 }
 
+export interface ResetPasswordRequest {
+  email: string;
+  password: string;
+}
+
 export interface AuthResponse {
   access_token: string;
   refresh_token: string;
@@ -24,6 +30,7 @@ export interface AuthResponse {
 const ACCESS_TOKEN_KEY = 'access_token';
 const REFRESH_TOKEN_KEY = 'refresh_token';
 const SESSION_ID_KEY = 'session_id';
+const RESET_TOKEN_KEY = 'reset_user_token';
 
 const isWeb = typeof window !== 'undefined' && window.location;
 
@@ -193,14 +200,26 @@ function formatError(error: any): string {
   return error.message || 'Неизвестная ошибка';
 }
 
+function extractCookieValue(cookieHeader: string | null, cookieName: string): string | null {
+  if (!cookieHeader) {
+    return null;
+  }
+
+  const match = cookieHeader.match(new RegExp(`${cookieName}=([^;]+)`));
+  return match?.[1] ?? null;
+}
+
 export async function login(data: LoginRequest): Promise<AuthResponse> {
-  const response = await fetch(`${API_URL}/user/login/`, {
+  const endpoint = '/user/login/';
+  logApiRequest('POST', endpoint);
+  const response = await fetch(`${API_URL}${endpoint}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(data),
   });
+  logApiResponse('POST', endpoint, response.status);
 
   if (!response.ok) {
     const error = await safeJson(response);
@@ -218,13 +237,16 @@ export async function login(data: LoginRequest): Promise<AuthResponse> {
 
 export async function sendVerificationCode(): Promise<void> {
   const token = await getToken();
-  const response = await fetch(`${API_URL}/verification/send-code`, {
+  const endpoint = '/verification/send-code';
+  logApiRequest('POST', endpoint);
+  const response = await fetch(`${API_URL}${endpoint}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       ...(token && { 'Authorization': `Bearer ${token}` }),
     },
   });
+  logApiResponse('POST', endpoint, response.status);
 
   if (!response.ok) {
     const error = await safeJson(response);
@@ -234,13 +256,16 @@ export async function sendVerificationCode(): Promise<void> {
 
 export async function verifyEmail(code: string): Promise<void> {
   const token = await getToken();
-  const response = await fetch(`${API_URL}/verification/verify?code=${encodeURIComponent(code)}`, {
+  const endpoint = `/verification/verify?code=${encodeURIComponent(code)}`;
+  logApiRequest('POST', endpoint);
+  const response = await fetch(`${API_URL}${endpoint}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       ...(token && { 'Authorization': `Bearer ${token}` }),
     },
   });
+  logApiResponse('POST', endpoint, response.status);
 
   if (!response.ok) {
     const error = await safeJson(response);
@@ -248,14 +273,82 @@ export async function verifyEmail(code: string): Promise<void> {
   }
 }
 
+export async function sendResetCode(email: string): Promise<void> {
+  const endpoint = `/verification/send-reset-code?email=${encodeURIComponent(email)}`;
+  logApiRequest('POST', endpoint);
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+  });
+  logApiResponse('POST', endpoint, response.status);
+
+  if (!response.ok) {
+    const error = await safeJson(response);
+    throw new Error(formatError(error));
+  }
+}
+
+export async function verifyResetCode(email: string, code: string): Promise<void> {
+  const endpoint = `/verification/verify-reset-code?email=${encodeURIComponent(email)}&code=${encodeURIComponent(code)}`;
+  logApiRequest('POST', endpoint);
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+  });
+  logApiResponse('POST', endpoint, response.status);
+
+  if (!response.ok) {
+    const error = await safeJson(response);
+    throw new Error(formatError(error));
+  }
+
+  const setCookieHeader = response.headers.get('set-cookie') || response.headers.get('Set-Cookie');
+  const resetToken = extractCookieValue(setCookieHeader, RESET_TOKEN_KEY);
+
+  if (resetToken) {
+    await saveResetToken(resetToken);
+  }
+}
+
+export async function resetPassword(data: ResetPasswordRequest): Promise<void> {
+  const resetToken = await getResetToken();
+  const endpoint = `/user/reset_password?password=${encodeURIComponent(data.password)}`;
+  logApiRequest('PUT', endpoint);
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(resetToken && { 'Authorization': `Bearer ${resetToken}` }),
+    },
+    credentials: 'include',
+  });
+  logApiResponse('PUT', endpoint, response.status);
+
+  if (!response.ok) {
+    const error = await safeJson(response);
+    throw new Error(formatError(error));
+  }
+
+  await removeResetToken();
+}
+
 export async function register(data: RegisterRequest): Promise<void> {
-  const response = await fetch(`${API_URL}/user/register/`, {
+  const endpoint = '/user/register/';
+  logApiRequest('POST', endpoint);
+  const response = await fetch(`${API_URL}${endpoint}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(data),
   });
+  logApiResponse('POST', endpoint, response.status);
 
   if (!response.ok) {
     const error = await safeJson(response);
@@ -270,12 +363,15 @@ export interface GuestAuthResponse {
 }
 
 export async function guestLogin(): Promise<GuestAuthResponse> {
-  const response = await fetch(`${API_URL}/user/guest`, {
+  const endpoint = '/user/guest';
+  logApiRequest('POST', endpoint);
+  const response = await fetch(`${API_URL}${endpoint}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
   });
+  logApiResponse('POST', endpoint, response.status);
 
   if (!response.ok) {
     const error = await safeJson(response);
@@ -313,6 +409,14 @@ export async function saveSessionId(id: number): Promise<void> {
   }
 }
 
+export async function saveResetToken(token: string): Promise<void> {
+  if (isWeb) {
+    await AsyncStorage.setItem(RESET_TOKEN_KEY, token);
+  } else {
+    await SecureStore.setItemAsync(RESET_TOKEN_KEY, token);
+  }
+}
+
 export async function saveAuthData(token: string, refreshToken: string, sessionId: number): Promise<void> {
   await saveToken(token);
   await saveRefreshToken(refreshToken);
@@ -345,15 +449,33 @@ export async function getSessionId(): Promise<number | null> {
   }
 }
 
+export async function getResetToken(): Promise<string | null> {
+  if (isWeb) {
+    return AsyncStorage.getItem(RESET_TOKEN_KEY);
+  } else {
+    return await SecureStore.getItemAsync(RESET_TOKEN_KEY);
+  }
+}
+
 export async function removeToken(): Promise<void> {
   if (isWeb) {
     await AsyncStorage.removeItem(ACCESS_TOKEN_KEY);
     await AsyncStorage.removeItem(REFRESH_TOKEN_KEY);
     await AsyncStorage.removeItem(SESSION_ID_KEY);
+    await AsyncStorage.removeItem(RESET_TOKEN_KEY);
   } else {
     await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
     await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
     await SecureStore.deleteItemAsync(SESSION_ID_KEY);
+    await SecureStore.deleteItemAsync(RESET_TOKEN_KEY);
+  }
+}
+
+export async function removeResetToken(): Promise<void> {
+  if (isWeb) {
+    await AsyncStorage.removeItem(RESET_TOKEN_KEY);
+  } else {
+    await SecureStore.deleteItemAsync(RESET_TOKEN_KEY);
   }
 }
 
@@ -368,7 +490,9 @@ export interface RefreshSessionResponse {
 }
 
 export async function refreshSession(sessionId: number, refreshToken: string): Promise<RefreshSessionResponse> {
-  const response = await fetch(`${API_URL}/sessions/${sessionId}`, {
+  const endpoint = `/sessions/${sessionId}`;
+  logApiRequest('PUT', endpoint);
+  const response = await fetch(`${API_URL}${endpoint}`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -378,6 +502,7 @@ export async function refreshSession(sessionId: number, refreshToken: string): P
       refresh_token: refreshToken,
     }),
   });
+  logApiResponse('PUT', endpoint, response.status);
 
   if (!response.ok) {
     const error = await safeJson(response);

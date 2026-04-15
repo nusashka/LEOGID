@@ -1,5 +1,6 @@
 import { getToken, getRefreshToken, getSessionId, saveAuthData, removeToken } from '@/api/auth';
 import { API_URL } from '@/constants/Config';
+import { logApiRequest, logApiResponse } from '@/api/requestLogger';
 
 let isRefreshing = false;
 let failedQueue: Array<{
@@ -27,7 +28,9 @@ async function refreshAccessToken(): Promise<string> {
     throw new Error('No refresh token or session ID available');
   }
 
-  const response = await fetch(`${API_URL}/sessions/${sessionId}`, {
+  const endpoint = `/sessions/${sessionId}`;
+  logApiRequest('PUT', endpoint);
+  const response = await fetch(`${API_URL}${endpoint}`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -37,6 +40,7 @@ async function refreshAccessToken(): Promise<string> {
       refresh_token: refreshToken,
     }),
   });
+  logApiResponse('PUT', endpoint, response.status);
 
   if (!response.ok) {
     if (response.status === 401) {
@@ -61,16 +65,19 @@ export async function apiRequest<T = any>(
   let token = !skipAuth ? await getToken() : null;
 
   const makeRequest = async (authToken: string | null): Promise<T> => {
+    const method = fetchOptions.method || 'GET';
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
       ...(authToken && { 'Authorization': `Bearer ${authToken}` }),
       ...fetchOptions.headers,
     };
 
+    logApiRequest(method, endpoint);
     const response = await fetch(`${API_URL}${endpoint}`, {
       ...fetchOptions,
       headers,
     });
+    logApiResponse(method, endpoint, response.status);
 
     if (response.status === 401 && !skipAuth) {
       if (isRefreshing) {
@@ -89,10 +96,12 @@ export async function apiRequest<T = any>(
           ...fetchOptions.headers,
         };
 
+        logApiRequest(method, `${endpoint} (retry)`);
         const retryResponse = await fetch(`${API_URL}${endpoint}`, {
           ...fetchOptions,
           headers: retryHeaders,
         });
+        logApiResponse(method, `${endpoint} (retry)`, retryResponse.status);
 
         if (!retryResponse.ok) {
           const error = await retryResponse.json();

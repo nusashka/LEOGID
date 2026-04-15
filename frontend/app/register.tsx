@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useRouter } from 'expo-router';
-import { register, login, saveAuthData, sendVerificationCode } from '@/api/auth';
+import { register, login, saveAuthData } from '@/api/auth';
 import { useLoading } from '@/context/LoadingContext';
 
 const AGE_CATEGORIES = [
@@ -117,9 +117,6 @@ export default function RegisterScreen() {
             // Log in automatically after registration
             const authData = await login({ email, password });
             await saveAuthData(authData.access_token, authData.refresh_token, authData.session_id);
-
-            // Send verification code
-            await sendVerificationCode();
 
             // Navigate to verify-email screen
             router.replace({
@@ -382,7 +379,10 @@ export default function RegisterScreen() {
             </Modal>
 
             {/* Forgot password */}
-            <TouchableOpacity style={styles.forgotPasswordButton}>
+            <TouchableOpacity
+                style={styles.forgotPasswordButton}
+                onPress={() => router.push('/forgot-password')}
+            >
                 <Text style={styles.forgotPasswordText}>Забыли пароль?</Text>
             </TouchableOpacity>
 

@@ -1,304 +1,254 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-    StyleSheet,
-    TextInput,
-    TouchableOpacity,
-    ActivityIndicator,
-    Alert,
-    ScrollView,
-    Keyboard,
-    View,
-    Text,
-    Platform,
-    StatusBar,
+  ActivityIndicator,
+  Alert,
+  Keyboard,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+
 import { sendVerificationCode, verifyEmail } from '@/api/auth';
+import { AuthCodeInput } from '@/components/AuthCodeInput';
 import { useLoading } from '@/context/LoadingContext';
+import { maskEmail } from '@/utils/auth';
+
+const CODE_LENGTH = 6;
+const RESEND_SECONDS = 60;
 
 export default function VerifyEmailScreen() {
-    const router = useRouter();
-    const { email: emailParam } = useLocalSearchParams<{ email: string }>();
-    const email = emailParam || '';
+  const router = useRouter();
+  const { email: emailParam } = useLocalSearchParams<{ email: string }>();
+  const email = emailParam || '';
+  const { showLoading, hideLoading } = useLoading();
+  const [code, setCode] = useState('');
+  const [errorCode, setErrorCode] = useState('');
+  const [visibleErrorText, setVisibleErrorText] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [sendingCode, setSendingCode] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [timer, setTimer] = useState(RESEND_SECONDS);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const [code, setCode] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [sendingCode, setSendingCode] = useState(false);
-    const [timer, setTimer] = useState(0);
-    const [codeError, setCodeError] = useState<string | null>(null);
-    const [isCodeFocused, setIsCodeFocused] = useState(false);
-    const [success, setSuccess] = useState(false);
-    const { showLoading, hideLoading } = useLoading();
+  useEffect(() => {
+    hideLoading();
+  }, [hideLoading]);
 
-    const timerRef = useRef<any>(null);
+  useEffect(() => {
+    if (timer > 0) {
+      timerRef.current = setTimeout(() => setTimer((current) => current - 1), 1000);
+    }
 
-    useEffect(() => {
-        // Safety hide when screen is mounted
-        hideLoading();
-
-        if (timer > 0) {
-            timerRef.current = setTimeout(() => setTimer(timer - 1), 1000);
-        } else if (timerRef.current) {
-            clearTimeout(timerRef.current);
-        }
-        return () => {
-            if (timerRef.current) clearTimeout(timerRef.current);
-        };
-    }, [timer]);
-
-    const handleSendCode = async () => {
-        if (sendingCode || timer > 0) return;
-
-        setSendingCode(true);
-        try {
-            await sendVerificationCode();
-            setTimer(60);
-            Alert.alert('Успешно', 'Код отправлен на вашу почту');
-        } catch (error) {
-            Alert.alert('Ошибка', error instanceof Error ? error.message : 'Не удалось отправить код');
-        } finally {
-            setSendingCode(false);
-        }
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
     };
+  }, [timer]);
 
-    const handleVerify = async () => {
-        if (!code || loading) return;
+  const isCodeComplete = code.length === CODE_LENGTH;
+  const codeStatus = success ? 'success' : visibleErrorText ? 'error' : 'default';
 
-        setLoading(true);
-        setCodeError(null);
-        try {
-            await verifyEmail(code);
-            setSuccess(true);
-            setTimeout(() => {
-                showLoading();
-                router.replace('/(tabs)');
-            }, 1500);
-        } catch (error) {
-            setCodeError(error instanceof Error ? error.message : 'Неверный код');
-        } finally {
-            setLoading(false);
-        }
-    };
+  const handleCodeChange = (nextCode: string) => {
+    if (visibleErrorText || errorCode) {
+      setVisibleErrorText(null);
+      setErrorCode('');
+    }
 
-    return (
-        <ScrollView
-            style={styles.scrollView}
-            contentContainerStyle={styles.container}
-            keyboardShouldPersistTaps="handled"
-        >
-            <TouchableOpacity 
-                style={styles.backButton}
-                onPress={() => router.back()}
-            >
-                <FontAwesome name="chevron-left" size={20} color="#000" />
-            </TouchableOpacity>
+    setCode(nextCode);
+  };
 
-            <Text style={styles.title}>Подтверждение почты</Text>
-            <Text style={styles.subtitle}>
-                Мы отправили код подтверждения на адрес:{'\n'}
-                <Text style={styles.emailText}>{email}</Text>
-            </Text>
+  const handleSubmit = async () => {
+    if (!isCodeComplete || loading) {
+      return;
+    }
 
-            {/* Code Input */}
-            <View style={styles.fieldGroup}>
-                <Text style={styles.label}>Код из письма</Text>
-                <View style={[
-                    styles.inputContainer,
-                    isCodeFocused && styles.inputContainerFocused,
-                    !!codeError && styles.inputContainerError,
-                    !!codeError && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
-                ]}>
-                    <TextInput
-                        style={styles.input}
-                        placeholder="Введите код"
-                        placeholderTextColor="#A0A0A0"
-                        value={code}
-                        onChangeText={(text) => {
-                            setCode(text);
-                            if (codeError) setCodeError(null);
-                        }}
-                        keyboardType="number-pad"
-                        editable={!loading}
-                        onFocus={() => setIsCodeFocused(true)}
-                        onBlur={() => setIsCodeFocused(false)}
-                    />
-                </View>
-                {!!codeError && (
-                    <View style={styles.errorContainer}>
-                        <FontAwesome name="exclamation-circle" size={16} color="#FFF" style={{ marginRight: 8 }} />
-                        <Text style={styles.errorText}>Неверный код</Text>
-                    </View>
-                )}
-            </View>
+    const submittedCode = code;
+    Keyboard.dismiss();
+    setLoading(true);
+    setVisibleErrorText(null);
 
-            {/* Success Message */}
-            {success && (
-                <View style={styles.successContainer}>
-                    <FontAwesome name="check-circle" size={20} color="#2DB744" style={{ marginRight: 8 }} />
-                    <Text style={styles.successText}>Почта успешно привязана</Text>
-                </View>
-            )}
+    try {
+      await verifyEmail(submittedCode);
+      setSuccess(true);
 
-            {/* Resend Code */}
-            <TouchableOpacity 
-                style={[styles.resendButton, (timer > 0 || sendingCode) && styles.resendButtonDisabled]}
-                onPress={handleSendCode}
-                disabled={timer > 0 || sendingCode}
-            >
-                <Text style={[styles.resendText, (timer > 0 || sendingCode) && styles.resendTextDisabled]}>
-                    {timer > 0 ? `Отправить код снова (0:${timer < 10 ? `0${timer}` : timer})` : 'Отправить код снова'}
-                </Text>
-            </TouchableOpacity>
+      setTimeout(() => {
+        showLoading();
+        router.replace('/(tabs)');
+      }, 1200);
+    } catch {
+      setSuccess(false);
+      setErrorCode(submittedCode);
+      setCode('');
+      setVisibleErrorText('Неправильный код');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-            {/* Verify Button */}
-            <TouchableOpacity
-                style={[
-                    styles.submitButton,
-                    code.length > 0 ? styles.submitButtonActive : styles.submitButtonDisabled,
-                    loading && styles.submitButtonDisabled
-                ]}
-                onPress={handleVerify}
-                disabled={loading || code.length === 0}
-                activeOpacity={0.8}
-            >
-                {loading ? (
-                    <ActivityIndicator color="#fff" />
-                ) : (
-                    <Text style={styles.submitButtonText}>Подтвердить</Text>
-                )}
-            </TouchableOpacity>
-        </ScrollView>
-    );
+  const handleResend = async () => {
+    if (sendingCode || timer > 0) {
+      return;
+    }
+
+    setSendingCode(true);
+    try {
+      await sendVerificationCode();
+      setCode('');
+      setErrorCode('');
+      setVisibleErrorText(null);
+      setTimer(RESEND_SECONDS);
+    } catch (error) {
+      Alert.alert('Ошибка', error instanceof Error ? error.message : 'Не удалось отправить код');
+    } finally {
+      setSendingCode(false);
+    }
+  };
+
+  return (
+    <ScrollView
+      style={styles.scrollView}
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Text style={styles.title}>Введите код</Text>
+      <Text style={styles.subtitle}>
+        Мы отправили код подтверждения на ваш email:{' '}
+        <Text style={styles.emailText}>{maskEmail(email)}</Text>
+      </Text>
+
+      <AuthCodeInput
+        value={code}
+        displayValue={visibleErrorText ? errorCode : code}
+        onChange={handleCodeChange}
+        disabled={loading}
+        status={codeStatus}
+      />
+
+      {!!visibleErrorText && (
+        <View style={styles.errorContainer}>
+          <FontAwesome name="exclamation-circle" size={16} color="#FFF" style={styles.errorIcon} />
+          <Text style={styles.errorText}>{visibleErrorText}</Text>
+        </View>
+      )}
+
+      <TouchableOpacity
+        style={[
+          styles.submitButton,
+          isCodeComplete ? styles.submitButtonActive : styles.submitButtonDisabled,
+          loading && isCodeComplete && styles.submitButtonLoading,
+          success && styles.submitButtonSuccess,
+        ]}
+        onPress={handleSubmit}
+        disabled={!isCodeComplete || loading}
+        activeOpacity={0.8}
+      >
+        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitButtonText}>Далее</Text>}
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.resendButton}
+        onPress={handleResend}
+        disabled={timer > 0 || sendingCode}
+        activeOpacity={0.8}
+      >
+        <Text style={[styles.resendText, timer === 0 && !sendingCode && styles.resendTextReady]}>
+          Отправить код повторно{' '}
+          <Text style={styles.timerText}>{timer > 0 ? `${timer}с.` : sendingCode ? '...' : ''}</Text>
+        </Text>
+      </TouchableOpacity>
+    </ScrollView>
+  );
 }
 
 const styles = StyleSheet.create({
-    scrollView: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
-    },
-    container: {
-        flexGrow: 1,
-        paddingHorizontal: 24,
-        paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 40) + 20 : 60,
-        paddingBottom: 40,
-    },
-    backButton: {
-        width: 40,
-        height: 40,
-        justifyContent: 'center',
-        marginBottom: 20,
-    },
-    title: {
-        fontSize: 30,
-        fontFamily: 'SNPro-Bold',
-        color: '#000000',
-        marginBottom: 12,
-    },
-    subtitle: {
-        fontSize: 16,
-        fontFamily: 'SNPro-Regular',
-        color: '#666666',
-        lineHeight: 24,
-        marginBottom: 32,
-    },
-    emailText: {
-        fontFamily: 'SNPro-SemiBold',
-        color: '#2DB744',
-    },
-    fieldGroup: {
-        marginBottom: 20,
-    },
-    label: {
-        fontSize: 14,
-        fontFamily: 'SNPro-Regular',
-        color: '#333333',
-        marginBottom: 8,
-    },
-    inputContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1.5,
-        borderColor: '#E0E0E0',
-        borderRadius: 12,
-        backgroundColor: '#FFFFFF',
-        height: 52,
-        paddingHorizontal: 16,
-    },
-    inputContainerFocused: {
-        borderColor: '#2DB744',
-        borderWidth: 2,
-    },
-    inputContainerError: {
-        borderColor: '#FF8800',
-        borderWidth: 2,
-    },
-    errorContainer: {
-        backgroundColor: '#FF8800',
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderBottomLeftRadius: 12,
-        borderBottomRightRadius: 12,
-        marginTop: -2,
-    },
-    errorText: {
-        color: '#FFFFFF',
-        fontSize: 14,
-        fontFamily: 'SNPro-Medium',
-    },
-    input: {
-        flex: 1,
-        fontSize: 16,
-        fontFamily: 'SNPro-Regular',
-        color: '#000000',
-        height: '100%',
-    },
-    successContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 24,
-        backgroundColor: '#F0FAF0',
-        padding: 12,
-        borderRadius: 12,
-    },
-    successText: {
-        color: '#2DB744',
-        fontSize: 16,
-        fontFamily: 'SNPro-Medium',
-    },
-    resendButton: {
-        alignSelf: 'center',
-        marginBottom: 32,
-    },
-    resendButtonDisabled: {
-        opacity: 0.6,
-    },
-    resendText: {
-        color: '#2DB744',
-        fontSize: 16,
-        fontFamily: 'SNPro-Medium',
-    },
-    resendTextDisabled: {
-        color: '#A0A0A0',
-    },
-    submitButton: {
-        borderRadius: 16,
-        height: 56,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 16,
-    },
-    submitButtonActive: {
-        backgroundColor: '#2DB744',
-    },
-    submitButtonDisabled: {
-        backgroundColor: '#6FCF7C',
-    },
-    submitButtonText: {
-        color: '#FFFFFF',
-        fontSize: 18,
-        fontFamily: 'SNPro-SemiBold',
-    },
+  scrollView: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  container: {
+    flexGrow: 1,
+    paddingHorizontal: 16,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 40) + 20 : 80,
+    paddingBottom: 40,
+  },
+  title: {
+    fontSize: 30,
+    fontFamily: 'SNPro-Bold',
+    color: '#000000',
+    marginBottom: 8,
+  },
+  subtitle: {
+    fontSize: 14,
+    lineHeight: 24,
+    color: '#475467',
+    fontFamily: 'SNPro-SemiBold',
+    marginBottom: 16,
+    maxWidth: 320,
+  },
+  emailText: {
+    color: '#00B347',
+  },
+  errorContainer: {
+    backgroundColor: '#FF8A00',
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 8,
+  },
+  errorIcon: {
+    marginRight: 8,
+  },
+  errorText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontFamily: 'SNPro-Medium',
+  },
+  submitButton: {
+    borderRadius: 16,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 28,
+  },
+  submitButtonActive: {
+    backgroundColor: '#08B63F',
+  },
+  submitButtonDisabled: {
+    backgroundColor: '#88DFA5',
+  },
+  submitButtonLoading: {
+    backgroundColor: '#087D30',
+  },
+  submitButtonSuccess: {
+    backgroundColor: '#087D30',
+  },
+  submitButtonText: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontFamily: 'SNPro-SemiBold',
+  },
+  resendButton: {
+    alignItems: 'center',
+    marginTop: 18,
+  },
+  resendText: {
+    fontSize: 14,
+    fontFamily: 'SNPro-SemiBold',
+    color: '#88DFA5',
+  },
+  resendTextReady: {
+    color: '#08B63F',
+  },
+  timerText: {
+    color: '#C7C9D0',
+  },
 });
