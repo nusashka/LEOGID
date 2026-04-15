@@ -168,10 +168,8 @@ class PhotoLogic(PhotoDAO):
         return {"message": "Фото удалено", "id": photo_id}
     
     @classmethod
-    @with_session
     async def get_photos(
         cls,
-        session,
         content_type: str,
         object_id: int
     ):
@@ -187,17 +185,12 @@ class PhotoLogic(PhotoDAO):
                 detail="object_id должен быть положительным числом"
             )
         
-        try:
-            result = await session.execute(
-                select(cls.model).where(
-                    cls.model.content_type == content_type,
-                    cls.model.object_id == object_id
-                ).order_by(cls.model.id.desc())
-            )
-        except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Ошибка при получении фото: {str(e)}"
-            )
+        return await cls.get_all(content_type=content_type, object_id=object_id)
         
-        return result.scalars().all()
+    @classmethod
+    async def get_one_photo_by_id(cls, id:int):
+        photo = await cls.get_one_or_none_by_id(id=id)
+        if not photo: 
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Фото с таким id не существует')
+        
+        return photo

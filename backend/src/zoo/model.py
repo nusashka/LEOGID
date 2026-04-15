@@ -33,5 +33,5 @@ class Zoo(Base):
     def gallery_urls(self):
         # Все URL фото галереи
         if self.gallery:
-            return [f"{settings.ZOO_ICONS_PATH}/{fp}" for fp in self.gallery]
+            return [f"{settings.PHOTOS_STORAGE_PATH}/{fp}" for fp in self.gallery]
         return []

@@ -1,0 +1,321 @@
+from io import BytesIO
+
+import pytest
+
+
+def image_file(name: str = "image.png"):
+    return (name, BytesIO(b"\x89PNG\r\n\x1a\nfake-png"), "image/png")
+
+
+def audio_file(name: str = "audio.mp3"):
+    return (name, BytesIO(b"ID3fake-mp3"), "audio/mpeg")
+
+
+async def login_admin(client, db):
+    age = await db.seed_age_category(code="admin-age", name="Admin Age")
+    await db.seed_user(
+        email="admin@example.com",
+        password="Password123",
+        username="admin",
+        age_category_id=age.id,
+        role="admin",
+        email_verified=True,
+    )
+    response = await client.post(
+        "/user/login/",
+        json={"email": "admin@example.com", "password": "Password123"},
+        headers={"user-agent": "pytest-admin/1.0"},
+    )
+    assert response.status_code == 200
+
+
+async def login_user(client, db):
+    age = await db.seed_age_category(code="user-age", name="User Age")
+    user = await db.seed_user(
+        email="user@example.com",
+        password="Password123",
+        username="user",
+        age_category_id=age.id,
+        role="user",
+        email_verified=True,
+    )
+    response = await client.post(
+        "/user/login/",
+        json={"email": "user@example.com", "password": "Password123"},
+        headers={"user-agent": "pytest-user/1.0"},
+    )
+    assert response.status_code == 200
+    return user
+
+
+@pytest.mark.asyncio
+async def test_classifiers_crud_over_http(client, db):
+    await login_admin(client, db)
+
+    list_response = await client.get("/classifiers")
+    assert list_response.status_code == 200
+
+    create_response = await client.post(
+        "/classifiers/City",
+        json={"code": "tomsk", "name": "Tomsk", "description": "Tomsk"},
+    )
+    assert create_response.status_code == 200
+    city_id = create_response.json()["id"]
+
+    get_all_response = await client.get("/classifiers/City")
+    assert get_all_response.status_code == 200
+    assert len(get_all_response.json()) == 1
+
+    get_one_response = await client.get(f"/classifiers/City/{city_id}")
+    assert get_one_response.status_code == 200
+    assert get_one_response.json()["code"] == "tomsk"
+
+    update_response = await client.put(
+        f"/classifiers/City/{city_id}",
+        json={"name": "Tomsk Updated"},
+    )
+    assert update_response.status_code == 200
+    assert update_response.json()["name"] == "Tomsk Updated"
+
+    delete_response = await client.post(f"/classifiers/City/{city_id}")
+    assert delete_response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_zoo_endpoints_over_http(client, db):
+    refs = await db.seed_refs()
+    await login_admin(client, db)
+
+    create_response = await client.post(
+        "/zoo/",
+        data={
+            "name": "Leogid Zoo",
+            "phone_num": "12345678901",
+            "contact_info": '{"vk":"https://vk.com/zoo"}',
+            "description": "Main zoo",
+            "city_id": str(refs.city_id),
+            "street_id": str(refs.street_id),
+            "house_id": str(refs.house_id),
+        },
+    )
+    assert create_response.status_code == 200
+    zoo_id = create_response.json()["id"]
+
+    list_response = await client.get("/zoo/")
+    assert list_response.status_code == 200
+    assert len(list_response.json()) == 1
+
+    by_id_response = await client.get(f"/zoo/{zoo_id}")
+    assert by_id_response.status_code == 200
+    assert by_id_response.json()["name"] == "Leogid Zoo"
+
+    update_response = await client.put(
+        f"/zoo/{zoo_id}",
+        data={"name": "Updated Zoo", "phone_num": "10987654321"},
+    )
+    assert update_response.status_code == 200
+    assert update_response.json()["name"] == "Updated Zoo"
+
+    upload_icon_response = await client.post(
+        f"/zoo/{zoo_id}/icon",
+        files={"icon": image_file("zoo.png")},
+    )
+    assert upload_icon_response.status_code == 200
+
+    delete_icon_response = await client.delete(f"/zoo/{zoo_id}/icon")
+    assert delete_icon_response.status_code == 200
+
+    delete_response = await client.delete(f"/zoo/{zoo_id}")
+    assert delete_response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_animal_description_audio_photo_and_favorites_over_http(client, db):
+    refs = await db.seed_refs()
+    await login_admin(client, db)
+
+    zoo_response = await client.post(
+        "/zoo/",
+        data={
+            "name": "Animals Zoo",
+            "phone_num": "12345678901",
+            "contact_info": '{"site":"https://zoo.test"}',
+            "description": "Zoo for animals",
+            "city_id": str(refs.city_id),
+            "street_id": str(refs.street_id),
+            "house_id": str(refs.house_id),
+        },
+    )
+    assert zoo_response.status_code == 200
+    zoo_id = zoo_response.json()["id"]
+
+    animal_response = await client.post(
+        "/animals/",
+        data={
+            "kind_id": str(refs.kind_id),
+            "name": "Leo",
+            "description_short": "Big cat",
+            "zoo_id": str(zoo_id),
+        },
+    )
+    assert animal_response.status_code == 200
+    animal_id = animal_response.json()["id"]
+
+    animals_response = await client.get("/animals/")
+    assert animals_response.status_code == 200
+    assert len(animals_response.json()) == 1
+
+    search_response = await client.get("/animals/search", params={"query": "Le", "limit": 5})
+    assert search_response.status_code == 200
+    assert search_response.json()[0]["id"] == animal_id
+
+    animal_by_id_response = await client.get(f"/animals/{animal_id}")
+    assert animal_by_id_response.status_code == 200
+
+    animal_update_response = await client.put(
+        f"/animals/{animal_id}",
+        data={"name": "Leo Updated"},
+    )
+    assert animal_update_response.status_code == 200
+    assert animal_update_response.json()["name"] == "Leo Updated"
+
+    animal_icon_response = await client.post(
+        f"/animals/{animal_id}/icon",
+        files={"icon": image_file("animal.png")},
+    )
+    assert animal_icon_response.status_code == 200
+
+    animal_delete_icon_response = await client.delete(f"/animals/{animal_id}/icon")
+    assert animal_delete_icon_response.status_code == 200
+
+    description_create_response = await client.post(
+        "/description/",
+        data={
+            "animal_id": str(animal_id),
+            "name": "Adult description",
+            "age_category_id": str(refs.age_category_id),
+            "text": "Long description for adult visitors.",
+        },
+    )
+    assert description_create_response.status_code == 200
+    description_id = description_create_response.json()["id"]
+
+    descriptions_response = await client.get("/description/")
+    assert descriptions_response.status_code == 200
+    assert len(descriptions_response.json()) == 1
+
+    suitable_description_response = await client.get(
+        "/description/get_suitable_description",
+        params={"animal_id": animal_id},
+    )
+    assert suitable_description_response.status_code == 200
+
+    description_by_id_response = await client.get(f"/description/{description_id}")
+    assert description_by_id_response.status_code == 200
+
+    description_update_response = await client.put(
+        f"/description/{description_id}",
+        data={"text": "Updated description"},
+    )
+    assert description_update_response.status_code == 200
+
+    audio_create_response = await client.post(
+        "/audio/",
+        data={
+            "animal_id": str(animal_id),
+            "name": "Leo audio",
+            "age_category_id": str(refs.age_category_id),
+            "description": "Audio",
+            "order": "0",
+        },
+    )
+    assert audio_create_response.status_code == 200
+    audio_id = audio_create_response.json()["id"]
+
+    audios_response = await client.get("/audio/")
+    assert audios_response.status_code == 200
+    assert len(audios_response.json()) == 1
+
+    suitable_audio_response = await client.get(
+        "/audio/get_suitable_audio",
+        params={"animal_id": animal_id},
+    )
+    assert suitable_audio_response.status_code == 200
+
+    audio_by_id_response = await client.get(f"/audio/{audio_id}")
+    assert audio_by_id_response.status_code == 200
+
+    audio_update_response = await client.put(
+        f"/audio/{audio_id}",
+        data={"name": "Leo audio updated"},
+    )
+    assert audio_update_response.status_code == 200
+
+    audio_upload_response = await client.post(
+        f"/audio/{audio_id}/upload",
+        files={"audio_file": audio_file()},
+    )
+    assert audio_upload_response.status_code == 200
+
+    stream_audio_response = await client.get(f"/audio/{audio_id}/stream")
+    assert stream_audio_response.status_code == 200
+
+    photo_create_response = await client.post(
+        "/photos/",
+        data={
+            "content_type": "animal",
+            "object_id": str(animal_id),
+            "description": "Animal photo",
+        },
+        files={"file": image_file("photo.png")},
+    )
+    assert photo_create_response.status_code == 200
+    photo_id = photo_create_response.json()["id"]
+
+    photo_list_response = await client.get(
+        "/photos/",
+        params={"content_type": "animal", "object_id": animal_id},
+    )
+    assert photo_list_response.status_code == 200
+    assert len(photo_list_response.json()) == 1
+
+    photo_by_id_response = await client.get(f"/photos/{photo_id}")
+    assert photo_by_id_response.status_code == 200
+
+    photo_file_response = await client.get(f"/photos/{photo_id}/file")
+    assert photo_file_response.status_code == 200
+
+    photo_update_response = await client.put(
+        f"/photos/{photo_id}",
+        data={"description": "Updated photo"},
+    )
+    assert photo_update_response.status_code == 200
+
+    user = await login_user(client, db)
+    add_favorite_response = await client.post(f"/favorites/{animal_id}")
+    assert add_favorite_response.status_code == 200
+
+    favorites_response = await client.get("/favorites/")
+    assert favorites_response.status_code == 200
+    assert favorites_response.json()["favorites"][0]["id"] == animal_id
+
+    remove_favorite_response = await client.delete(f"/favorites/{animal_id}")
+    assert remove_favorite_response.status_code == 200
+
+    await client.post(
+        "/user/login/",
+        json={"email": "admin@example.com", "password": "Password123"},
+        headers={"user-agent": "pytest-admin/1.0"},
+    )
+
+    photo_delete_response = await client.delete(f"/photos/{photo_id}")
+    assert photo_delete_response.status_code == 200
+
+    description_delete_response = await client.delete(f"/description/{description_id}")
+    assert description_delete_response.status_code == 200
+
+    audio_delete_response = await client.delete(f"/audio/{audio_id}/file")
+    assert audio_delete_response.status_code == 200
+
+    animal_delete_response = await client.delete(f"/animals/{animal_id}")
+    assert animal_delete_response.status_code == 200

@@ -1,3 +1,4 @@
+from uuid import uuid4
 from fastapi import BackgroundTasks, HTTPException, Request, Response, status
 from src.verification.logic import VerificationLogic
 from src.userSessions.schemas import UserSessionCreate, UserSessionUpdate
@@ -5,6 +6,8 @@ from src.user.dao import UserDAO
 from src.exceptions import UserAlreadyExistsException, IncorrectEmailOrPasswordException
 from src.user.auth import get_pass_hashed, authenticate_user, create_token, create_refresh_token, verify_token, set_token, verify_password
 from src.userSessions.logic import UserSessionLogic
+from src.classifiers.logic import ClassifierLogic
+from src.classifiers.models import AgeCategory
 
 
 class UserLogic(UserDAO):
@@ -27,15 +30,15 @@ class UserLogic(UserDAO):
             new_user.id
         )
         
-        return {"user": new_user, "message": "Registration successful. Please check your email for verification code."}
+        return new_user
 
     async def auth(user_data: str, response: Response, request: Request) -> dict:
         user = await authenticate_user(**user_data.model_dump())
         if user is None:
             raise IncorrectEmailOrPasswordException
         
-        access_token = create_token({'sub': str(user.id)})
-        refresh_token = create_refresh_token({'sub': str(user.id)})
+        access_token = create_token({'sub': str(user.id), 'is_guest': False})
+        refresh_token = create_refresh_token({'sub': str(user.id), 'is_guest': False})
          
         set_token(token=access_token, name='access_user_token', response=response, max_age=1000)
         set_token(token=refresh_token, name='refresh_token', response=response, max_age=2592000)
@@ -83,8 +86,8 @@ class UserLogic(UserDAO):
                 detail="Сессия не найдена"
             )
         
-        new_access_token = create_token({'sub': str(user_id)})
-        new_refresh_token = create_refresh_token({'sub': str(user_id)})
+        new_access_token = create_token({'sub': str(user_id), 'is_guest': False})
+        new_refresh_token = create_refresh_token({'sub': str(user_id), 'is_guest': False})
         
         await UserSessionLogic.update_session(
             session_id=session.id,
@@ -103,6 +106,14 @@ class UserLogic(UserDAO):
         }
         
     async def logout(request: Request, response: Response, user: str):
+        if getattr(user, "is_guest", False):
+            response.delete_cookie(
+                key="guest_token",
+                path="/",
+                secure=True,
+                samesite="None"
+            )
+        
         # Удаляем текущую сессию из БД
         refresh_token = request.cookies.get('refresh_token')
         if refresh_token:
@@ -126,8 +137,18 @@ class UserLogic(UserDAO):
         
         return {"message": "Выход выполнен успешно"}
     
-    async def as_guest(response: Response) -> dict:
-        guest_token = create_token({"isGuest": True})
+    async def as_guest(response: Response, age_category_id: int) -> dict:
+        ClassifierLogic.model = AgeCategory
+        check = await ClassifierLogic.get_one_or_none_by_id(id=age_category_id)
+        if not check:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Нет такой возрастной категории')
+        
+        guest_token = create_token({
+            "sub": f"guest_{uuid4().hex}",
+            "is_guest": True,
+            "role": "guest",
+            "age_category_id": age_category_id
+        })
         set_token(token=guest_token, name='guest_token', response=response)
         
         return {

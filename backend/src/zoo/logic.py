@@ -160,7 +160,7 @@ class ZooLogic(ZooDAO):
                 await cls._delete_icon_file(current_zoo.icon_filepath)
         
         # 1. Очистить (пустой список)
-        if len(gallery_photos) == 0:
+        if not gallery_photos:
             if current_zoo.gallery:
                 for path in current_zoo.gallery:
                     await cls._delete_icon_file(path)

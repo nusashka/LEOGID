@@ -41,15 +41,6 @@ async def update_zoo(
 ):
     return await ZooLogic.update_zoo(id=id, update_data=form_data, icon=icon)
 
-@router.post("/{id}/icon", summary="Загрузить иконку", response_model=UploadIconResponse)
-async def upload_icon(
-    id: int = Path(..., gt=0),
-    icon: UploadFile = File(..., description="Иконка зоопарка"),
-    user = Depends(get_current_admin)
-):
-    icon_url = await ZooLogic.upload_icon(id=id, icon=icon)
-    return UploadIconResponse(icon_url=icon_url)
-
 @router.delete("/{id}/icon", summary="Удалить иконку")
 async def delete_icon(id: int = Path(..., gt=0), user = Depends(get_current_admin)):
     await ZooLogic.delete_icon(id=id)

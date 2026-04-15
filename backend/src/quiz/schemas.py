@@ -133,7 +133,7 @@ class QuestionBase(BaseModel):
     text: str = Field(..., min_length=3, max_length=1000, description="Текст вопроса")
     question_type_id: int = Field(..., gt=0, description="ID типа вопроса")
     answers: list[str] = Field(..., min_length=2, max_length=10, description="Варианты ответов")
-    correct_answer: str = Field(..., min_length=1, description="Правильный ответ")
+    correct_answers: list[str] = Field(..., min_length=1, description="Правильный ответ")
     explanation: Optional[str] = Field(None, max_length=2000, description="Пояснение")
     hint: Optional[str] = Field(None, max_length=500, description="Подсказка")
     points: int = Field(10, ge=1, le=100, description="Баллы")
@@ -142,13 +142,14 @@ class QuestionBase(BaseModel):
 
 
 class QuestionCreate(QuestionBase):
-    """Схема для создания вопроса"""
-    @field_validator('correct_answer')
-    def validate_correct_answer(cls, v, info):
-        """Проверка, что правильный ответ есть в списке вариантов"""
+    @field_validator('correct_answers')
+    @classmethod
+    def validate_correct_answers(cls, v, info):
         answers = info.data.get('answers', [])
-        if answers and v not in answers:
-            raise ValueError('Правильный ответ должен быть в списке вариантов')
+        if answers:
+            invalid = [answer for answer in v if answer not in answers]
+            if invalid:
+                raise ValueError('Все правильные ответы должны быть в списке вариантов')
         return v
 
 
@@ -157,20 +158,22 @@ class QuestionUpdate(BaseModel):
     text: Optional[str] = Field(None, min_length=3, max_length=1000)
     question_type_id: Optional[int] = Field(None, gt=0)
     answers: Optional[list[str]] = Field(None, min_length=2, max_length=10)
-    correct_answer: Optional[str] = Field(None, min_length=1)
+    correct_answers: Optional[list[str]] = Field(None, min_length=1)
     explanation: Optional[str] = Field(None, max_length=2000)
     hint: Optional[str] = Field(None, max_length=500)
     points: Optional[int] = Field(None, ge=1, le=100)
     order: Optional[int] = None
     is_active: Optional[bool] = None
     
-    @field_validator('correct_answer')
-    def validate_correct_answer(cls, v, info):
-        """Проверка, что правильный ответ есть в списке вариантов"""
+    @field_validator('correct_answers')
+    @classmethod
+    def validate_correct_answers(cls, v, info):
         if v is not None:
             answers = info.data.get('answers', [])
-            if answers and v not in answers:
-                raise ValueError('Правильный ответ должен быть в списке вариантов')
+            if answers:
+                invalid = [answer for answer in v if answer not in answers]
+                if invalid:
+                    raise ValueError('Все правильные ответы должны быть в списке вариантов')
         return v
 
 
@@ -181,7 +184,7 @@ class QuestionResponse(BaseModel):
     text: str
     question_type: Optional[ClassifierRead]
     answers: list[str]  # Варианты ответов
-    correct_answer: str  # Правильный ответ
+    correct_answers: list[str]  # Правильный ответ
     explanation: Optional[str]
     hint: Optional[str]
     points: int
@@ -225,7 +228,7 @@ class SubmitAnswerRequest(BaseModel):
     """Схема для отправки ответа пользователем"""
     attempt_id: int = Field(..., gt=0)
     question_id: int = Field(..., gt=0)
-    user_answer: str = Field(..., min_length=1, description="Ответ пользователя")
+    user_answers: list[str] = Field(..., min_length=1, description="Ответ пользователя")
 
 
 class SubmitAnswerResponse(BaseModel):
@@ -234,7 +237,7 @@ class SubmitAnswerResponse(BaseModel):
     points_earned: int
     explanation: Optional[str]
     hint: Optional[str]
-    correct_answer_text: Optional[str]
+    correct_answers_text: Optional[list[str]]
     next_question: Optional[QuestionForUser]
     is_completed: bool
     progress: float
@@ -276,8 +279,8 @@ class QuizResultResponse(BaseModel):
 class UserAnswerDetail(BaseModel):
     question_id: int
     question_text: str
-    user_answer: Optional[str]
-    correct_answer: str
+    user_answers: Optional[list[str]]
+    correct_answers: list[str]
     is_correct: bool
     points_earned: int
     explanation: Optional[str]
