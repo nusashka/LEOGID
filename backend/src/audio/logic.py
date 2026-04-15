@@ -17,7 +17,7 @@ class AudioLogic(AudioDAO):
         if not audio:
             return None
         
-        return cls._to_get_schema(audio)
+        return audio
     
     @classmethod
     async def get_all_audios(
@@ -93,7 +93,7 @@ class AudioLogic(AudioDAO):
                 audio_filepath=filepath
             )
         
-        return cls._to_get_schema(existing_audio)
+        return existing_audio
     
     @classmethod
     async def upload_audio_file(

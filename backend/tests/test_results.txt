@@ -1,0 +1,347 @@
+F..FF......                                                              [100%]
+=================================== FAILURES ===================================
+_____________________ test_sessions_router_is_not_mounted ______________________
+
+client = <httpx.AsyncClient object at 0x7f2c78fec590>
+
+    @pytest.mark.asyncio
+    async def test_sessions_router_is_not_mounted(client):
+        response = await client.get("/sessions/")
+    
+>       assert response.status_code != 404
+E       assert 404 != 404
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+backend/tests/test_app_surface_http.py:8: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 5a87246b9d5f, Init User AgeCategory
+INFO  [alembic.runtime.migration] Running upgrade 5a87246b9d5f -> bbe1918ac5cb, User changed
+INFO  [alembic.runtime.migration] Running upgrade bbe1918ac5cb -> 874a1a5c9271, empty message
+INFO  [alembic.runtime.migration] Running upgrade 874a1a5c9271 -> f794024e9554, empty message
+INFO  [alembic.runtime.migration] Running upgrade f794024e9554 -> a8128047ef9c, with username
+INFO  [alembic.runtime.migration] Running upgrade a8128047ef9c -> 4068e656a48c, default guest everified
+INFO  [alembic.runtime.migration] Running upgrade 4068e656a48c -> 056198c1d2eb, user role
+INFO  [alembic.runtime.migration] Running upgrade 056198c1d2eb -> c6b0d0005cf4, user role
+INFO  [alembic.runtime.migration] Running upgrade c6b0d0005cf4 -> 5382bf7b1af0, refresh token for user
+INFO  [alembic.runtime.migration] Running upgrade 5382bf7b1af0 -> 7b77fe7854d7, removed guest field in user
+INFO  [alembic.runtime.migration] Running upgrade 7b77fe7854d7 -> 8e192ede1f0c, Zoo and classifiers for address
+INFO  [alembic.runtime.migration] Running upgrade 8e192ede1f0c -> c4116405436e, icon_filname может быть None
+INFO  [alembic.runtime.migration] Running upgrade c4116405436e -> a9970b8926b9, icon added
+INFO  [alembic.runtime.migration] Running upgrade a9970b8926b9 -> 895e86e96265, В зоопарке список животоных list[Animal]
+INFO  [alembic.runtime.migration] Running upgrade 895e86e96265 -> 97bbf90c8b87, zooes
+INFO  [alembic.runtime.migration] Running upgrade 97bbf90c8b87 -> 915d9e26c9a0, file paths
+INFO  [alembic.runtime.migration] Running upgrade 915d9e26c9a0 -> 08c028a837fd, animal
+INFO  [alembic.runtime.migration] Running upgrade 08c028a837fd -> 3cc4604bd3e2, favorite animals for user
+INFO  [alembic.runtime.migration] Running upgrade 3cc4604bd3e2 -> 94f3c122eb24, Verification
+INFO  [alembic.runtime.migration] Running upgrade 94f3c122eb24 -> e6ab56539182, Classifiers for kind
+INFO  [alembic.runtime.migration] Running upgrade e6ab56539182 -> 5a632ee46400, favorites
+INFO  [alembic.runtime.migration] Running upgrade 5a632ee46400 -> 9775f0148627, add trgm indexes
+INFO  [alembic.runtime.migration] Running upgrade 9775f0148627 -> 70d72026e987, zoo gallery
+INFO  [alembic.runtime.migration] Running upgrade 70d72026e987 -> dc0e26eba559, Removed gallery, added photos2
+INFO  [alembic.runtime.migration] Running upgrade dc0e26eba559 -> 5c2e2362d8a4, fixing tables
+INFO  [alembic.runtime.migration] Running upgrade 5c2e2362d8a4 -> ee1de0b03318, empty message
+INFO  [alembic.runtime.migration] Running upgrade ee1de0b03318 -> 28111bf30683, changing quiz
+INFO  [alembic.runtime.migration] Running upgrade 28111bf30683 -> 20d33f907833, audio added
+INFO  [alembic.runtime.migration] Running upgrade 20d33f907833 -> c9f973914d5d, animal for quiz
+INFO  [alembic.runtime.migration] Running upgrade c9f973914d5d -> 96b7ad8b350c, descriptions for animal
+INFO  [alembic.runtime.migration] Running upgrade 96b7ad8b350c -> 059ff945d274, fixed audios in description
+INFO  [alembic.runtime.migration] Running upgrade 059ff945d274 -> 4a9198d72719, empty message
+INFO  [alembic.runtime.migration] Running upgrade 4a9198d72719 -> c9c238ccfc11, audio removed description
+INFO  [alembic.runtime.migration] Running upgrade c9c238ccfc11 -> 12ccc4f28446, user model removed null from email and age_category
+INFO  [alembic.runtime.migration] Running upgrade 12ccc4f28446 -> 691e4834a829, Many attempts for answer
+INFO  [alembic.runtime.migration] Running upgrade 691e4834a829 -> c5f2949eb00c, Descriptions and audioes for guest
+INFO  [alembic.runtime.migration] Running upgrade c5f2949eb00c -> 0636d33b9b5e, unique for age cat when same animal
+_________________________ test_zoo_endpoints_over_http _________________________
+
+client = <httpx.AsyncClient object at 0x7f2c78bc7d70>
+db = <conftest.db.<locals>.DBHelper object at 0x7f2c787391c0>
+
+    @pytest.mark.asyncio
+    async def test_zoo_endpoints_over_http(client, db):
+        refs = await db.seed_refs()
+        await login_admin(client, db)
+    
+        create_response = await client.post(
+            "/zoo/",
+            data={
+                "name": "Leogid Zoo",
+                "phone_num": "12345678901",
+                "contact_info": '{"vk":"https://vk.com/zoo"}',
+                "description": "Main zoo",
+                "city_id": str(refs.city_id),
+                "street_id": str(refs.street_id),
+                "house_id": str(refs.house_id),
+            },
+        )
+        assert create_response.status_code == 200
+        zoo_id = create_response.json()["id"]
+    
+        list_response = await client.get("/zoo/")
+        assert list_response.status_code == 200
+        assert len(list_response.json()) == 1
+    
+        by_id_response = await client.get(f"/zoo/{zoo_id}")
+        assert by_id_response.status_code == 200
+        assert by_id_response.json()["name"] == "Leogid Zoo"
+    
+        update_response = await client.put(
+            f"/zoo/{zoo_id}",
+            data={"name": "Updated Zoo", "phone_num": "10987654321"},
+        )
+        assert update_response.status_code == 200
+        assert update_response.json()["name"] == "Updated Zoo"
+    
+        upload_icon_response = await client.post(
+            f"/zoo/{zoo_id}/icon",
+            files={"icon": image_file("zoo.png")},
+        )
+>       assert upload_icon_response.status_code == 200
+E       assert 405 == 200
+E        +  where 405 = <Response [405 Method Not Allowed]>.status_code
+
+backend/tests/test_entities_http.py:123: AssertionError
+_________ test_animal_description_audio_photo_and_favorites_over_http __________
+
+client = <httpx.AsyncClient object at 0x7f2c787f3ad0>
+db = <conftest.db.<locals>.DBHelper object at 0x7f2c787f0d40>
+
+    @pytest.mark.asyncio
+    async def test_animal_description_audio_photo_and_favorites_over_http(client, db):
+        refs = await db.seed_refs()
+        await login_admin(client, db)
+    
+        zoo_response = await client.post(
+            "/zoo/",
+            data={
+                "name": "Animals Zoo",
+                "phone_num": "12345678901",
+                "contact_info": '{"site":"https://zoo.test"}',
+                "description": "Zoo for animals",
+                "city_id": str(refs.city_id),
+                "street_id": str(refs.street_id),
+                "house_id": str(refs.house_id),
+            },
+        )
+        assert zoo_response.status_code == 200
+        zoo_id = zoo_response.json()["id"]
+    
+        animal_response = await client.post(
+            "/animals/",
+            data={
+                "kind_id": str(refs.kind_id),
+                "name": "Leo",
+                "description_short": "Big cat",
+                "zoo_id": str(zoo_id),
+            },
+        )
+        assert animal_response.status_code == 200
+        animal_id = animal_response.json()["id"]
+    
+        animals_response = await client.get("/animals/")
+        assert animals_response.status_code == 200
+        assert len(animals_response.json()) == 1
+    
+        search_response = await client.get("/animals/search", params={"query": "Le", "limit": 5})
+        assert search_response.status_code == 200
+        assert search_response.json()[0]["id"] == animal_id
+    
+        animal_by_id_response = await client.get(f"/animals/{animal_id}")
+        assert animal_by_id_response.status_code == 200
+    
+        animal_update_response = await client.put(
+            f"/animals/{animal_id}",
+            data={"name": "Leo Updated"},
+        )
+        assert animal_update_response.status_code == 200
+        assert animal_update_response.json()["name"] == "Leo Updated"
+    
+        animal_icon_response = await client.post(
+            f"/animals/{animal_id}/icon",
+            files={"icon": image_file("animal.png")},
+        )
+        assert animal_icon_response.status_code == 200
+    
+        animal_delete_icon_response = await client.delete(f"/animals/{animal_id}/icon")
+        assert animal_delete_icon_response.status_code == 200
+    
+        description_create_response = await client.post(
+            "/description/",
+            data={
+                "animal_id": str(animal_id),
+                "name": "Adult description",
+                "age_category_id": str(refs.age_category_id),
+                "text": "Long description for adult visitors.",
+            },
+        )
+        assert description_create_response.status_code == 200
+        description_id = description_create_response.json()["id"]
+    
+        descriptions_response = await client.get("/description/")
+        assert descriptions_response.status_code == 200
+        assert len(descriptions_response.json()) == 1
+    
+        suitable_description_response = await client.get(
+            "/description/get_suitable_description",
+            params={"animal_id": animal_id},
+        )
+        assert suitable_description_response.status_code == 200
+    
+        description_by_id_response = await client.get(f"/description/{description_id}")
+        assert description_by_id_response.status_code == 200
+    
+        description_update_response = await client.put(
+            f"/description/{description_id}",
+            data={"text": "Updated description"},
+        )
+        assert description_update_response.status_code == 200
+    
+        audio_create_response = await client.post(
+            "/audio/",
+            data={
+                "animal_id": str(animal_id),
+                "name": "Leo audio",
+                "age_category_id": str(refs.age_category_id),
+                "description": "Audio",
+                "order": "0",
+            },
+        )
+        assert audio_create_response.status_code == 200
+        audio_id = audio_create_response.json()["id"]
+    
+        audios_response = await client.get("/audio/")
+        assert audios_response.status_code == 200
+        assert len(audios_response.json()) == 1
+    
+        suitable_audio_response = await client.get(
+            "/audio/get_suitable_audio",
+            params={"animal_id": animal_id},
+        )
+        assert suitable_audio_response.status_code == 200
+    
+        audio_by_id_response = await client.get(f"/audio/{audio_id}")
+        assert audio_by_id_response.status_code == 200
+    
+        audio_update_response = await client.put(
+            f"/audio/{audio_id}",
+            data={"name": "Leo audio updated"},
+        )
+        assert audio_update_response.status_code == 200
+    
+        audio_upload_response = await client.post(
+            f"/audio/{audio_id}/upload",
+            files={"audio_file": audio_file()},
+        )
+        assert audio_upload_response.status_code == 200
+    
+        stream_audio_response = await client.get(f"/audio/{audio_id}/stream")
+        assert stream_audio_response.status_code == 200
+    
+        photo_create_response = await client.post(
+            "/photos/",
+            data={
+                "content_type": "animal",
+                "object_id": str(animal_id),
+                "description": "Animal photo",
+            },
+            files={"file": image_file("photo.png")},
+        )
+        assert photo_create_response.status_code == 200
+        photo_id = photo_create_response.json()["id"]
+    
+        photo_list_response = await client.get(
+            "/photos/",
+            params={"content_type": "animal", "object_id": animal_id},
+        )
+        assert photo_list_response.status_code == 200
+        assert len(photo_list_response.json()) == 1
+    
+        photo_by_id_response = await client.get(f"/photos/{photo_id}")
+        assert photo_by_id_response.status_code == 200
+    
+        photo_file_response = await client.get(f"/photos/{photo_id}/file")
+>       assert photo_file_response.status_code == 200
+E       assert 400 == 200
+E        +  where 400 = <Response [400 Bad Request]>.status_code
+
+backend/tests/test_entities_http.py:286: AssertionError
+=============================== warnings summary ===============================
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/.venv/lib/python3.12/site-packages/passlib/utils/__init__.py:854: DeprecationWarning: 'crypt' is deprecated and slated for removal in Python 3.13
+    from crypt import crypt as _crypt
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/zoo/schemas.py:7: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class GetZoo(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/zoo/schemas.py:118: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class ZooList(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/animal/schemas.py:9: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class GetAnimal(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/animal/schemas.py:80: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class AnimalList(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/photo/schemas.py:57: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class AddPhotoResponse(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/photo/schemas.py:75: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class PhotoListResponse(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/quiz/schemas.py:73: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class QuizResponse(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/quiz/schemas.py:91: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class QuizList(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/quiz/schemas.py:120: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class AnswerResponse(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/quiz/schemas.py:180: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class QuestionResponse(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/quiz/schemas.py:200: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class QuestionForUser(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/quiz/schemas.py:248: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class QuizAttemptResponse(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/quiz/schemas.py:264: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class QuizResultResponse(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/audio/schemas.py:6: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class GetAudio(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/audio/schemas.py:79: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class AudioList(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/description/schemas.py:7: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class GetDescription(BaseModel):
+
+tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+  /home/t0mb/projects/LEOGID/backend/src/description/schemas.py:75: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class DescriptionList(BaseModel):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/test_app_surface_http.py::test_sessions_router_is_not_mounted
+FAILED backend/tests/test_entities_http.py::test_zoo_endpoints_over_http - as...
+FAILED backend/tests/test_entities_http.py::test_animal_description_audio_photo_and_favorites_over_http
+3 failed, 8 passed, 18 warnings in 34.69s

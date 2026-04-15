@@ -30,7 +30,7 @@ class UserLogic(UserDAO):
             new_user.id
         )
         
-        return {"user": new_user, "message": "Registration successful. Please check your email for verification code."}
+        return new_user
 
     async def auth(user_data: str, response: Response, request: Request) -> dict:
         user = await authenticate_user(**user_data.model_dump())
@@ -106,7 +106,7 @@ class UserLogic(UserDAO):
         }
         
     async def logout(request: Request, response: Response, user: str):
-        if user.is_guest:
+        if getattr(user, "is_guest", False):
             response.delete_cookie(
                 key="guest_token",
                 path="/",
