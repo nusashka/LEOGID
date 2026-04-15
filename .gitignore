@@ -42,7 +42,7 @@ yarn-error.*
 
 .venv
 uploads
-
+.codex
 .env
 __pycache__
 __pycache__/
