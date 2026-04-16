@@ -19,10 +19,12 @@ import { useRouter } from 'expo-router';
 import { register, login, saveAuthData } from '@/api/auth';
 import { useLoading } from '@/context/LoadingContext';
 import { fetchAgeCategories, type AgeCategory } from '@/api/classifiers';
+import { useAudioPlayer } from '@/context/AudioPlayerContext';
 
 export default function RegisterScreen() {
     const router = useRouter();
     const { showLoading } = useLoading();
+    const { stop: stopAudioPlayer } = useAudioPlayer();
     const [loading, setLoading] = useState(false);
 
     const [email, setEmail] = useState('');
@@ -57,6 +59,10 @@ export default function RegisterScreen() {
         confirmPassword.trim().length > 0 &&
         ageCategoryId !== null &&
         !ageCategoriesLoading;
+
+    useEffect(() => {
+        stopAudioPlayer();
+    }, [stopAudioPlayer]);
 
     const loadAgeCategories = useCallback(async () => {
         setAgeCategoriesLoading(true);

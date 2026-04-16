@@ -10,7 +10,6 @@ import 'react-native-reanimated';
 
 import { isAuthenticated, getRefreshToken } from '@/api/auth';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
-import { GlobalAudioPlayer } from '@/components/GlobalAudioPlayer';
 import { AudioPlayerProvider } from '@/context/AudioPlayerContext';
 import { FavoritesProvider } from '@/context/FavoritesContext';
 import { LoadingProvider, useLoading } from '@/context/LoadingContext';
@@ -147,7 +146,6 @@ function RootLayoutNav() {
             />
             <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
           </Stack>
-          <GlobalAudioPlayer />
         </ThemeProvider>
       </FavoritesProvider>
     </GestureHandlerRootView>

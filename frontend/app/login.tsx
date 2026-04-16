@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   StyleSheet,
   TextInput,
@@ -16,10 +16,12 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useRouter } from 'expo-router';
 import { login, saveAuthData } from '@/api/auth';
 import { useLoading } from '@/context/LoadingContext';
+import { useAudioPlayer } from '@/context/AudioPlayerContext';
 
 export default function LoginScreen() {
   const router = useRouter();
   const { showLoading } = useLoading();
+  const { stop: stopAudioPlayer } = useAudioPlayer();
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,6 +31,10 @@ export default function LoginScreen() {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const isFormValid = email.trim().length > 0 && password.trim().length > 0;
+
+  useEffect(() => {
+    stopAudioPlayer();
+  }, [stopAudioPlayer]);
 
   const handleLogin = async () => {
     Keyboard.dismiss();

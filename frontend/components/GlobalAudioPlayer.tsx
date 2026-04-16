@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   StyleSheet,
   TouchableOpacity,
   View as RNView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text, View } from '@/components/Themed';
@@ -14,6 +15,8 @@ const UI_TEXT = {
   audioGuide: '\u0410\u0443\u0434\u0438\u043e\u0433\u0438\u0434',
   animal: '\u0416\u0438\u0432\u043e\u0442\u043d\u043e\u0435',
 };
+
+const AUTH_PATHS = new Set(['/welcome', '/login', '/register']);
 
 const formatTime = (seconds: number) => {
   const safeSeconds = Math.max(0, Math.floor(seconds));
@@ -25,6 +28,7 @@ const formatTime = (seconds: number) => {
 
 export function GlobalAudioPlayer() {
   const insets = useSafeAreaInsets();
+  const pathname = usePathname();
   const {
     currentGuide,
     currentAnimal,
@@ -38,7 +42,15 @@ export function GlobalAudioPlayer() {
     seekBy,
   } = useAudioPlayer();
 
-  if (!currentGuide) {
+  const isAuthPath = AUTH_PATHS.has(pathname);
+
+  useEffect(() => {
+    if (isAuthPath && currentGuide) {
+      stop();
+    }
+  }, [currentGuide, isAuthPath, stop]);
+
+  if (!currentGuide || isAuthPath) {
     return null;
   }
 

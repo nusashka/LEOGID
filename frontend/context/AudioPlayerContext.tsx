@@ -1,5 +1,6 @@
 import React, {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -143,6 +144,8 @@ export function AudioPlayerProvider({
       const isSameGuide = currentGuide?.id === guide.id;
 
       if (!isSameGuide) {
+        audioPlayer.staysActiveInBackground = true;
+        audioPlayer.showNowPlayingNotification = true;
         await audioPlayer.replaceAsync({
           uri: getAudioGuideStreamUrl(guide.id),
           contentType: 'progressive',
@@ -247,11 +250,22 @@ export function AudioPlayerProvider({
     resume();
   };
 
-  const stop = () => {
+  const stop = useCallback(() => {
     playRequestIdRef.current += 1;
-    audioPlayer.pause();
-    audioPlayer.currentTime = 0;
-    audioPlayer.replace(null, true);
+    try {
+      audioPlayer.pause();
+      audioPlayer.currentTime = 0;
+      audioPlayer.showNowPlayingNotification = false;
+      audioPlayer.staysActiveInBackground = false;
+      audioPlayer.replace(null, true);
+    } catch {
+      try {
+        audioPlayer.showNowPlayingNotification = false;
+        audioPlayer.staysActiveInBackground = false;
+        audioPlayer.replace(null, true);
+      } catch {
+      }
+    }
     setIsPlaying(false);
     setPosition(0);
     setDuration(0);
@@ -259,7 +273,7 @@ export function AudioPlayerProvider({
     setCurrentAnimal(null);
     setIsLoading(false);
     setError(null);
-  };
+  }, []);
 
   const seekBy = (seconds: number) => {
     if (!currentGuide) {

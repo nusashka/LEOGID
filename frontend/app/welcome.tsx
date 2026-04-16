@@ -17,6 +17,7 @@ import { useRouter } from 'expo-router';
 import { guestLogin, saveGuestAuthData } from '@/api/auth';
 import { useLoading } from '@/context/LoadingContext';
 import { fetchAgeCategories, type AgeCategory } from '@/api/classifiers';
+import { useAudioPlayer } from '@/context/AudioPlayerContext';
 
 export default function WelcomeScreen() {
     const router = useRouter();
@@ -29,10 +30,12 @@ export default function WelcomeScreen() {
     const [ageCategoriesLoading, setAgeCategoriesLoading] = useState(true);
     const [ageCategoriesError, setAgeCategoriesError] = useState<string | null>(null);
     const { showLoading, hideLoading } = useLoading();
+    const { stop: stopAudioPlayer } = useAudioPlayer();
 
     useEffect(() => {
+        stopAudioPlayer();
         hideLoading();
-    }, []);
+    }, [hideLoading, stopAudioPlayer]);
 
     const loadAgeCategories = useCallback(async () => {
         setAgeCategoriesLoading(true);
