@@ -159,7 +159,7 @@ export default function QuizListScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f3f7f2',
+    backgroundColor: '#fff',
   },
   centerScrollContent: {
     flexGrow: 1,

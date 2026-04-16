@@ -3,6 +3,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { StyleSheet } from 'react-native';
@@ -15,6 +16,9 @@ const UI_TEXT = {
   playbackError: '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0432\u043e\u0441\u043f\u0440\u043e\u0438\u0437\u0432\u0435\u0441\u0442\u0438 \u0430\u0443\u0434\u0438\u043e\u0433\u0438\u0434',
   startError: '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0430\u0443\u0434\u0438\u043e\u0433\u0438\u0434',
 };
+
+const PLAY_START_TIMEOUT_MS = 3500;
+const PLAY_START_RETRY_MS = 150;
 
 export interface AudioGuideAnimalMeta {
   id: number;
@@ -42,6 +46,11 @@ interface AudioPlayerContextValue {
 const audioPlayer = createVideoPlayer(null);
 const AudioPlayerContext = createContext<AudioPlayerContextValue | null>(null);
 
+const wait = (milliseconds: number) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
+
 function HiddenAudioSurface() {
   return (
     <VideoView
@@ -65,6 +74,7 @@ export function AudioPlayerProvider({
   const [duration, setDuration] = useState(0);
   const [position, setPosition] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const playRequestIdRef = useRef(0);
 
   useEffect(() => {
     audioPlayer.audioMixingMode = 'doNotMix';
@@ -97,7 +107,34 @@ export function AudioPlayerProvider({
     };
   }, []);
 
+  const startPlayback = async (requestId: number) => {
+    const startedAt = Date.now();
+
+    while (playRequestIdRef.current === requestId) {
+      if (audioPlayer.status === 'error') {
+        throw new Error(UI_TEXT.playbackError);
+      }
+
+      audioPlayer.play();
+
+      if (audioPlayer.playing) {
+        return true;
+      }
+
+      if (Date.now() - startedAt >= PLAY_START_TIMEOUT_MS) {
+        return false;
+      }
+
+      await wait(PLAY_START_RETRY_MS);
+    }
+
+    return false;
+  };
+
   const playGuide = async (guide: AudioGuide, animal: AudioGuideAnimalMeta) => {
+    const requestId = playRequestIdRef.current + 1;
+    playRequestIdRef.current = requestId;
+
     try {
       setError(null);
       setIsLoading(true);
@@ -125,21 +162,33 @@ export function AudioPlayerProvider({
       }
 
       setCurrentAnimal(animal);
-      audioPlayer.play();
-      setIsPlaying(true);
+      const didStart = await startPlayback(requestId);
+
+      if (playRequestIdRef.current === requestId) {
+        setIsPlaying(didStart || audioPlayer.playing);
+
+        if (!didStart && !audioPlayer.playing) {
+          setError(UI_TEXT.startError);
+        }
+      }
     } catch (playbackError) {
-      setError(
-        playbackError instanceof Error
-          ? playbackError.message
-          : UI_TEXT.startError
-      );
-      setIsPlaying(false);
+      if (playRequestIdRef.current === requestId) {
+        setError(
+          playbackError instanceof Error
+            ? playbackError.message
+            : UI_TEXT.startError
+        );
+        setIsPlaying(false);
+      }
     } finally {
-      setIsLoading(false);
+      if (playRequestIdRef.current === requestId) {
+        setIsLoading(false);
+      }
     }
   };
 
   const pause = () => {
+    playRequestIdRef.current += 1;
     audioPlayer.pause();
     setIsPlaying(false);
   };
@@ -149,8 +198,40 @@ export function AudioPlayerProvider({
       return;
     }
 
-    audioPlayer.play();
-    setIsPlaying(true);
+    const requestId = playRequestIdRef.current + 1;
+    playRequestIdRef.current = requestId;
+    setError(null);
+    setIsLoading(true);
+
+    startPlayback(requestId)
+      .then((didStart) => {
+        if (playRequestIdRef.current !== requestId) {
+          return;
+        }
+
+        setIsPlaying(didStart || audioPlayer.playing);
+
+        if (!didStart && !audioPlayer.playing) {
+          setError(UI_TEXT.startError);
+        }
+      })
+      .catch((playbackError) => {
+        if (playRequestIdRef.current !== requestId) {
+          return;
+        }
+
+        setError(
+          playbackError instanceof Error
+            ? playbackError.message
+            : UI_TEXT.startError
+        );
+        setIsPlaying(false);
+      })
+      .finally(() => {
+        if (playRequestIdRef.current === requestId) {
+          setIsLoading(false);
+        }
+      });
   };
 
   const togglePlayback = () => {
@@ -167,6 +248,7 @@ export function AudioPlayerProvider({
   };
 
   const stop = () => {
+    playRequestIdRef.current += 1;
     audioPlayer.pause();
     audioPlayer.currentTime = 0;
     setIsPlaying(false);

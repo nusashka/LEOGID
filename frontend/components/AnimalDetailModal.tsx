@@ -135,8 +135,21 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
       return;
     }
 
-    if (isCurrentGuide(guide.id) && (isPlaying || isLoading)) {
-      togglePlayback();
+    if (isCurrentGuide(guide.id)) {
+      if (isLoading) {
+        return;
+      }
+
+      if (isPlaying) {
+        togglePlayback();
+        return;
+      }
+
+      await playGuide(guide, {
+        id: animal.id,
+        name: animal.name,
+        iconUrl: animalIconUrl,
+      });
       return;
     }
 

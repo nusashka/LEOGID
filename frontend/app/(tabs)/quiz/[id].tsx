@@ -326,7 +326,7 @@ export default function QuizAttemptScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#fff',
     padding: 16,
   },
   centerContainer: {
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
-    backgroundColor: 'transparent',
+    backgroundColor: '#fff',
   },
   loadingText: {
     marginTop: 16,
