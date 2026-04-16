@@ -43,7 +43,7 @@ export const submitAnswer = async (
     body: JSON.stringify({
       attempt_id: request.attempt_id,
       question_id: request.question_id,
-      user_answer: request.user_answer,
+      user_answers: request.user_answers,
     }),
   });
 };

@@ -20,6 +20,33 @@ const processQueue = (error: Error | null, token: string | null = null) => {
   failedQueue = [];
 };
 
+const formatApiError = (error: any, fallback: string): string => {
+  const detail = error?.detail;
+
+  if (typeof detail === 'string') {
+    return detail;
+  }
+
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (typeof item === 'string') {
+          return item;
+        }
+
+        if (item?.msg) {
+          const location = Array.isArray(item.loc) ? item.loc.join('.') : item.loc;
+          return location ? `${location}: ${item.msg}` : item.msg;
+        }
+
+        return JSON.stringify(item);
+      })
+      .join('\n');
+  }
+
+  return error?.message || fallback;
+};
+
 async function refreshAccessToken(): Promise<string> {
   const refreshToken = await getRefreshToken();
   const sessionId = await getSessionId();
@@ -48,7 +75,7 @@ async function refreshAccessToken(): Promise<string> {
       throw new Error('Session expired. Please login again.');
     }
     const error = await response.json();
-    throw new Error(error.detail || 'Failed to refresh token');
+    throw new Error(formatApiError(error, 'Failed to refresh token'));
   }
 
   const result = await response.json();
@@ -105,7 +132,7 @@ export async function apiRequest<T = any>(
 
         if (!retryResponse.ok) {
           const error = await retryResponse.json();
-          throw new Error(error.detail || 'Request failed after token refresh');
+          throw new Error(formatApiError(error, 'Request failed after token refresh'));
         }
 
         return retryResponse.json();
@@ -120,7 +147,7 @@ export async function apiRequest<T = any>(
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || 'Request failed');
+      throw new Error(formatApiError(error, 'Request failed'));
     }
 
     return response.json();

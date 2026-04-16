@@ -25,7 +25,8 @@ export default function QuizAttemptScreen() {
 
   const [attemptId, setAttemptId] = useState<number | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState<QuizQuestion | null>(null);
-  const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
+  const [nextQuestion, setNextQuestion] = useState<QuizQuestion | null>(null);
+  const [selectedAnswers, setSelectedAnswers] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,10 +35,29 @@ export default function QuizAttemptScreen() {
   const [resultModalVisible, setResultModalVisible] = useState(false);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  const [explanation, setExplanation] = useState<string | null>(null);
   const [correctAnswerText, setCorrectAnswerText] = useState<string | null>(null);
 
-  // Navigation state: whether there are more questions
-  const [hasMoreQuestions, setHasMoreQuestions] = useState(true);
+  const isMultipleChoiceQuestion = (question: QuizQuestion | null) => {
+    const questionType = question?.question_type;
+    const code = questionType?.code?.toLowerCase() || '';
+    const name = questionType?.name?.toLowerCase() || '';
+    const description = questionType?.description?.toLowerCase() || '';
+    const typeText = `${code} ${name} ${description}`;
+
+    return (
+      typeText.includes('multiple') ||
+      typeText.includes('multi') ||
+      typeText.includes('many') ||
+      typeText.includes('several') ||
+      typeText.includes('множе') ||
+      typeText.includes('несколь')
+    );
+  };
+
+  const isMultipleChoice = isMultipleChoiceQuestion(currentQuestion);
+  const hasSelectedAnswers = selectedAnswers.length > 0;
+  const hasNextQuestion = nextQuestion !== null;
 
   useEffect(() => {
     if (id) {
@@ -70,33 +90,42 @@ export default function QuizAttemptScreen() {
 
   const handleAnswerSelect = (answer: string) => {
     if (submitting) return;
-    setSelectedAnswer(answer);
+
+    if (!isMultipleChoice) {
+      setSelectedAnswers([answer]);
+      return;
+    }
+
+    setSelectedAnswers((prev) =>
+      prev.includes(answer)
+        ? prev.filter((selectedAnswer) => selectedAnswer !== answer)
+        : [...prev, answer]
+    );
   };
 
   const handleSubmitAnswer = async () => {
-    if (selectedAnswer === null || !currentQuestion || !attemptId) return;
+    if (!hasSelectedAnswers || !currentQuestion || !attemptId) return;
 
     try {
       setSubmitting(true);
       const result = await submitAnswer({
         attempt_id: attemptId,
         question_id: currentQuestion.id,
-        user_answer: selectedAnswer,
+        user_answers: selectedAnswers,
       });
 
       setIsCorrect(result.is_correct);
       setHint(result.hint || null);
-      setCorrectAnswerText(result.correct_answer_text || null);
-      setResultModalVisible(true);
+      setExplanation(result.explanation || null);
+      setCorrectAnswerText(result.correct_answers_text?.join(', ') || null);
 
-      // Check if there are more questions from the response
-      if (result.next_question) {
-        setHasMoreQuestions(true);
-      } else if (result.is_completed) {
-        setHasMoreQuestions(false);
-      } else {
-        setHasMoreQuestions(false);
+      let receivedNextQuestion = result.next_question;
+      if (!result.is_completed && !receivedNextQuestion) {
+        receivedNextQuestion = await fetchCurrentQuestion(attemptId);
       }
+
+      setNextQuestion(result.is_completed ? null : receivedNextQuestion);
+      setResultModalVisible(true);
     } catch (err: any) {
       console.error('Error submitting answer:', err);
       setError(err.message || 'Не удалось отправить ответ');
@@ -107,30 +136,19 @@ export default function QuizAttemptScreen() {
 
   const handleNextQuestion = async () => {
     setResultModalVisible(false);
-    setSelectedAnswer(null);
+    setSelectedAnswers([]);
     setIsCorrect(null);
     setHint(null);
+    setExplanation(null);
     setCorrectAnswerText(null);
 
-    if (!attemptId) return;
-
-    try {
-      showLoading();
-      const nextQuestion = await fetchCurrentQuestion(attemptId);
-
-      if (!nextQuestion) {
-        // No more questions, show results
-        await handleShowResults();
-      } else {
-        setCurrentQuestion(nextQuestion);
-        setHasMoreQuestions(true);
-      }
-    } catch (err: any) {
-      console.error('Error fetching next question:', err);
+    if (!nextQuestion) {
       await handleShowResults();
-    } finally {
-      hideLoading();
+      return;
     }
+
+    setCurrentQuestion(nextQuestion);
+    setNextQuestion(null);
   };
 
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -178,6 +196,7 @@ export default function QuizAttemptScreen() {
 
   const handleFinishQuiz = async () => {
     setResultModalVisible(false);
+    setNextQuestion(null);
     await handleShowResults();
   };
 
@@ -228,11 +247,14 @@ export default function QuizAttemptScreen() {
         <Text style={styles.progressText}>
           {currentQuestion.text}
         </Text>
+        {isMultipleChoice ? (
+          <Text style={styles.questionHint}>Можно выбрать несколько вариантов</Text>
+        ) : null}
       </View>
 
       <View style={styles.answersContainer}>
         {(currentQuestion.answers || []).map((answer, index) => {
-          const isSelected = selectedAnswer === answer;
+          const isSelected = selectedAnswers.includes(answer);
           return (
             <TouchableOpacity
               key={index}
@@ -244,6 +266,16 @@ export default function QuizAttemptScreen() {
               activeOpacity={0.7}
               disabled={submitting}
             >
+              {isMultipleChoice ? (
+                <View
+                  style={[
+                    styles.answerCheckbox,
+                    isSelected && styles.answerCheckboxSelected,
+                  ]}
+                >
+                  {isSelected ? <Text style={styles.answerCheckboxText}>✓</Text> : null}
+                </View>
+              ) : null}
               <Text
                 style={[
                   styles.answerText,
@@ -260,10 +292,10 @@ export default function QuizAttemptScreen() {
       <TouchableOpacity
         style={[
           styles.submitButton,
-          (selectedAnswer === null || submitting) && styles.submitButtonDisabled,
+          (!hasSelectedAnswers || submitting) && styles.submitButtonDisabled,
         ]}
         onPress={handleSubmitAnswer}
-        disabled={selectedAnswer === null || submitting}
+        disabled={!hasSelectedAnswers || submitting}
         activeOpacity={0.7}
       >
         {submitting ? (
@@ -288,6 +320,12 @@ export default function QuizAttemptScreen() {
                 <View style={styles.correctIcon}>
                   <Text style={styles.correctIconText}>✓</Text>
                 </View>
+                {explanation ? (
+                  <View style={styles.hintContainer}>
+                    <Text style={styles.hintLabel}>Пояснение:</Text>
+                    <Text style={styles.hintText}>{explanation}</Text>
+                  </View>
+                ) : null}
               </>
             ) : (
               <>
@@ -309,11 +347,11 @@ export default function QuizAttemptScreen() {
 
             <TouchableOpacity
               style={styles.nextButton}
-              onPress={hasMoreQuestions ? handleNextQuestion : handleFinishQuiz}
+              onPress={hasNextQuestion ? handleNextQuestion : handleFinishQuiz}
               activeOpacity={0.7}
             >
               <Text style={styles.nextButtonText}>
-                {hasMoreQuestions ? 'Следующий вопрос' : 'Подвести итоги'}
+                {hasNextQuestion ? 'Далее' : 'Подвести итоги'}
               </Text>
             </TouchableOpacity>
           </Pressable>
@@ -351,6 +389,11 @@ const styles = StyleSheet.create({
     color: '#000',
     lineHeight: 26,
   },
+  questionHint: {
+    marginTop: 8,
+    fontSize: 14,
+    color: '#666',
+  },
   answersContainer: {
     marginBottom: 20,
     backgroundColor: 'transparent',
@@ -367,18 +410,42 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   answerButtonSelected: {
     borderColor: '#2f95dc',
     backgroundColor: '#f0f8ff',
   },
   answerText: {
+    flex: 1,
     fontSize: 16,
     color: '#333',
   },
   answerTextSelected: {
     fontWeight: '600',
     color: '#2f95dc',
+  },
+  answerCheckbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#c8c8c8',
+    marginRight: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+  },
+  answerCheckboxSelected: {
+    borderColor: '#2f95dc',
+    backgroundColor: '#2f95dc',
+  },
+  answerCheckboxText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+    lineHeight: 18,
   },
   submitButton: {
     backgroundColor: '#2DB744',

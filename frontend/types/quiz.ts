@@ -1,3 +1,10 @@
+export interface ClassifierRead {
+  id: number;
+  code: string;
+  name: string;
+  description?: string | null;
+}
+
 export interface Quiz {
   id: number;
   title: string;
@@ -14,7 +21,7 @@ export interface Quiz {
 export interface QuizQuestion {
   id: number;
   text: string;
-  question_type?: any;
+  question_type?: ClassifierRead | null;
   answers: string[];
   points: number;
   order: number;
@@ -43,7 +50,7 @@ export interface QuizAttemptHistoryItem {
 export interface QuizSubmitRequest {
   attempt_id: number;
   question_id: number;
-  user_answer: string;
+  user_answers: string[];
 }
 
 export interface QuizSubmitResponse {
@@ -51,7 +58,7 @@ export interface QuizSubmitResponse {
   points_earned: number;
   explanation?: string | null;
   hint?: string | null;
-  correct_answer_text?: string | null;
+  correct_answers_text?: string[] | null;
   next_question: QuizQuestion | null;
   is_completed: boolean;
   progress: number;
@@ -74,8 +81,8 @@ export interface QuizResultResponse {
 export interface UserAnswerDetail {
   question_id: number;
   question_text: string;
-  user_answer: string;
-  correct_answer: string;
+  user_answers?: string[] | null;
+  correct_answers: string[];
   is_correct: boolean;
   points_earned: number;
   explanation?: string | null;
