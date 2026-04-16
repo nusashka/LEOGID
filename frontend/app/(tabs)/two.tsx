@@ -17,6 +17,7 @@ import { fetchQuizAttempts } from '@/api/quiz';
 import { useRouter } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useLoading } from '@/context/LoadingContext';
+import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { AGE_CATEGORIES } from '@/constants/AgeCategories';
 
 const EMPTY_QUIZ_STATS = {
@@ -29,6 +30,7 @@ const EMPTY_QUIZ_STATS = {
 export default function ProfileScreen() {
   const router = useRouter();
   const { showLoading } = useLoading();
+  const { stop: stopAudioPlayer } = useAudioPlayer();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [ageCategoryName, setAgeCategoryName] = useState<string | null>(null);
   const [guestAgeCategoryName, setGuestAgeCategoryName] = useState<string>('Не указана');
@@ -177,6 +179,7 @@ export default function ProfileScreen() {
           style: 'destructive',
           onPress: async () => {
             showLoading();
+            stopAudioPlayer();
             await removeToken();
             router.replace('/welcome');
           },

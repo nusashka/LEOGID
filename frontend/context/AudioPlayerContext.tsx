@@ -251,6 +251,7 @@ export function AudioPlayerProvider({
     playRequestIdRef.current += 1;
     audioPlayer.pause();
     audioPlayer.currentTime = 0;
+    audioPlayer.replace(null, true);
     setIsPlaying(false);
     setPosition(0);
     setDuration(0);
