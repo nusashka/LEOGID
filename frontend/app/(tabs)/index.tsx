@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import {
   Image,
   StyleSheet,
@@ -19,7 +19,7 @@ import { API_URL } from '@/constants/Config';
 import { useFavorites } from '@/context/FavoritesContext';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { isAuthenticated } from '@/api/auth';
-import { useRouter, Stack } from 'expo-router';
+import { useRouter, Stack, useFocusEffect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
@@ -32,7 +32,7 @@ import { Animal } from '@/types/animal';
 
 export default function AnimalsScreen() {
   const router = useRouter();
-  const { isFavorite, addFavorite, removeFavorite } = useFavorites();
+  const { isFavorite, addFavorite, removeFavorite, refreshFavorites } = useFavorites();
   const { hideLoading } = useLoading();
 
 
@@ -49,6 +49,12 @@ export default function AnimalsScreen() {
   useEffect(() => {
     checkAuth();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshFavorites();
+    }, [refreshFavorites])
+  );
 
   const checkAuth = async () => {
     const auth = await isAuthenticated();
@@ -153,13 +159,16 @@ export default function AnimalsScreen() {
     const isFav = isFavorite(item.id);
     const kindName = typeof item.kind === 'object' ? item.kind.name : item.kind;
 
-    const toggleFavorite = () => {
+    const toggleFavorite = async () => {
       if (isFav) {
-        removeFavorite(item.id);
+        const removed = await removeFavorite(item.id);
+        if (!removed) {
+          Alert.alert('Ошибка', 'Не удалось обновить избранное');
+        }
       } else {
-        const added = addFavorite(item);
+        const added = await addFavorite(item);
         if (!added) {
-          Alert.alert('Лимит избранного', 'в избранном может храниться максимум 20 животных');
+          Alert.alert('Ошибка', 'Не удалось обновить избранное');
         }
       }
     };

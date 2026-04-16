@@ -58,14 +58,18 @@ export default function QuizListScreen() {
     }, [checkAuthAndLoadQuizzes])
   );
 
-  const handleRefresh = async () => {
+  const handleRefresh = useCallback(async () => {
+    if (isRefreshing) {
+      return;
+    }
+
     setIsRefreshing(true);
     try {
       await checkAuthAndLoadQuizzes();
     } finally {
       setIsRefreshing(false);
     }
-  };
+  }, [checkAuthAndLoadQuizzes, isRefreshing]);
 
   const handleStartQuiz = (quizId: number) => {
     router.push({
@@ -74,14 +78,23 @@ export default function QuizListScreen() {
     });
   };
 
+  const refreshControl = (
+    <RefreshControl
+      refreshing={isRefreshing}
+      onRefresh={handleRefresh}
+      enabled
+    />
+  );
+
   if (isGuest) {
     return (
       <View style={styles.container}>
         <ScrollView
           contentContainerStyle={styles.centerScrollContent}
-          refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
-          }
+          refreshControl={refreshControl}
+          alwaysBounceVertical
+          bounces
+          overScrollMode="always"
         >
           <Text style={styles.errorText}>{error}</Text>
         </ScrollView>
@@ -115,9 +128,10 @@ export default function QuizListScreen() {
       {error ? (
         <ScrollView
           contentContainerStyle={styles.centerScrollContent}
-          refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
-          }
+          refreshControl={refreshControl}
+          alwaysBounceVertical
+          bounces
+          overScrollMode="always"
         >
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity
@@ -131,9 +145,10 @@ export default function QuizListScreen() {
       ) : quizzes.length === 0 ? (
         <ScrollView
           contentContainerStyle={styles.centerScrollContent}
-          refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
-          }
+          refreshControl={refreshControl}
+          alwaysBounceVertical
+          bounces
+          overScrollMode="always"
         >
           <Text style={styles.emptyText}>
             Нет доступных викторин для вашей возрастной категории
@@ -144,12 +159,15 @@ export default function QuizListScreen() {
           data={quizzes}
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderQuizItem}
+          style={styles.list}
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={styles.cardSeparator} />}
           showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
-          }
+          onRefresh={handleRefresh}
+          refreshing={isRefreshing}
+          alwaysBounceVertical
+          bounces
+          overScrollMode="always"
         />
       )}
     </View>
@@ -169,9 +187,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   listContent: {
+    flexGrow: 1,
     padding: 16,
     paddingBottom: 28,
     backgroundColor: 'transparent',
+  },
+  list: {
+    flex: 1,
   },
   cardSeparator: {
     height: 14,

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
     Image,
     StyleSheet,
@@ -10,7 +10,7 @@ import {
     Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import { useLocalSearchParams, useRouter, Stack, useFocusEffect } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Text, View } from '@/components/Themed';
 import { apiRequest } from '@/api/apiClient';
@@ -33,7 +33,7 @@ function truncateDescription(text: string | null): string {
 export default function ZooDetailsScreen() {
     const { id, zooData } = useLocalSearchParams<{ id: string; zooData?: string }>();
     const router = useRouter();
-    const { isFavorite, addFavorite, removeFavorite } = useFavorites();
+    const { isFavorite, addFavorite, removeFavorite, refreshFavorites } = useFavorites();
 
     const [zoo, setZoo] = useState<Zoo | null>(null);
     const [loading, setLoading] = useState(true);
@@ -70,6 +70,12 @@ export default function ZooDetailsScreen() {
             fetchAnimals();
         }
     }, [id, zooData]);
+
+    useFocusEffect(
+        useCallback(() => {
+            refreshFavorites();
+        }, [refreshFavorites])
+    );
 
     const fetchZooDetails = async () => {
         let hasCachedData = false;
@@ -135,16 +141,16 @@ export default function ZooDetailsScreen() {
         const isFav = isFavorite(animal.id);
         const kindName = typeof animal.kind === 'object' ? animal.kind.name : animal.kind;
 
-        const toggleFavorite = () => {
+        const toggleFavorite = async () => {
             if (isFav) {
-                removeFavorite(animal.id);
+                const removed = await removeFavorite(animal.id);
+                if (!removed) {
+                    Alert.alert('Ошибка', 'Не удалось обновить избранное');
+                }
             } else {
-                const added = addFavorite(animal);
+                const added = await addFavorite(animal);
                 if (!added) {
-                    Alert.alert(
-                        'Лимит избранного',
-                        'в избранном может храниться максимум 20 животных'
-                    );
+                    Alert.alert('Ошибка', 'Не удалось обновить избранное');
                 }
             }
         };

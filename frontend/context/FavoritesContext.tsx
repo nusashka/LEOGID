@@ -1,78 +1,124 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { createContext, useCallback, useState, useEffect, useContext } from 'react';
 
+import { getRefreshToken } from '@/api/auth';
+import { addFavoriteAnimal, fetchFavorites, removeFavoriteAnimal } from '@/api/favorites';
 import { Animal } from '@/types/animal';
-
-
-const MAX_FAVORITES = 20;
 
 interface FavoritesContextType {
     favorites: Animal[];
-    addFavorite: (animal: Animal) => boolean;
-    removeFavorite: (animalId: number) => void;
+    loading: boolean;
+    addFavorite: (animal: Animal) => Promise<boolean>;
+    removeFavorite: (animalId: number) => Promise<boolean>;
     isFavorite: (animalId: number) => boolean;
+    refreshFavorites: () => Promise<void>;
+    clearFavorites: () => void;
 }
 
 const FavoritesContext = createContext<FavoritesContextType | undefined>(undefined);
 
-const FAVORITES_STORAGE_KEY = '@favorites_v1';
-
 export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [favorites, setFavorites] = useState<Animal[]>([]);
+    const [loading, setLoading] = useState(false);
 
-    useEffect(() => {
-        loadFavorites();
+    const clearFavorites = useCallback(() => {
+        setFavorites([]);
     }, []);
 
-    const loadFavorites = async () => {
+    const refreshFavorites = useCallback(async () => {
         try {
-            const data = await AsyncStorage.getItem(FAVORITES_STORAGE_KEY);
-            if (data) {
-                setFavorites(JSON.parse(data));
+            const refreshToken = await getRefreshToken();
+            if (!refreshToken) {
+                clearFavorites();
+                setLoading(false);
+                return;
             }
+
+            setLoading(true);
+            const serverFavorites = await fetchFavorites();
+            setFavorites(serverFavorites);
         } catch (e) {
             console.error('Failed to load favorites', e);
+            clearFavorites();
+        } finally {
+            setLoading(false);
         }
-    };
+    }, [clearFavorites]);
 
-    const saveFavorites = async (newFavorites: Animal[]) => {
-        try {
-            await AsyncStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(newFavorites));
-        } catch (e) {
-            console.error('Failed to save favorites', e);
-        }
-    };
+    useEffect(() => {
+        refreshFavorites();
+    }, [refreshFavorites]);
 
-    const addFavorite = (animal: Animal): boolean => {
-        if (favorites.length >= MAX_FAVORITES) {
+    const addFavorite = useCallback(async (animal: Animal): Promise<boolean> => {
+        const refreshToken = await getRefreshToken();
+        if (!refreshToken) {
+            clearFavorites();
             return false;
         }
 
-        setFavorites((prev) => {
-            if (prev.find((a) => a.id === animal.id)) {
-                return prev;
+        if (favorites.some((a) => a.id === animal.id)) {
+            return true;
+        }
+
+        setFavorites((prev) => [...prev, animal]);
+
+        try {
+            await addFavoriteAnimal(animal.id);
+            await refreshFavorites();
+            return true;
+        } catch (e) {
+            console.error('Failed to add favorite', e);
+            setFavorites((prev) => prev.filter((a) => a.id !== animal.id));
+            return false;
+        }
+    }, [clearFavorites, favorites, refreshFavorites]);
+
+    const removeFavorite = useCallback(async (animalId: number): Promise<boolean> => {
+        const refreshToken = await getRefreshToken();
+        if (!refreshToken) {
+            clearFavorites();
+            return false;
+        }
+
+        const removedAnimal = favorites.find((animal) => animal.id === animalId);
+
+        setFavorites((prev) => prev.filter((a) => a.id !== animalId));
+
+        try {
+            await removeFavoriteAnimal(animalId);
+            await refreshFavorites();
+            return true;
+        } catch (e) {
+            console.error('Failed to remove favorite', e);
+            await refreshFavorites();
+
+            if (removedAnimal) {
+                setFavorites((prev) => (
+                    prev.some((animal) => animal.id === animalId)
+                        ? prev
+                        : [...prev, removedAnimal]
+                ));
             }
-            const updated = [...prev, animal];
-            saveFavorites(updated);
-            return updated;
-        });
-        return true;
-    };
 
-    const removeFavorite = (animalId: number) => {
-        setFavorites((prev) => {
-            const updated = prev.filter((a) => a.id !== animalId);
-            saveFavorites(updated);
-            return updated;
-        });
-    };
+            return false;
+        }
+    }, [clearFavorites, favorites, refreshFavorites]);
 
-    const isFavorite = (animalId: number) => {
+    const isFavorite = useCallback((animalId: number) => {
         return favorites.some((a) => a.id === animalId);
-    };
+    }, [favorites]);
 
     return (
-        <FavoritesContext.Provider value={{ favorites, addFavorite, removeFavorite, isFavorite }}>
+        <FavoritesContext.Provider
+            value={{
+                favorites,
+                loading,
+                addFavorite,
+                removeFavorite,
+                isFavorite,
+                refreshFavorites,
+                clearFavorites,
+            }}
+        >
             {children}
         </FavoritesContext.Provider>
     );

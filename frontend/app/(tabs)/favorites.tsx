@@ -1,15 +1,17 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
+  Alert,
   StyleSheet,
   TouchableOpacity,
   Image,
-  ScrollView,
+  RefreshControl,
+  FlatList,
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { Text, View } from '@/components/Themed';
 import { useFavorites } from '@/context/FavoritesContext';
 import { API_URL } from '@/constants/Config';
-import { Stack } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 import { AnimalDetailModal } from '@/components/AnimalDetailModal';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { Animal } from '@/types/animal';
@@ -19,12 +21,10 @@ import { useState } from 'react';
 
 const SwipeableFavoriteItem = ({ 
   animal, 
-  onRemove, 
   onOpen,
   onRequestRemove 
 }: { 
   animal: Animal, 
-  onRemove: (id: number) => void, 
   onOpen: (animal: Animal) => void,
   onRequestRemove: (animal: Animal) => void,
 }) => {
@@ -73,19 +73,29 @@ const SwipeableFavoriteItem = ({
 };
 
 export default function FavoritesScreen() {
-  const { favorites, removeFavorite } = useFavorites();
+  const { favorites, removeFavorite, refreshFavorites } = useFavorites();
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
   const [animalToRemove, setAnimalToRemove] = useState<Animal | null>(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshFavorites();
+    }, [refreshFavorites])
+  );
 
   const handleRequestRemove = (animal: Animal) => {
     setAnimalToRemove(animal);
     setIsModalVisible(true);
   };
 
-  const handleConfirmRemove = () => {
+  const handleConfirmRemove = async () => {
     if (animalToRemove) {
-      removeFavorite(animalToRemove.id);
+      const removed = await removeFavorite(animalToRemove.id);
+      if (!removed) {
+        Alert.alert('Ошибка', 'Не удалось удалить животное из избранного');
+      }
       setAnimalToRemove(null);
       setIsModalVisible(false);
     }
@@ -96,6 +106,22 @@ export default function FavoritesScreen() {
     setIsModalVisible(false);
   };
 
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshFavorites();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const renderFavoriteItem = ({ item }: { item: Animal }) => (
+    <SwipeableFavoriteItem
+      animal={item}
+      onOpen={setSelectedAnimal}
+      onRequestRemove={handleRequestRemove}
+    />
+  );
 
   return (
     <View style={styles.container}>
@@ -109,23 +135,18 @@ export default function FavoritesScreen() {
           ),
         }} 
       />
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.favoritesSection}>
-          {favorites.length === 0 ? (
-            <Text style={styles.emptyFavorites}>У вас пока нет избранных животных</Text>
-          ) : (
-            favorites.map((animal) => (
-              <SwipeableFavoriteItem
-                key={animal.id}
-                animal={animal}
-                onRemove={removeFavorite}
-                onOpen={setSelectedAnimal}
-                onRequestRemove={handleRequestRemove}
-              />
-            ))
-          )}
-        </View>
-      </ScrollView>
+      <FlatList
+        data={favorites}
+        keyExtractor={(animal) => animal.id.toString()}
+        renderItem={renderFavoriteItem}
+        contentContainerStyle={styles.scrollContent}
+        ListEmptyComponent={
+          <Text style={styles.emptyFavorites}>У вас пока нет избранных животных</Text>
+        }
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
+        }
+      />
 
       <AnimalDetailModal
         animal={selectedAnimal}
@@ -152,12 +173,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: 20,
     paddingTop: 24,
     paddingBottom: 40,
-  },
-  favoritesSection: {
-    marginTop: 0,
   },
   favoritesCount: {
     fontSize: 16,
