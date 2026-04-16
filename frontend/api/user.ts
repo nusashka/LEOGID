@@ -1,4 +1,5 @@
 import { apiRequest } from '@/api/apiClient';
+import { getGuestAgeCategoryId } from '@/api/auth';
 
 export interface UserProfile {
     id: number;
@@ -16,6 +17,15 @@ interface ClassifierItem {
 
 export async function fetchMe(): Promise<UserProfile> {
     return apiRequest<UserProfile>('/user/me/');
+}
+
+export async function fetchCurrentAgeCategoryId(): Promise<number | null> {
+    try {
+        const user = await fetchMe();
+        return user.age_category_id;
+    } catch {
+        return getGuestAgeCategoryId();
+    }
 }
 
 export async function fetchAgeCategoryName(id: number): Promise<string> {

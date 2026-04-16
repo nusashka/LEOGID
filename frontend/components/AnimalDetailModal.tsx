@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { AudioGuide, fetchAnimalAudioGuides } from '@/api/audio';
 import { fetchAnimalDescription } from '@/api/description';
-import { fetchMe } from '@/api/user';
+import { fetchCurrentAgeCategoryId } from '@/api/user';
 import { Text, View } from '@/components/Themed';
 import { API_URL } from '@/constants/Config';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
@@ -91,9 +91,9 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
       setAudioGuides([]);
 
       try {
-        const user = await fetchMe();
+        const ageCategoryId = await fetchCurrentAgeCategoryId();
 
-        if (!user.age_category_id) {
+        if (!ageCategoryId) {
           if (isActive) {
             setFullDescription(null);
             setAudioGuides([]);
@@ -102,8 +102,8 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
         }
 
         const [description, guides] = await Promise.all([
-          fetchAnimalDescription(animal.id, user.age_category_id),
-          fetchAnimalAudioGuides(animal.id, user.age_category_id),
+          fetchAnimalDescription(animal.id, ageCategoryId),
+          fetchAnimalAudioGuides(animal.id, ageCategoryId),
         ]);
 
         if (isActive) {
