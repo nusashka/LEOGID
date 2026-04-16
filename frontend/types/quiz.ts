@@ -28,6 +28,18 @@ export interface QuizAttempt {
   started_at: string;
 }
 
+export interface QuizAttemptHistoryItem {
+  id: number;
+  quiz_id: number;
+  started_at: string;
+  completed_at?: string | null;
+  total_score: number;
+  correct_answers_count: number;
+  total_questions_answered?: number;
+  is_completed?: boolean;
+  progress_percentage?: number;
+}
+
 export interface QuizSubmitRequest {
   attempt_id: number;
   question_id: number;

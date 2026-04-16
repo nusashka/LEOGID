@@ -12,17 +12,17 @@ import {
 import { ScrollView } from 'react-native-gesture-handler';
 import { Text, View } from '@/components/Themed';
 import { fetchMe, fetchAgeCategoryName, updateUser, UserProfile } from '@/api/user';
-import { getRefreshToken, removeToken } from '@/api/auth';
+import { getGuestAgeCategoryId, getRefreshToken, removeToken } from '@/api/auth';
+import { fetchQuizAttempts } from '@/api/quiz';
 import { useRouter } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useLoading } from '@/context/LoadingContext';
+import { AGE_CATEGORIES } from '@/constants/AgeCategories';
 
-const AGE_CATEGORIES = [
-  { id: 1, label: '5-7 лет' },
-  { id: 2, label: '8-10 лет' },
-  { id: 3, label: '11-12 лет' },
-  { id: 4, label: 'Взрослый' },
-];
+const EMPTY_QUIZ_STATS = {
+  completedCount: 0,
+  totalScore: 0,
+};
 
 
 
@@ -31,9 +31,11 @@ export default function ProfileScreen() {
   const { showLoading } = useLoading();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [ageCategoryName, setAgeCategoryName] = useState<string | null>(null);
+  const [guestAgeCategoryName, setGuestAgeCategoryName] = useState<string>('Не указана');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isGuest, setIsGuest] = useState(false);
+  const [quizStats, setQuizStats] = useState(EMPTY_QUIZ_STATS);
 
 
   const [editingNickname, setEditingNickname] = useState(false);
@@ -49,13 +51,38 @@ export default function ProfileScreen() {
     try {
       const refreshToken = await getRefreshToken();
       if (!refreshToken) {
+        const guestAgeCategoryId = await getGuestAgeCategoryId();
+        const guestAgeCategory = AGE_CATEGORIES.find(
+          (category) => category.id === guestAgeCategoryId
+        );
+        let resolvedGuestAgeCategoryName = 'Не указана';
+        if (guestAgeCategoryId != null) {
+          resolvedGuestAgeCategoryName = guestAgeCategory?.label ?? await fetchAgeCategoryName(guestAgeCategoryId);
+        }
         setIsGuest(true);
+        setGuestAgeCategoryName(resolvedGuestAgeCategoryName);
+        setQuizStats(EMPTY_QUIZ_STATS);
         setLoading(false);
         return;
       }
 
-      const user = await fetchMe();
+      setIsGuest(false);
+      const [user, quizAttempts] = await Promise.all([
+        fetchMe(),
+        fetchQuizAttempts(),
+      ]);
       setProfile(user);
+
+      const completedAttempts = quizAttempts.filter(
+        (attempt) => attempt.is_completed || Boolean(attempt.completed_at)
+      );
+      setQuizStats({
+        completedCount: completedAttempts.length,
+        totalScore: completedAttempts.reduce(
+          (sum, attempt) => sum + (attempt.total_score ?? 0),
+          0
+        ),
+      });
 
       if (user.age_category_id != null) {
         const name = await fetchAgeCategoryName(user.age_category_id);
@@ -175,6 +202,11 @@ export default function ProfileScreen() {
           <View style={styles.card}>
             <Text style={styles.label}>Никнейм</Text>
             <Text style={styles.value}>Гость</Text>
+
+            <View style={styles.separator} lightColor="#eee" />
+
+            <Text style={styles.label}>Возрастная категория</Text>
+            <Text style={styles.value}>{guestAgeCategoryName}</Text>
           </View>
 
 
@@ -299,6 +331,21 @@ export default function ProfileScreen() {
         </View>
 
 
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Статистика викторин</Text>
+          <View style={styles.statsRow}>
+            <View style={styles.statItem}>
+              <Text style={styles.statValue}>{quizStats.completedCount}</Text>
+              <Text style={styles.statLabel}>Пройдено викторин</Text>
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.statItem}>
+              <Text style={styles.statValue}>{quizStats.totalScore}</Text>
+              <Text style={styles.statLabel}>Суммарно набрано баллов</Text>
+            </View>
+          </View>
+        </View>
+
 
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
           <Text style={styles.logoutButtonText}>Выйти</Text>
@@ -368,6 +415,36 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 12,
     padding: 20,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 16,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    justifyContent: 'space-between',
+  },
+  statItem: {
+    flex: 1,
+  },
+  statValue: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#2DB744',
+    marginBottom: 4,
+  },
+  statLabel: {
+    fontSize: 13,
+    opacity: 0.65,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  statDivider: {
+    width: 1,
+    marginHorizontal: 16,
+    backgroundColor: '#eee',
   },
   label: {
     fontSize: 13,

@@ -1,23 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
   RefreshControl,
+  ScrollView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Text, View } from '@/components/Themed';
 import { fetchQuizzes } from '@/api/quiz';
 import type { Quiz } from '@/types/quiz';
 import { getRefreshToken } from '@/api/auth';
 import { fetchMe } from '@/api/user';
-
-const AGE_CATEGORIES = [
-  { id: 1, label: '5-7 лет' },
-  { id: 2, label: '8-10 лет' },
-  { id: 3, label: '11-12 лет' },
-  { id: 4, label: 'Взрослый' },
-];
+import { AGE_CATEGORIES } from '@/constants/AgeCategories';
 
 export default function QuizListScreen() {
   const router = useRouter();
@@ -27,15 +22,12 @@ export default function QuizListScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [ageCategoryLabel, setAgeCategoryLabel] = useState('');
 
-  useEffect(() => {
-    checkAuthAndLoadQuizzes();
-  }, []);
-
-  const checkAuthAndLoadQuizzes = async () => {
+  const checkAuthAndLoadQuizzes = useCallback(async () => {
     try {
       const refreshToken = await getRefreshToken();
       if (!refreshToken) {
         setIsGuest(true);
+        setQuizzes([]);
         setError('Раздел викторин доступен только для авторизованных пользователей');
         return;
       }
@@ -58,12 +50,21 @@ export default function QuizListScreen() {
       console.error('Error loading quizzes:', err);
       setError('Ошибка загрузки викторин');
     }
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      checkAuthAndLoadQuizzes();
+    }, [checkAuthAndLoadQuizzes])
+  );
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    await checkAuthAndLoadQuizzes();
-    setIsRefreshing(false);
+    try {
+      await checkAuthAndLoadQuizzes();
+    } finally {
+      setIsRefreshing(false);
+    }
   };
 
   const handleStartQuiz = (quizId: number) => {
@@ -76,9 +77,14 @@ export default function QuizListScreen() {
   if (isGuest) {
     return (
       <View style={styles.container}>
-        <View style={styles.centerContainer}>
+        <ScrollView
+          contentContainerStyle={styles.centerScrollContent}
+          refreshControl={
+            <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
+          }
+        >
           <Text style={styles.errorText}>{error}</Text>
-        </View>
+        </ScrollView>
       </View>
     );
   }
@@ -104,19 +110,15 @@ export default function QuizListScreen() {
     </View>
   );
 
-  const renderListHeader = () => (
-    <View style={styles.listHeader}>
-      <Text style={styles.listTitle}>Подберите викторину по возрасту</Text>
-      <Text style={styles.listSubtitle}>
-        Для категории {ageCategoryLabel.toLowerCase()} доступно: {quizzes.length}
-      </Text>
-    </View>
-  );
-
   return (
     <View style={styles.container}>
       {error ? (
-        <View style={styles.centerContainer}>
+        <ScrollView
+          contentContainerStyle={styles.centerScrollContent}
+          refreshControl={
+            <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
+          }
+        >
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity
             style={styles.retryButton}
@@ -125,20 +127,24 @@ export default function QuizListScreen() {
           >
             <Text style={styles.retryButtonText}>Повторить</Text>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
       ) : quizzes.length === 0 ? (
-        <View style={styles.centerContainer}>
+        <ScrollView
+          contentContainerStyle={styles.centerScrollContent}
+          refreshControl={
+            <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
+          }
+        >
           <Text style={styles.emptyText}>
             Нет доступных викторин для вашей возрастной категории
           </Text>
-        </View>
+        </ScrollView>
       ) : (
         <FlatList
           data={quizzes}
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderQuizItem}
           contentContainerStyle={styles.listContent}
-          ListHeaderComponent={renderListHeader}
           ItemSeparatorComponent={() => <View style={styles.cardSeparator} />}
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -155,8 +161,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f3f7f2',
   },
-  centerContainer: {
-    flex: 1,
+  centerScrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -166,25 +172,6 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 28,
     backgroundColor: 'transparent',
-  },
-  listHeader: {
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: '#dbe9d7',
-  },
-  listTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#163020',
-    marginBottom: 8,
-  },
-  listSubtitle: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#5c6f65',
   },
   cardSeparator: {
     height: 14,

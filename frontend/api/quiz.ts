@@ -2,6 +2,7 @@ import { apiRequest } from './apiClient';
 import type {
   Quiz,
   QuizAttempt,
+  QuizAttemptHistoryItem,
   QuizQuestion,
   QuizSubmitRequest,
   QuizSubmitResponse,
@@ -10,6 +11,10 @@ import type {
 
 export const fetchQuizzes = async (): Promise<Quiz[]> => {
   return apiRequest<Quiz[]>('/quiz/');
+};
+
+export const fetchQuizAttempts = async (): Promise<QuizAttemptHistoryItem[]> => {
+  return apiRequest<QuizAttemptHistoryItem[]>('/quiz/attempts');
 };
 
 export const startQuiz = async (quizId: number): Promise<QuizAttempt> => {

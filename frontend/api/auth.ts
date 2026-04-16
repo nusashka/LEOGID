@@ -15,6 +15,10 @@ export interface RegisterRequest {
   age_category_id: number;
 }
 
+export interface GuestLoginRequest {
+  age_category_id: number;
+}
+
 export interface ResetPasswordRequest {
   email: string;
   password: string;
@@ -31,6 +35,7 @@ const ACCESS_TOKEN_KEY = 'access_token';
 const REFRESH_TOKEN_KEY = 'refresh_token';
 const SESSION_ID_KEY = 'session_id';
 const RESET_TOKEN_KEY = 'reset_user_token';
+const GUEST_AGE_CATEGORY_ID_KEY = 'guest_age_category_id';
 
 const isWeb = typeof window !== 'undefined' && window.location;
 
@@ -209,6 +214,36 @@ function extractCookieValue(cookieHeader: string | null, cookieName: string): st
   return match?.[1] ?? null;
 }
 
+function decodeBase64Url(value: string): string {
+  const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+
+  if (typeof atob !== 'function') {
+    return '';
+  }
+
+  return atob(padded);
+}
+
+function getAgeCategoryIdFromToken(token: string | null): number | null {
+  if (!token) {
+    return null;
+  }
+
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) {
+      return null;
+    }
+
+    const decoded = JSON.parse(decodeBase64Url(payload));
+    const ageCategoryId = decoded?.age_category_id;
+    return typeof ageCategoryId === 'number' ? ageCategoryId : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function login(data: LoginRequest): Promise<AuthResponse> {
   const endpoint = '/user/login/';
   logApiRequest('POST', endpoint);
@@ -362,8 +397,8 @@ export interface GuestAuthResponse {
   message: string;
 }
 
-export async function guestLogin(): Promise<GuestAuthResponse> {
-  const endpoint = '/user/guest';
+export async function guestLogin(data: GuestLoginRequest): Promise<GuestAuthResponse> {
+  const endpoint = `/user/guest?age_category_id=${encodeURIComponent(data.age_category_id)}`;
   logApiRequest('POST', endpoint);
   const response = await fetch(`${API_URL}${endpoint}`, {
     method: 'POST',
@@ -381,8 +416,31 @@ export async function guestLogin(): Promise<GuestAuthResponse> {
   return safeJson(response);
 }
 
-export async function saveGuestAuthData(token: string): Promise<void> {
+export async function saveGuestAuthData(token: string, ageCategoryId?: number): Promise<void> {
   await saveToken(token);
+  if (ageCategoryId != null) {
+    await saveGuestAgeCategoryId(ageCategoryId);
+  }
+}
+
+export async function saveGuestAgeCategoryId(ageCategoryId: number): Promise<void> {
+  if (isWeb) {
+    await AsyncStorage.setItem(GUEST_AGE_CATEGORY_ID_KEY, ageCategoryId.toString());
+  } else {
+    await SecureStore.setItemAsync(GUEST_AGE_CATEGORY_ID_KEY, ageCategoryId.toString());
+  }
+}
+
+export async function getGuestAgeCategoryId(): Promise<number | null> {
+  const id = isWeb
+    ? await AsyncStorage.getItem(GUEST_AGE_CATEGORY_ID_KEY)
+    : await SecureStore.getItemAsync(GUEST_AGE_CATEGORY_ID_KEY);
+
+  if (id) {
+    return parseInt(id, 10);
+  }
+
+  return getAgeCategoryIdFromToken(await getToken());
 }
 
 export async function saveToken(token: string): Promise<void> {
@@ -463,11 +521,13 @@ export async function removeToken(): Promise<void> {
     await AsyncStorage.removeItem(REFRESH_TOKEN_KEY);
     await AsyncStorage.removeItem(SESSION_ID_KEY);
     await AsyncStorage.removeItem(RESET_TOKEN_KEY);
+    await AsyncStorage.removeItem(GUEST_AGE_CATEGORY_ID_KEY);
   } else {
     await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
     await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
     await SecureStore.deleteItemAsync(SESSION_ID_KEY);
     await SecureStore.deleteItemAsync(RESET_TOKEN_KEY);
+    await SecureStore.deleteItemAsync(GUEST_AGE_CATEGORY_ID_KEY);
   }
 }
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
     StyleSheet,
     TextInput,
@@ -18,13 +18,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useRouter } from 'expo-router';
 import { register, login, saveAuthData } from '@/api/auth';
 import { useLoading } from '@/context/LoadingContext';
-
-const AGE_CATEGORIES = [
-    { id: 1, label: '5-7 лет' },
-    { id: 2, label: '8-10 лет' },
-    { id: 3, label: '11-12 лет' },
-    { id: 4, label: 'Взрослый' },
-];
+import { fetchAgeCategories, type AgeCategory } from '@/api/classifiers';
 
 export default function RegisterScreen() {
     const router = useRouter();
@@ -37,6 +31,9 @@ export default function RegisterScreen() {
     const [confirmPassword, setConfirmPassword] = useState('');
     const [ageCategoryId, setAgeCategoryId] = useState<number | null>(null);
     const [agePickerVisible, setAgePickerVisible] = useState(false);
+    const [ageCategories, setAgeCategories] = useState<AgeCategory[]>([]);
+    const [ageCategoriesLoading, setAgeCategoriesLoading] = useState(true);
+    const [ageCategoriesError, setAgeCategoriesError] = useState<string | null>(null);
 
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -58,7 +55,27 @@ export default function RegisterScreen() {
         username.trim().length > 0 &&
         password.trim().length > 0 &&
         confirmPassword.trim().length > 0 &&
-        ageCategoryId !== null;
+        ageCategoryId !== null &&
+        !ageCategoriesLoading;
+
+    const loadAgeCategories = useCallback(async () => {
+        setAgeCategoriesLoading(true);
+        setAgeCategoriesError(null);
+        try {
+            const categories = await fetchAgeCategories();
+            setAgeCategories(categories);
+        } catch (error) {
+            setAgeCategoriesError(
+                error instanceof Error ? error.message : 'Не удалось загрузить возрастные категории'
+            );
+        } finally {
+            setAgeCategoriesLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        loadAgeCategories();
+    }, [loadAgeCategories]);
 
     const handleRegister = async () => {
         Keyboard.dismiss();
@@ -86,7 +103,10 @@ export default function RegisterScreen() {
             setConfirmPasswordError('Повторите пароль');
             hasError = true;
         }
-        if (!ageCategoryId) {
+        if (ageCategoriesError) {
+            setAgeError('Не удалось загрузить возрастные категории');
+            hasError = true;
+        } else if (!ageCategoryId) {
             setAgeError('Выберите возрастную категорию');
             hasError = true;
         }
@@ -143,7 +163,12 @@ export default function RegisterScreen() {
         }
     };
 
-    const selectedAgeLabel = AGE_CATEGORIES.find((cat) => cat.id === ageCategoryId)?.label;
+    const selectedAgeLabel = ageCategories.find((cat) => cat.id === ageCategoryId)?.label;
+    const agePickerPlaceholder = ageCategoriesLoading
+        ? 'Загрузка категорий...'
+        : ageCategoriesError
+            ? 'Не удалось загрузить категории'
+            : 'Выберите категорию';
 
     return (
         <ScrollView
@@ -314,15 +339,23 @@ export default function RegisterScreen() {
                         !!ageError && styles.inputContainerError,
                         !!ageError && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
                     ]}
-                    onPress={() => setAgePickerVisible(true)}
-                    disabled={loading}
+                    onPress={() => {
+                        if (ageCategoriesError) {
+                            loadAgeCategories();
+                            return;
+                        }
+                        if (!ageCategoriesLoading) {
+                            setAgePickerVisible(true);
+                        }
+                    }}
+                    disabled={loading || ageCategoriesLoading}
                     activeOpacity={0.7}
                 >
                     <Text style={[
                         styles.pickerText,
                         !selectedAgeLabel && styles.pickerPlaceholder,
                     ]}>
-                        {selectedAgeLabel || 'Выберите категорию'}
+                        {selectedAgeLabel || agePickerPlaceholder}
                     </Text>
                     <FontAwesome name="chevron-down" size={14} color="#B0B0B0" />
                 </TouchableOpacity>
@@ -348,7 +381,7 @@ export default function RegisterScreen() {
                 >
                     <View style={styles.modalContent}>
                         <FlatList
-                            data={AGE_CATEGORIES}
+                            data={ageCategories}
                             keyExtractor={(item) => item.id.toString()}
                             renderItem={({ item }) => (
                                 <TouchableOpacity

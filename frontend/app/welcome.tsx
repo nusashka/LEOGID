@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
     StyleSheet,
     TouchableOpacity,
@@ -10,21 +10,48 @@ import {
     StatusBar,
     Platform,
     Modal,
+    FlatList,
 } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useRouter } from 'expo-router';
 import { guestLogin, saveGuestAuthData } from '@/api/auth';
 import { useLoading } from '@/context/LoadingContext';
+import { fetchAgeCategories, type AgeCategory } from '@/api/classifiers';
 
 export default function WelcomeScreen() {
     const router = useRouter();
     const [guestLoading, setGuestLoading] = useState(false);
     const [showGuestWarning, setShowGuestWarning] = useState(false);
+    const [ageCategoryId, setAgeCategoryId] = useState<number | null>(null);
+    const [agePickerVisible, setAgePickerVisible] = useState(false);
+    const [ageError, setAgeError] = useState<string | null>(null);
+    const [ageCategories, setAgeCategories] = useState<AgeCategory[]>([]);
+    const [ageCategoriesLoading, setAgeCategoriesLoading] = useState(true);
+    const [ageCategoriesError, setAgeCategoriesError] = useState<string | null>(null);
     const { showLoading, hideLoading } = useLoading();
 
-    React.useEffect(() => {
+    useEffect(() => {
         hideLoading();
     }, []);
+
+    const loadAgeCategories = useCallback(async () => {
+        setAgeCategoriesLoading(true);
+        setAgeCategoriesError(null);
+        try {
+            const categories = await fetchAgeCategories();
+            setAgeCategories(categories);
+        } catch (error) {
+            setAgeCategoriesError(
+                error instanceof Error ? error.message : 'Не удалось загрузить возрастные категории'
+            );
+        } finally {
+            setAgeCategoriesLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        loadAgeCategories();
+    }, [loadAgeCategories]);
 
     const player = useVideoPlayer(require('../assets/video/welcome.mov'), p => {
         p.loop = true;
@@ -33,11 +60,24 @@ export default function WelcomeScreen() {
     });
 
     const confirmGuestLogin = async () => {
+        if (ageCategoriesLoading) {
+            setAgeError('Возрастные категории еще загружаются');
+            return;
+        }
+        if (ageCategoriesError) {
+            setAgeError('Не удалось загрузить возрастные категории');
+            return;
+        }
+        if (ageCategoryId == null) {
+            setAgeError('Выберите возрастную категорию');
+            return;
+        }
+
         setShowGuestWarning(false);
         setGuestLoading(true);
         try {
-            const response = await guestLogin();
-            await saveGuestAuthData(response.guest_token);
+            const response = await guestLogin({ age_category_id: ageCategoryId });
+            await saveGuestAuthData(response.guest_token, ageCategoryId);
             showLoading();
             router.replace('/(tabs)');
         } catch (error) {
@@ -46,6 +86,19 @@ export default function WelcomeScreen() {
             setGuestLoading(false);
         }
     };
+
+    const closeGuestWarning = () => {
+        setShowGuestWarning(false);
+        setAgePickerVisible(false);
+        setAgeError(null);
+    };
+
+    const selectedAgeLabel = ageCategories.find((cat) => cat.id === ageCategoryId)?.label;
+    const agePickerPlaceholder = ageCategoriesLoading
+        ? 'Загрузка категорий...'
+        : ageCategoriesError
+            ? 'Не удалось загрузить категории'
+            : 'Выберите категорию';
 
     return (
         <View style={styles.container}>
@@ -79,7 +132,10 @@ export default function WelcomeScreen() {
 
                 <TouchableOpacity
                     style={[styles.guestButton, guestLoading && styles.guestButtonDisabled]}
-                    onPress={() => setShowGuestWarning(true)}
+                    onPress={() => {
+                        setAgeError(null);
+                        setShowGuestWarning(true);
+                    }}
                     disabled={guestLoading}
                     activeOpacity={0.8}
                 >
@@ -102,7 +158,7 @@ export default function WelcomeScreen() {
                 visible={showGuestWarning}
                 transparent={true}
                 animationType="fade"
-                onRequestClose={() => setShowGuestWarning(false)}
+                onRequestClose={closeGuestWarning}
             >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
@@ -110,11 +166,80 @@ export default function WelcomeScreen() {
                         <Text style={styles.modalText}>
                             Прогресс в режиме гостя не сохранится. Продолжить?
                         </Text>
+
+                        <View style={styles.ageField}>
+                            <Text style={styles.ageLabel}>Возрастная категория</Text>
+                            <TouchableOpacity
+                                style={[
+                                    styles.agePickerTrigger,
+                                    !!ageError && styles.agePickerTriggerError,
+                                    agePickerVisible && styles.agePickerTriggerOpen,
+                                ]}
+                                onPress={() => {
+                                    if (ageCategoriesError) {
+                                        loadAgeCategories();
+                                        return;
+                                    }
+                                    if (!ageCategoriesLoading) {
+                                        setAgePickerVisible((visible) => !visible);
+                                    }
+                                }}
+                                disabled={ageCategoriesLoading}
+                                activeOpacity={0.8}
+                            >
+                                <Text
+                                    style={[
+                                        styles.agePickerText,
+                                        !selectedAgeLabel && styles.agePickerPlaceholder,
+                                    ]}
+                                >
+                                    {selectedAgeLabel || agePickerPlaceholder}
+                                </Text>
+                                <Text style={styles.agePickerChevron}>
+                                    {agePickerVisible ? '▲' : '▼'}
+                                </Text>
+                            </TouchableOpacity>
+                            {!!ageError && <Text style={styles.ageErrorText}>{ageError}</Text>}
+                            {agePickerVisible && (
+                                <View style={styles.ageOptions}>
+                                    <FlatList
+                                        data={ageCategories}
+                                        keyExtractor={(item) => item.id.toString()}
+                                        renderItem={({ item }) => (
+                                            <TouchableOpacity
+                                                style={[
+                                                    styles.ageOption,
+                                                    ageCategoryId === item.id && styles.ageOptionSelected,
+                                                ]}
+                                                onPress={() => {
+                                                    setAgeCategoryId(item.id);
+                                                    setAgeError(null);
+                                                    setAgePickerVisible(false);
+                                                }}
+                                                activeOpacity={0.8}
+                                            >
+                                                <Text
+                                                    style={[
+                                                        styles.ageOptionText,
+                                                        ageCategoryId === item.id && styles.ageOptionTextSelected,
+                                                    ]}
+                                                >
+                                                    {item.label}
+                                                </Text>
+                                                {ageCategoryId === item.id && (
+                                                    <Text style={styles.ageOptionCheck}>✓</Text>
+                                                )}
+                                            </TouchableOpacity>
+                                        )}
+                                    />
+                                </View>
+                            )}
+                        </View>
                         
                         <View style={styles.modalButtons}>
                             <TouchableOpacity 
                                 style={[styles.modalButton, styles.cancelButton]}
-                                onPress={() => setShowGuestWarning(false)}
+                                onPress={closeGuestWarning}
                                 activeOpacity={0.8}
                             >
                                 <Text style={styles.cancelButtonText}>Отмена</Text>
@@ -224,8 +349,91 @@ const styles = StyleSheet.create({
         fontFamily: 'SNPro-Regular',
         color: '#666666',
         textAlign: 'center',
-        marginBottom: 24,
+        marginBottom: 20,
         lineHeight: 24,
+    },
+    ageField: {
+        width: '100%',
+        marginBottom: 24,
+    },
+    ageLabel: {
+        fontSize: 14,
+        fontFamily: 'SNPro-Regular',
+        color: '#333333',
+        marginBottom: 8,
+    },
+    agePickerTrigger: {
+        height: 48,
+        borderWidth: 1.5,
+        borderColor: '#E0E0E0',
+        borderRadius: 12,
+        paddingHorizontal: 14,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#FFFFFF',
+    },
+    agePickerTriggerOpen: {
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+    },
+    agePickerTriggerError: {
+        borderColor: '#DC3545',
+    },
+    agePickerText: {
+        flex: 1,
+        color: '#333333',
+        fontSize: 16,
+        fontFamily: 'SNPro-Regular',
+    },
+    agePickerPlaceholder: {
+        color: '#A0A0A0',
+    },
+    agePickerChevron: {
+        color: '#B0B0B0',
+        fontSize: 12,
+        marginLeft: 8,
+    },
+    ageErrorText: {
+        color: '#DC3545',
+        fontSize: 13,
+        fontFamily: 'SNPro-Regular',
+        marginTop: 6,
+    },
+    ageOptions: {
+        borderWidth: 1.5,
+        borderTopWidth: 0,
+        borderColor: '#E0E0E0',
+        borderBottomLeftRadius: 12,
+        borderBottomRightRadius: 12,
+        overflow: 'hidden',
+        backgroundColor: '#FFFFFF',
+    },
+    ageOption: {
+        minHeight: 44,
+        paddingHorizontal: 14,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderTopWidth: 1,
+        borderTopColor: '#F0F0F0',
+    },
+    ageOptionSelected: {
+        backgroundColor: '#F0F9F2',
+    },
+    ageOptionText: {
+        color: '#333333',
+        fontSize: 16,
+        fontFamily: 'SNPro-Regular',
+    },
+    ageOptionTextSelected: {
+        color: '#2DB744',
+        fontFamily: 'SNPro-SemiBold',
+    },
+    ageOptionCheck: {
+        color: '#2DB744',
+        fontSize: 16,
+        fontFamily: 'SNPro-SemiBold',
     },
     modalButtons: {
         flexDirection: 'row',
