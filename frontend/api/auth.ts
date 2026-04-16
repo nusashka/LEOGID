@@ -146,7 +146,7 @@ function translateError(msg: string): string {
     return 'Пользователь не найден';
   }
   if (msgLower.includes('account already exists') || msgLower.includes('пользователь уже существует')) {
-    return 'Аккаунт на эту почту уже зарегистрирован';
+    return 'Почта занята';
   }
   if (msgLower.includes('invalid credentials') || msgLower.includes('incorrect email or password')) {
     return 'Неверная почта или пароль';
@@ -239,6 +239,23 @@ function getAgeCategoryIdFromToken(token: string | null): number | null {
     const decoded = JSON.parse(decodeBase64Url(payload));
     const ageCategoryId = decoded?.age_category_id;
     return typeof ageCategoryId === 'number' ? ageCategoryId : null;
+  } catch {
+    return null;
+  }
+}
+
+function getTokenPayload(token: string | null): Record<string, any> | null {
+  if (!token) {
+    return null;
+  }
+
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) {
+      return null;
+    }
+
+    return JSON.parse(decodeBase64Url(payload));
   } catch {
     return null;
   }
@@ -417,6 +434,16 @@ export async function guestLogin(data: GuestLoginRequest): Promise<GuestAuthResp
 }
 
 export async function saveGuestAuthData(token: string, ageCategoryId?: number): Promise<void> {
+  if (isWeb) {
+    await AsyncStorage.removeItem(REFRESH_TOKEN_KEY);
+    await AsyncStorage.removeItem(SESSION_ID_KEY);
+    await AsyncStorage.removeItem(RESET_TOKEN_KEY);
+  } else {
+    await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+    await SecureStore.deleteItemAsync(SESSION_ID_KEY);
+    await SecureStore.deleteItemAsync(RESET_TOKEN_KEY);
+  }
+
   await saveToken(token);
   if (ageCategoryId != null) {
     await saveGuestAgeCategoryId(ageCategoryId);
@@ -487,6 +514,11 @@ export async function getToken(): Promise<string | null> {
   } else {
     return await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
   }
+}
+
+export async function isGuestSession(): Promise<boolean> {
+  const payload = getTokenPayload(await getToken());
+  return payload?.is_guest === true;
 }
 
 export async function getRefreshToken(): Promise<string | null> {

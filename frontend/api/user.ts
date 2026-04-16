@@ -1,5 +1,5 @@
 import { apiRequest } from '@/api/apiClient';
-import { getGuestAgeCategoryId } from '@/api/auth';
+import { getGuestAgeCategoryId, isGuestSession } from '@/api/auth';
 
 export interface UserProfile {
     id: number;
@@ -20,6 +20,10 @@ export async function fetchMe(): Promise<UserProfile> {
 }
 
 export async function fetchCurrentAgeCategoryId(): Promise<number | null> {
+    if (await isGuestSession()) {
+        return getGuestAgeCategoryId();
+    }
+
     try {
         const user = await fetchMe();
         return user.age_category_id;

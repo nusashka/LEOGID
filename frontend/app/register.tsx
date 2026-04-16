@@ -135,6 +135,15 @@ export default function RegisterScreen() {
                 });
             } catch (regError) {
                 const msg = regError instanceof Error ? regError.message : '';
+                const msgLower = msg.toLowerCase();
+                if (
+                    msgLower.includes('почта занята') ||
+                    msgLower.includes('уже зарегистрирован') ||
+                    msgLower.includes('уже существует') ||
+                    msgLower.includes('already exists')
+                ) {
+                    throw new Error('Почта занята');
+                }
                 // Always proceed to login since the account might be created despite the error
                 // (backend may return 500 due to response validation issues)
                 console.warn('Registration returned error but proceeding to login:', msg);

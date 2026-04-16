@@ -10,7 +10,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Text, View } from '@/components/Themed';
 import { fetchQuizzes } from '@/api/quiz';
 import type { Quiz } from '@/types/quiz';
-import { getRefreshToken } from '@/api/auth';
+import { getRefreshToken, isGuestSession } from '@/api/auth';
 import { fetchMe } from '@/api/user';
 import { AGE_CATEGORIES } from '@/constants/AgeCategories';
 
@@ -24,6 +24,14 @@ export default function QuizListScreen() {
 
   const checkAuthAndLoadQuizzes = useCallback(async () => {
     try {
+      const isGuestUser = await isGuestSession();
+      if (isGuestUser) {
+        setIsGuest(true);
+        setQuizzes([]);
+        setError('Раздел викторин доступен только для авторизованных пользователей');
+        return;
+      }
+
       const refreshToken = await getRefreshToken();
       if (!refreshToken) {
         setIsGuest(true);

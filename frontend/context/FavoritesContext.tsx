@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useState, useEffect, useContext } from 'react';
 
-import { getRefreshToken } from '@/api/auth';
+import { getRefreshToken, isGuestSession } from '@/api/auth';
 import { addFavoriteAnimal, fetchFavorites, removeFavoriteAnimal } from '@/api/favorites';
 import { Animal } from '@/types/animal';
 
@@ -26,6 +26,13 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const refreshFavorites = useCallback(async () => {
         try {
+            const isGuest = await isGuestSession();
+            if (isGuest) {
+                clearFavorites();
+                setLoading(false);
+                return;
+            }
+
             const refreshToken = await getRefreshToken();
             if (!refreshToken) {
                 clearFavorites();
@@ -49,6 +56,12 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }, [refreshFavorites]);
 
     const addFavorite = useCallback(async (animal: Animal): Promise<boolean> => {
+        const isGuest = await isGuestSession();
+        if (isGuest) {
+            clearFavorites();
+            return false;
+        }
+
         const refreshToken = await getRefreshToken();
         if (!refreshToken) {
             clearFavorites();
@@ -73,6 +86,12 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }, [clearFavorites, favorites, refreshFavorites]);
 
     const removeFavorite = useCallback(async (animalId: number): Promise<boolean> => {
+        const isGuest = await isGuestSession();
+        if (isGuest) {
+            clearFavorites();
+            return false;
+        }
+
         const refreshToken = await getRefreshToken();
         if (!refreshToken) {
             clearFavorites();

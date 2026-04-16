@@ -12,7 +12,7 @@ import {
 import { ScrollView } from 'react-native-gesture-handler';
 import { Text, View } from '@/components/Themed';
 import { fetchMe, fetchAgeCategoryName, updateUser, UserProfile } from '@/api/user';
-import { getGuestAgeCategoryId, getRefreshToken, removeToken } from '@/api/auth';
+import { getGuestAgeCategoryId, isGuestSession, removeToken } from '@/api/auth';
 import { fetchQuizAttempts } from '@/api/quiz';
 import { useRouter } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -53,8 +53,8 @@ export default function ProfileScreen() {
     setLoading(true);
     setError(null);
     try {
-      const refreshToken = await getRefreshToken();
-      if (!refreshToken) {
+      const isGuestUser = await isGuestSession();
+      if (isGuestUser) {
         const guestAgeCategoryId = await getGuestAgeCategoryId();
         const guestAgeCategory = AGE_CATEGORIES.find(
           (category) => category.id === guestAgeCategoryId
