@@ -7,6 +7,7 @@ import { Animal } from '@/types/animal';
 interface FavoritesContextType {
     favorites: Animal[];
     loading: boolean;
+    isGuest: boolean;
     addFavorite: (animal: Animal) => Promise<boolean>;
     removeFavorite: (animalId: number) => Promise<boolean>;
     isFavorite: (animalId: number) => boolean;
@@ -19,6 +20,7 @@ const FavoritesContext = createContext<FavoritesContextType | undefined>(undefin
 export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [favorites, setFavorites] = useState<Animal[]>([]);
     const [loading, setLoading] = useState(false);
+    const [isGuest, setIsGuest] = useState(false);
 
     const clearFavorites = useCallback(() => {
         setFavorites([]);
@@ -26,8 +28,9 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const refreshFavorites = useCallback(async () => {
         try {
-            const isGuest = await isGuestSession();
-            if (isGuest) {
+            const guestSession = await isGuestSession();
+            setIsGuest(guestSession);
+            if (guestSession) {
                 clearFavorites();
                 setLoading(false);
                 return;
@@ -131,6 +134,7 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             value={{
                 favorites,
                 loading,
+                isGuest,
                 addFavorite,
                 removeFavorite,
                 isFavorite,

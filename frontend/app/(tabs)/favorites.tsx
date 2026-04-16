@@ -11,7 +11,7 @@ import { Swipeable } from 'react-native-gesture-handler';
 import { Text, View } from '@/components/Themed';
 import { useFavorites } from '@/context/FavoritesContext';
 import { API_URL } from '@/constants/Config';
-import { Stack, useFocusEffect } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { AnimalDetailModal } from '@/components/AnimalDetailModal';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { Animal } from '@/types/animal';
@@ -73,7 +73,8 @@ const SwipeableFavoriteItem = ({
 };
 
 export default function FavoritesScreen() {
-  const { favorites, removeFavorite, refreshFavorites } = useFavorites();
+  const router = useRouter();
+  const { favorites, removeFavorite, refreshFavorites, isGuest } = useFavorites();
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
   const [animalToRemove, setAnimalToRemove] = useState<Animal | null>(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -123,6 +124,10 @@ export default function FavoritesScreen() {
     />
   );
 
+  const handleLoginPress = () => {
+    router.push('/login');
+  };
+
   return (
     <View style={styles.container}>
       <Stack.Screen 
@@ -135,6 +140,17 @@ export default function FavoritesScreen() {
           ),
         }} 
       />
+      {isGuest ? (
+        <View style={styles.guestContent}>
+          <Text style={styles.guestTitle}>Избранное доступно после входа</Text>
+          <Text style={styles.guestText}>
+            Чтобы добавлять в избранное нужно войти в аккаунт
+          </Text>
+          <TouchableOpacity style={styles.loginButton} onPress={handleLoginPress} activeOpacity={0.8}>
+            <Text style={styles.loginButtonText}>Войти</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
       <FlatList
         data={favorites}
         keyExtractor={(animal) => animal.id.toString()}
@@ -147,6 +163,7 @@ export default function FavoritesScreen() {
           <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
         }
       />
+      )}
 
       <AnimalDetailModal
         animal={selectedAnimal}
@@ -194,6 +211,37 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     textAlign: 'center',
     marginTop: 40,
+  },
+  guestContent: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingBottom: 40,
+  },
+  guestTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#1f2a21',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  guestText: {
+    fontSize: 16,
+    color: '#666',
+    lineHeight: 22,
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  loginButton: {
+    backgroundColor: '#2DB744',
+    borderRadius: 8,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  loginButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 16,
   },
   swipeContainer: {
     position: 'relative',

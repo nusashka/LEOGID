@@ -33,7 +33,7 @@ function truncateDescription(text: string | null): string {
 export default function ZooDetailsScreen() {
     const { id, zooData } = useLocalSearchParams<{ id: string; zooData?: string }>();
     const router = useRouter();
-    const { isFavorite, addFavorite, removeFavorite, refreshFavorites } = useFavorites();
+    const { isFavorite, addFavorite, removeFavorite, refreshFavorites, isGuest } = useFavorites();
 
     const [zoo, setZoo] = useState<Zoo | null>(null);
     const [loading, setLoading] = useState(true);
@@ -176,9 +176,11 @@ export default function ZooDetailsScreen() {
                                 </Text>
                             ) : null}
                         </View>
-                        <TouchableOpacity onPress={toggleFavorite} style={styles.favoriteButton}>
-                            <FontAwesome name={isFav ? "heart" : "heart-o"} size={24} color={isFav ? "#e74c3c" : "#ccc"} />
-                        </TouchableOpacity>
+                        {!isGuest ? (
+                            <TouchableOpacity onPress={toggleFavorite} style={styles.favoriteButton}>
+                                <FontAwesome name={isFav ? "heart" : "heart-o"} size={24} color={isFav ? "#e74c3c" : "#ccc"} />
+                            </TouchableOpacity>
+                        ) : null}
                     </View>
                 </View>
             </TouchableOpacity>

@@ -48,7 +48,7 @@ const getAnimalIconUrl = (filename: string | null) => {
 };
 
 export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, visible, onClose }) => {
-  const { addFavorite, removeFavorite, isFavorite } = useFavorites();
+  const { addFavorite, removeFavorite, isFavorite, isGuest } = useFavorites();
   const { currentGuide, isPlaying, isLoading, error, playGuide, togglePlayback, isCurrentGuide } = useAudioPlayer();
   const [fullDescription, setFullDescription] = useState<string | null>(null);
   const [descriptionLoading, setDescriptionLoading] = useState(false);
@@ -184,17 +184,19 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
                   <View style={[styles.modalHeroIcon, styles.iconPlaceholder]} />
                 )}
 
-                <TouchableOpacity
-                  style={styles.favoriteButton}
-                  onPress={handleToggleFavorite}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons
-                    name={isFavorite(animal.id) ? 'heart' : 'heart-outline'}
-                    size={32}
-                    color={isFavorite(animal.id) ? '#dc3545' : '#888'}
-                  />
-                </TouchableOpacity>
+                {!isGuest ? (
+                  <TouchableOpacity
+                    style={styles.favoriteButton}
+                    onPress={handleToggleFavorite}
+                    activeOpacity={0.7}
+                  >
+                    <Ionicons
+                      name={isFavorite(animal.id) ? 'heart' : 'heart-outline'}
+                      size={32}
+                      color={isFavorite(animal.id) ? '#dc3545' : '#888'}
+                    />
+                  </TouchableOpacity>
+                ) : null}
               </View>
 
               <Text style={styles.modalTitle}>{animal.name}</Text>

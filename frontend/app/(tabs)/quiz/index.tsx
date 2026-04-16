@@ -97,15 +97,19 @@ export default function QuizListScreen() {
   if (isGuest) {
     return (
       <View style={styles.container}>
-        <ScrollView
-          contentContainerStyle={styles.centerScrollContent}
-          refreshControl={refreshControl}
-          alwaysBounceVertical
-          bounces
-          overScrollMode="always"
-        >
-          <Text style={styles.errorText}>{error}</Text>
-        </ScrollView>
+        <View style={styles.guestContent}>
+          <Text style={styles.guestTitle}>Викторины доступны после входа</Text>
+          <Text style={styles.guestText}>
+            Чтобы проходить викторины нужно войти в аккаунт
+          </Text>
+          <TouchableOpacity
+            style={styles.loginButton}
+            onPress={() => router.push('/login')}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.loginButtonText}>Войти</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
@@ -269,6 +273,37 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#666',
     textAlign: 'center',
+  },
+  guestContent: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingBottom: 40,
+  },
+  guestTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#1f2a21',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  guestText: {
+    fontSize: 16,
+    color: '#666',
+    lineHeight: 22,
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  loginButton: {
+    backgroundColor: '#2DB744',
+    borderRadius: 8,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  loginButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 16,
   },
   retryButton: {
     backgroundColor: '#2f95dc',

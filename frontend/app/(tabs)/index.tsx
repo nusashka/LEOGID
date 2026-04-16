@@ -32,7 +32,7 @@ import { Animal } from '@/types/animal';
 
 export default function AnimalsScreen() {
   const router = useRouter();
-  const { isFavorite, addFavorite, removeFavorite, refreshFavorites } = useFavorites();
+  const { isFavorite, addFavorite, removeFavorite, refreshFavorites, isGuest } = useFavorites();
   const { hideLoading } = useLoading();
 
 
@@ -198,9 +198,11 @@ export default function AnimalsScreen() {
                 </Text>
               ) : null}
             </View>
-            <TouchableOpacity onPress={toggleFavorite} style={styles.favoriteButton}>
-              <FontAwesome name={isFav ? "heart" : "heart-o"} size={22} color={isFav ? "#e74c3c" : "#ccc"} />
-            </TouchableOpacity>
+            {!isGuest ? (
+              <TouchableOpacity onPress={toggleFavorite} style={styles.favoriteButton}>
+                <FontAwesome name={isFav ? "heart" : "heart-o"} size={22} color={isFav ? "#e74c3c" : "#ccc"} />
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
       </TouchableOpacity>
