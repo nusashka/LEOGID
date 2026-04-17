@@ -16,6 +16,15 @@ class DescriptionDAO(BaseDAO):
         return description
     
     @classmethod
+    async def get_one_filtered_with_relations(cls, **filter_by):
+        """Получить одно описание со всеми связями по фильтрам"""
+        description = await cls.get_one("animal", "age_category", **filter_by)
+        if description and description.animal_id:
+            animal = await AnimalDAO.get_one_with_zoo(description.animal_id)
+            description.animal = animal
+        return description
+    
+    @classmethod
     async def get_all_with_relations(cls, **filter_by):
         """Получить все аудио со всеми связями"""
         descriptions = await cls.get_all("animal", "age_category", **filter_by)

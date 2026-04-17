@@ -1,6 +1,5 @@
 from fastapi import HTTPException, status
 from src.description.dao import DescriptionDAO
-from src.classifiers.logic import ClassifierLogic
 
 class DescriptionLogic(DescriptionDAO):
     @classmethod
@@ -11,19 +10,22 @@ class DescriptionLogic(DescriptionDAO):
                 detail="Возрастная категория не определена"
             )
 
-        description = await cls.get_one_or_none(
+        description = await cls.get_one_filtered_with_relations(
             animal_id=animal_id,
             age_category_id=age_category_id
         )
         
         if not description:
-            descriptions = await cls.get_all(animal_id=animal_id)
+            descriptions = await cls.get_all_with_relations(animal_id=animal_id)
             if not descriptions:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="Description not found"
                 )
             
-            description = descriptions[-1]              
+            description = max(
+                descriptions,
+                key=lambda d: int(d.age_category.code)
+            )           
         
         return description

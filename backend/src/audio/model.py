@@ -18,5 +18,5 @@ class Audio(Base):
     description: Mapped[str | None]
     audio_filepath: Mapped[str | None]
     order: Mapped[int | None] = mapped_column(default=0)  # Порядок воспроизведения
-    
+    age_category: Mapped["AgeCategory"] = relationship('AgeCategory')
     animal: Mapped['Animal'] = relationship('Animal', back_populates='audios')
