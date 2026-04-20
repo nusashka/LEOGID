@@ -11,6 +11,8 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { AudioGuide, fetchAnimalAudioGuides } from '@/api/audio';
 import { fetchAnimalDescription } from '@/api/description';
+import { fetchObjectPhotos, ObjectPhoto } from '@/api/photos';
+import { PhotoGallery } from '@/components/PhotoGallery';
 import { Text, View } from '@/components/Themed';
 import { API_URL } from '@/constants/Config';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
@@ -53,6 +55,7 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
   const [descriptionLoading, setDescriptionLoading] = useState(false);
   const [audioGuides, setAudioGuides] = useState<AudioGuide[]>([]);
   const [audioGuidesLoading, setAudioGuidesLoading] = useState(false);
+  const [photos, setPhotos] = useState<ObjectPhoto[]>([]);
 
   const handleToggleFavorite = async () => {
     if (!animal) return;
@@ -80,6 +83,7 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
           setDescriptionLoading(false);
           setAudioGuides([]);
           setAudioGuidesLoading(false);
+          setPhotos([]);
         }
         return;
       }
@@ -88,21 +92,25 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
       setAudioGuidesLoading(true);
       setFullDescription(null);
       setAudioGuides([]);
+      setPhotos([]);
 
       try {
-        const [description, guides] = await Promise.all([
+        const [description, guides, animalPhotos] = await Promise.all([
           fetchAnimalDescription(animal.id).catch(() => null),
           fetchAnimalAudioGuides(animal.id).catch(() => []),
+          fetchObjectPhotos('animal', animal.id).catch(() => []),
         ]);
 
         if (isActive) {
           setFullDescription(description?.text ?? null);
           setAudioGuides(guides.filter((guide) => Boolean(guide.audio_filepath)));
+          setPhotos(animalPhotos);
         }
       } catch {
         if (isActive) {
           setFullDescription(null);
           setAudioGuides([]);
+          setPhotos([]);
         }
       } finally {
         if (isActive) {
@@ -163,6 +171,8 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
         {animal && (
           <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
             <ScrollView showsVerticalScrollIndicator={false}>
+              <PhotoGallery photos={photos} height={210} />
+
               <View style={styles.headerRow}>
                 {animal.icon_filepath ? (
                   <Image

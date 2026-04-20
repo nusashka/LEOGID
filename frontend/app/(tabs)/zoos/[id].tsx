@@ -14,6 +14,8 @@ import { useLocalSearchParams, useRouter, Stack, useFocusEffect } from 'expo-rou
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Text, View } from '@/components/Themed';
 import { apiRequest } from '@/api/apiClient';
+import { fetchObjectPhotos, ObjectPhoto } from '@/api/photos';
+import { PhotoGallery } from '@/components/PhotoGallery';
 import { API_URL } from '@/constants/Config';
 import { useFavorites } from '@/context/FavoritesContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -42,6 +44,7 @@ export default function ZooDetailsScreen() {
     const [animals, setAnimals] = useState<Animal[]>([]);
     const [animalsLoading, setAnimalsLoading] = useState(false);
     const [animalsError, setAnimalsError] = useState<string | null>(null);
+    const [zooPhotos, setZooPhotos] = useState<ObjectPhoto[]>([]);
 
     const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
 
@@ -68,6 +71,7 @@ export default function ZooDetailsScreen() {
         // Always fetch animals if ID is available
         if (id) {
             fetchAnimals();
+            fetchZooPhotos();
         }
     }, [id, zooData]);
 
@@ -122,6 +126,15 @@ export default function ZooDetailsScreen() {
             }
         } finally {
             setAnimalsLoading(false);
+        }
+    };
+
+    const fetchZooPhotos = async () => {
+        try {
+            const data = await fetchObjectPhotos('zoo', id);
+            setZooPhotos(data);
+        } catch {
+            setZooPhotos([]);
         }
     };
 
@@ -220,6 +233,12 @@ export default function ZooDetailsScreen() {
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
             >
+                {zooPhotos.length > 0 ? (
+                    <View style={styles.gallerySection}>
+                        <PhotoGallery photos={zooPhotos} height={240} />
+                    </View>
+                ) : null}
+
                 {/* Zoo Info */}
                 <View style={styles.zooInfoSection}>
                     {zoo.icon_filepath && (
@@ -311,6 +330,11 @@ const styles = StyleSheet.create({
         padding: 20,
         borderBottomWidth: 1,
         borderBottomColor: 'rgba(150,150,150,0.15)',
+    },
+    gallerySection: {
+        paddingHorizontal: 16,
+        paddingTop: 16,
+        backgroundColor: '#fff',
     },
     zooDetailIcon: {
         width: 100,
