@@ -1,13 +1,14 @@
 from fastapi import Form
 from pydantic import BaseModel, Field
 from datetime import datetime
+from src.classifiers.schemas import ClassifierRead
 
 
 class GetAudio(BaseModel):
     id: int
     animal_id: int
     name: str
-    age_category_id: int
+    age_category: ClassifierRead
     description: str | None = None
     audio_filepath: str | None = None
     order: int | None = None

@@ -99,7 +99,7 @@ class BaseDAO:
     
     @classmethod
     @with_session
-    async def get_one(cls, session, *relations, **filter_by):
+    async def get_one(cls, *relations, session = None, **filter_by):
         query = select(cls.model).filter_by(**filter_by)
         query = cls._with_related(query, *relations)
         result = await session.scalars(query)

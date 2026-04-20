@@ -2,6 +2,7 @@ from fastapi import Form
 from pydantic import BaseModel, Field
 from datetime import datetime
 from typing import Optional
+from src.classifiers.schemas import ClassifierRead
 
 
 class GetDescription(BaseModel):
@@ -9,7 +10,7 @@ class GetDescription(BaseModel):
     id: int
     animal_id: int
     name: str
-    age_category_id: int
+    age_category: ClassifierRead
     text: str
     created_at: Optional[datetime] = None
     
