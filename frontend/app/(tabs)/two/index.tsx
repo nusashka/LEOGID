@@ -16,7 +16,7 @@ import { useRouter } from 'expo-router';
 import { useLoading } from '@/context/LoadingContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { useFavorites } from '@/context/FavoritesContext';
-import { AGE_CATEGORIES } from '@/constants/AgeCategories';
+import { fetchAgeCategories, type AgeCategory } from '@/api/classifiers';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -35,7 +35,23 @@ export default function ProfileScreen() {
   const [newUsername, setNewUsername] = useState('');
   const [newAgeCategoryId, setNewAgeCategoryId] = useState<number | null>(null);
   const [agePickerVisible, setAgePickerVisible] = useState(false);
+  const [ageCategories, setAgeCategories] = useState<AgeCategory[]>([]);
+  const [ageCategoriesLoading, setAgeCategoriesLoading] = useState(true);
+  const [ageCategoriesError, setAgeCategoriesError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const loadAgeCategories = useCallback(async () => {
+    setAgeCategoriesLoading(true);
+    setAgeCategoriesError(null);
+    try {
+      const categories = await fetchAgeCategories();
+      setAgeCategories(categories);
+    } catch (e: any) {
+      setAgeCategoriesError(e.message || 'Не удалось загрузить возрастные категории');
+    } finally {
+      setAgeCategoriesLoading(false);
+    }
+  }, []);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -44,13 +60,9 @@ export default function ProfileScreen() {
       const isGuestUser = await isGuestSession();
       if (isGuestUser) {
         const guestAgeCategoryId = await getGuestAgeCategoryId();
-        const guestAgeCategory = AGE_CATEGORIES.find(
-          (category) => category.id === guestAgeCategoryId
-        );
         let resolvedGuestAgeCategoryName = 'Не указана';
         if (guestAgeCategoryId != null) {
-          resolvedGuestAgeCategoryName =
-            guestAgeCategory?.label ?? await fetchAgeCategoryName(guestAgeCategoryId);
+          resolvedGuestAgeCategoryName = await fetchAgeCategoryName(guestAgeCategoryId);
         }
         setIsGuest(true);
         setGuestAgeCategoryName(resolvedGuestAgeCategoryName);
@@ -78,6 +90,10 @@ export default function ProfileScreen() {
   useEffect(() => {
     loadProfile();
   }, [loadProfile]);
+
+  useEffect(() => {
+    loadAgeCategories();
+  }, [loadAgeCategories]);
 
   const handleStartEditNickname = () => {
     setNewUsername(profile?.username ?? '');
@@ -114,14 +130,26 @@ export default function ProfileScreen() {
   const handleStartEditAge = () => {
     setNewAgeCategoryId(profile?.age_category_id ?? null);
     setEditingAge(true);
+    if (ageCategoriesError) {
+      loadAgeCategories();
+    }
   };
 
   const handleCancelEditAge = () => {
     setEditingAge(false);
     setNewAgeCategoryId(null);
+    setAgePickerVisible(false);
   };
 
   const handleApplyAge = async () => {
+    if (ageCategoriesLoading) {
+      Alert.alert('Ошибка', 'Возрастные категории еще загружаются');
+      return;
+    }
+    if (ageCategoriesError) {
+      Alert.alert('Ошибка', 'Не удалось загрузить возрастные категории');
+      return;
+    }
     if (newAgeCategoryId == null) {
       Alert.alert('Ошибка', 'Выберите возрастную категорию');
       return;
@@ -134,9 +162,11 @@ export default function ProfileScreen() {
     try {
       const updated = await updateUser({ age_category_id: newAgeCategoryId });
       setProfile(updated);
-      const name = AGE_CATEGORIES.find(c => c.id === newAgeCategoryId)?.label ?? 'Не указана';
+      const updatedAgeCategoryId = updated.age_category_id ?? newAgeCategoryId;
+      const name = ageCategories.find(c => c.id === updatedAgeCategoryId)?.label ?? 'Не указана';
       setAgeCategoryName(name);
       setEditingAge(false);
+      setAgePickerVisible(false);
     } catch (e: any) {
       Alert.alert('Ошибка', e.message || 'Не удалось обновить возрастную категорию');
     } finally {
@@ -206,7 +236,12 @@ export default function ProfileScreen() {
     );
   }
 
-  const selectedNewAgeLabel = AGE_CATEGORIES.find(c => c.id === newAgeCategoryId)?.label;
+  const selectedNewAgeLabel = ageCategories.find(c => c.id === newAgeCategoryId)?.label;
+  const agePickerPlaceholder = ageCategoriesLoading
+    ? 'Загрузка категорий...'
+    : ageCategoriesError
+      ? 'Не удалось загрузить категории'
+      : 'Выберите категорию';
 
   return (
     <View style={styles.container}>
@@ -264,14 +299,22 @@ export default function ProfileScreen() {
             <View style={styles.editRow}>
               <TouchableOpacity
                 style={styles.pickerTrigger}
-                onPress={() => setAgePickerVisible(true)}
-                disabled={saving}
+                onPress={() => {
+                  if (ageCategoriesError) {
+                    loadAgeCategories();
+                    return;
+                  }
+                  if (!ageCategoriesLoading) {
+                    setAgePickerVisible(true);
+                  }
+                }}
+                disabled={saving || ageCategoriesLoading}
               >
                 <Text style={[
                   styles.pickerTriggerText,
                   !selectedNewAgeLabel && styles.pickerPlaceholder,
                 ]}>
-                  {selectedNewAgeLabel || 'Выберите категорию'}
+                  {selectedNewAgeLabel || agePickerPlaceholder}
                 </Text>
                 <Text style={styles.chevron}>▼</Text>
               </TouchableOpacity>
@@ -332,7 +375,7 @@ export default function ProfileScreen() {
         >
           <View style={styles.modalContent}>
             <FlatList
-              data={AGE_CATEGORIES}
+              data={ageCategories}
               keyExtractor={(item) => item.id.toString()}
               renderItem={({ item }) => (
                 <TouchableOpacity

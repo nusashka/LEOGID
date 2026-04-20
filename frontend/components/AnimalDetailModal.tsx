@@ -11,7 +11,6 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { AudioGuide, fetchAnimalAudioGuides } from '@/api/audio';
 import { fetchAnimalDescription } from '@/api/description';
-import { fetchCurrentAgeCategoryId } from '@/api/user';
 import { Text, View } from '@/components/Themed';
 import { API_URL } from '@/constants/Config';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
@@ -25,16 +24,16 @@ interface AnimalDetailModalProps {
 }
 
 const UI_TEXT = {
-  zoo: '\u0417\u043e\u043e\u043f\u0430\u0440\u043a:',
-  noData: '\u041d/\u0414',
-  description: '\u041e\u043f\u0438\u0441\u0430\u043d\u0438\u0435:',
-  descriptionLoading: '\u0417\u0430\u0433\u0440\u0443\u0436\u0430\u0435\u043c \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u0435...',
-  audioGuides: '\u0410\u0443\u0434\u0438\u043e\u0433\u0438\u0434\u044b:',
-  audioLoading: '\u041f\u043e\u0434\u0431\u0438\u0440\u0430\u0435\u043c \u0430\u0443\u0434\u0438\u043e\u0433\u0438\u0434 \u0434\u043b\u044f \u0432\u0430\u0448\u0435\u0439 \u0432\u043e\u0437\u0440\u0430\u0441\u0442\u043d\u043e\u0439 \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u0438...',
-  characteristics: '\u0425\u0430\u0440\u0430\u043a\u0442\u0435\u0440\u0438\u0441\u0442\u0438\u043a\u0438:',
-  added: '\u0414\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u043e:',
-  close: '\u0417\u0430\u043a\u0440\u044b\u0442\u044c',
-  favoritesError: '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043e\u0431\u043d\u043e\u0432\u0438\u0442\u044c \u0438\u0437\u0431\u0440\u0430\u043d\u043d\u043e\u0435',
+  zoo: 'Зоопарк:',
+  noData: 'Н/Д',
+  description: 'Описание:',
+  descriptionLoading: 'Загружаем описание...',
+  audioGuides: 'Аудиогиды:',
+  audioLoading: 'Подбираем аудиогид для вашей возрастной категории...',
+  characteristics: 'Характеристики:',
+  added: 'Добавлено:',
+  close: 'Закрыть',
+  favoritesError: 'Не удалось обновить избранное',
 };
 
 const formatDate = (dateStr: string) => {
@@ -91,18 +90,8 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
       setAudioGuides([]);
 
       try {
-        const ageCategoryId = await fetchCurrentAgeCategoryId();
-
-        if (!ageCategoryId) {
-          if (isActive) {
-            setFullDescription(null);
-            setAudioGuides([]);
-          }
-          return;
-        }
-
         const [description, guides] = await Promise.all([
-          fetchAnimalDescription(animal.id, ageCategoryId).catch(() => null),
+          fetchAnimalDescription(animal.id).catch(() => null),
           fetchAnimalAudioGuides(animal.id).catch(() => []),
         ]);
 

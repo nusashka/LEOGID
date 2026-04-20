@@ -10,12 +10,11 @@ export interface AnimalDescription {
 }
 
 export async function fetchAnimalDescription(
-  animalId: number,
-  ageCategoryId: number
+  animalId: number
 ): Promise<AnimalDescription | null> {
-  const descriptions = await apiRequest<AnimalDescription[]>(
-    `/description/?animal_id=${animalId}&age_category_id=${ageCategoryId}`
+  const description = await apiRequest<AnimalDescription>(
+    `/description/get_suitable_description?animal_id=${encodeURIComponent(animalId)}`
   );
 
-  return descriptions[0] ?? null;
+  return description ?? null;
 }
