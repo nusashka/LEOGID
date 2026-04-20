@@ -8,12 +8,13 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 
-import { isAuthenticated, getRefreshToken } from '@/api/auth';
+import { clearExpiredGuestSession, isAuthenticated, getRefreshToken } from '@/api/auth';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { AudioPlayerProvider } from '@/context/AudioPlayerContext';
 import { FavoritesProvider } from '@/context/FavoritesContext';
 import { LoadingProvider, useLoading } from '@/context/LoadingContext';
 import { StatusBar } from 'expo-status-bar';
+import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -66,8 +67,34 @@ function RootLayoutNav() {
     checkAuthAndNavigate();
   }, []);
 
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        clearExpiredGuestAndNavigate();
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
+  const clearExpiredGuestAndNavigate = async () => {
+    const clearedExpiredGuest = await clearExpiredGuestSession();
+    if (clearedExpiredGuest) {
+      router.replace('/welcome');
+    }
+
+    return clearedExpiredGuest;
+  };
+
   const checkAuthAndNavigate = async () => {
     try {
+      const clearedExpiredGuest = await clearExpiredGuestAndNavigate();
+      if (clearedExpiredGuest) {
+        return;
+      }
+
       const auth = await isAuthenticated();
       let hasAuth = auth;
 
@@ -78,6 +105,8 @@ function RootLayoutNav() {
 
       if (hasAuth) {
         router.replace('/(tabs)');
+      } else {
+        router.replace('/welcome');
       }
     } catch {
     } finally {

@@ -261,6 +261,17 @@ function getTokenPayload(token: string | null): Record<string, any> | null {
   }
 }
 
+function isTokenExpired(token: string | null): boolean {
+  const payload = getTokenPayload(token);
+  const exp = payload?.exp;
+
+  if (typeof exp !== 'number') {
+    return false;
+  }
+
+  return exp <= Math.floor(Date.now() / 1000);
+}
+
 export async function login(data: LoginRequest): Promise<AuthResponse> {
   const endpoint = '/user/login/';
   logApiRequest('POST', endpoint);
@@ -521,6 +532,18 @@ export async function isGuestSession(): Promise<boolean> {
   return payload?.is_guest === true;
 }
 
+export async function clearExpiredGuestSession(): Promise<boolean> {
+  const token = await getToken();
+  const payload = getTokenPayload(token);
+
+  if (payload?.is_guest !== true || !isTokenExpired(token)) {
+    return false;
+  }
+
+  await removeToken();
+  return true;
+}
+
 export async function getRefreshToken(): Promise<string | null> {
   if (isWeb) {
     return AsyncStorage.getItem(REFRESH_TOKEN_KEY);
@@ -573,6 +596,11 @@ export async function removeResetToken(): Promise<void> {
 
 export async function isAuthenticated(): Promise<boolean> {
   const token = await getToken();
+  if (isTokenExpired(token) && (await isGuestSession())) {
+    await removeToken();
+    return false;
+  }
+
   return token !== null;
 }
 
