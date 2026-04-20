@@ -14,8 +14,8 @@ import { getToken } from '@/api/auth';
 import { AudioGuide, getAudioGuideStreamUrl } from '@/api/audio';
 
 const UI_TEXT = {
-  playbackError: '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0432\u043e\u0441\u043f\u0440\u043e\u0438\u0437\u0432\u0435\u0441\u0442\u0438 \u0430\u0443\u0434\u0438\u043e\u0433\u0438\u0434',
-  startError: '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0430\u0443\u0434\u0438\u043e\u0433\u0438\u0434',
+  playbackError: 'Не удалось воспроизвести аудиогид',
+  startError: 'Не удалось запустить аудиогид',
 };
 
 const PLAY_START_TIMEOUT_MS = 3500;
@@ -142,14 +142,15 @@ export function AudioPlayerProvider({
 
       const token = await getToken();
       const isSameGuide = currentGuide?.id === guide.id;
+      const sourceUri = getAudioGuideStreamUrl(guide);
 
       if (!isSameGuide) {
         audioPlayer.staysActiveInBackground = true;
         audioPlayer.showNowPlayingNotification = true;
         await audioPlayer.replaceAsync({
-          uri: getAudioGuideStreamUrl(guide.id),
+          uri: sourceUri,
           contentType: 'progressive',
-          headers: token
+          headers: token && !guide.audio_filepath
             ? {
                 Authorization: `Bearer ${token}`,
               }

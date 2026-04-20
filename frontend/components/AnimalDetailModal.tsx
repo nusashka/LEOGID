@@ -102,8 +102,8 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
         }
 
         const [description, guides] = await Promise.all([
-          fetchAnimalDescription(animal.id, ageCategoryId),
-          fetchAnimalAudioGuides(animal.id, ageCategoryId),
+          fetchAnimalDescription(animal.id, ageCategoryId).catch(() => null),
+          fetchAnimalAudioGuides(animal.id).catch(() => []),
         ]);
 
         if (isActive) {

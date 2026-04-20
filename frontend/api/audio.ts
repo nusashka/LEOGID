@@ -5,7 +5,12 @@ export interface AudioGuide {
   id: number;
   animal_id: number;
   name: string;
-  age_category_id: number;
+  age_category_id?: number;
+  age_category?: {
+    id: number;
+    name: string;
+    code: number | string;
+  };
   description: string | null;
   audio_filepath: string | null;
   order: number | null;
@@ -13,25 +18,38 @@ export interface AudioGuide {
 }
 
 export async function fetchAnimalAudioGuides(
-  animalId: number,
-  ageCategoryId: number
+  animalId: number
 ): Promise<AudioGuide[]> {
-  const guides = await apiRequest<AudioGuide[]>(
-    `/audio/?animal_id=${animalId}&age_category_id=${ageCategoryId}`
+  const guide = await apiRequest<AudioGuide>(
+    `/audio/get_suitable_audio?animal_id=${encodeURIComponent(animalId)}`
   );
 
-  return [...guides].sort((left, right) => {
-    const leftOrder = left.order ?? Number.MAX_SAFE_INTEGER;
-    const rightOrder = right.order ?? Number.MAX_SAFE_INTEGER;
-
-    if (leftOrder !== rightOrder) {
-      return leftOrder - rightOrder;
-    }
-
-    return left.name.localeCompare(right.name, 'ru');
-  });
+  return [guide];
 }
 
-export function getAudioGuideStreamUrl(audioId: number): string {
-  return `${API_URL}/audio/${audioId}/stream`;
+function getAudioFileUrl(audioFilepath: string): string {
+  if (/^https?:\/\//i.test(audioFilepath)) {
+    return audioFilepath;
+  }
+
+  if (audioFilepath.startsWith('/uploads/')) {
+    return `${API_URL}${audioFilepath}`;
+  }
+
+  const normalizedPath = audioFilepath.startsWith('audio/')
+    ? audioFilepath
+    : `audio/${audioFilepath}`;
+
+  return `${API_URL}/uploads/${normalizedPath
+    .split('/')
+    .map((pathPart) => encodeURIComponent(pathPart))
+    .join('/')}`;
+}
+
+export function getAudioGuideStreamUrl(guide: AudioGuide): string {
+  if (guide.audio_filepath) {
+    return getAudioFileUrl(guide.audio_filepath);
+  }
+
+  return `${API_URL}/audio/${guide.id}/stream`;
 }
