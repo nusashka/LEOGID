@@ -6,19 +6,11 @@ class SUserRegisterValidate(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=5, max_length=50, description='Пароль от 5 до 50 символов')
     username: str = Field(..., min_length=3, max_length=20, description="Имя от 3 до 20 символов")
-    age_category_id: int | None
-    
-    model_config = ConfigDict(
-        extra='forbid'
-    )
+    age_category_id: int
 
 class SUserAuth(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=5, max_length=50) 
-    
-    model_config = ConfigDict(
-        extra='forbid'
-    )
 
 class SUser(BaseModel):
     id: int
@@ -29,18 +21,13 @@ class SUser(BaseModel):
     email_verified: bool | None = None
     
     model_config = ConfigDict(
-        from_attributes=True,
-        extra='forbid'
+        from_attributes=True
     )
 
 class Guest(BaseModel):
     username: str
     is_guest: bool = True
     expires_at: datetime
-    
-    model_config = ConfigDict(
-        extra='forbid'
-    )
     
     @classmethod
     def create(cls):
@@ -52,3 +39,9 @@ class Guest(BaseModel):
 class SUserUpdate(BaseModel):
     username: str | None = None
     age_category_id: int | None = None
+    
+class SessionSubject(BaseModel):
+    id: str | int
+    role: str
+    is_guest: bool
+    age_category_id: int

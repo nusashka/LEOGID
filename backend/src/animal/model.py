@@ -1,26 +1,31 @@
-from sqlalchemy import JSON, ForeignKey
+from sqlalchemy import JSON, ForeignKey, func, Index
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from src.database import Base, int_pk
 from src.zoo.model import Zoo
+from src.classifiers.models import Kind
+from src.audio.model import Audio
 from src.config import settings
-from src.associations  import user_favorite_animals
+from src.favorites.model  import user_favorite_animals
+from src.description.model import Description
 
 
 class Animal(Base):
     id: Mapped[int_pk]
-    kind: Mapped[str]
+    kind_id: Mapped[int] = mapped_column(ForeignKey('kinds.id', ondelete='CASCADE'))
     name: Mapped[str]
-    description: Mapped[dict | None] = mapped_column(JSON)
     description_short: Mapped[str | None]
     zoo_id: Mapped[int] = mapped_column(ForeignKey('zooes.id', ondelete="CASCADE"))
     icon_filepath: Mapped[str | None]
     
     zoo: Mapped['Zoo'] = relationship('Zoo', back_populates='animals')
+    kind: Mapped['Kind'] = relationship('Kind')
+    audios: Mapped[list['Audio']] = relationship(back_populates='animal')
     favorited_by: Mapped[list['User']] = relationship(
         'User',
         secondary=user_favorite_animals,
         back_populates='animals'
     )
+    quizzes: Mapped['Quiz'] = relationship(back_populates='animal')
     
     @property
     def icon_url(self):
@@ -28,3 +33,17 @@ class Animal(Base):
         if self.icon_filepath:
             return f"{settings.ANIMAL_ICONS_PATH}/{self.icon_filepath}"
         return None
+    
+    __table_args__ = (
+        Index(
+            'ix_animal_name_trgm',
+            'name',
+            postgresql_using='gin',
+            postgresql_ops={'name': 'gin_trgm_ops'}
+        ),
+        Index(
+            'ix_animal_name_lower',
+            'name',
+            postgresql_ops={'name': 'text_pattern_ops'}
+        )
+    )

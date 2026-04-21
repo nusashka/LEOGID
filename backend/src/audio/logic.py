@@ -1,0 +1,229 @@
+import os
+import uuid
+from typing import Optional, List
+from fastapi import UploadFile, HTTPException, status
+
+from src.audio.dao import AudioDAO
+from src.audio.schemas import AddAudio, UpdateAudio, GetAudio
+from src.animal.dao import AnimalDAO
+from src.config import settings
+
+
+class AudioLogic(AudioDAO):
+    @classmethod
+    async def get_audio(cls, audio_id: int) -> None | GetAudio:
+        """Получить аудио по ID"""
+        audio = await cls.get_one_by_id(id=audio_id)
+        if not audio:
+            return None
+        
+        return cls._to_get_schema(audio)
+    
+    @classmethod
+    async def get_all_audios(
+        cls,
+        animal_id: Optional[int] = None,
+        age_category_id: Optional[int] = None,
+        skip: int = 0,
+        limit: int = 100
+    ) -> List[GetAudio]:
+        """Получить все аудио с фильтрацией"""
+        filters = {}
+        if animal_id is not None:
+            filters['animal_id'] = animal_id
+        if age_category_id is not None:
+            filters['age_category_id'] = age_category_id
+        
+        audios = await cls.get_all(**filters)
+        
+        return [audio for audio in audios]
+    
+    @classmethod
+    async def create_audio(cls, audio_data: AddAudio, audio_file: Optional[UploadFile] = None) -> GetAudio:
+        """Создать новое аудио"""
+        animal = await AnimalDAO.get_one_by_id(id=audio_data.animal_id)
+        if not animal:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Animal with id {audio_data.animal_id} not found"
+            )
+        
+        audio = await cls.add(
+            **audio_data.model_dump(exclude_none=True)
+        )
+        
+        if audio_file:
+            filepath = await cls._save_audio_file(audio.id, audio_file)
+            audio = await cls.update(
+                id=audio.id,
+                audio_filepath=filepath
+            )
+        
+        return audio
+    
+    @classmethod
+    async def update_audio(
+        cls, 
+        audio_id: int, 
+        audio_data: UpdateAudio,
+        audio_file: Optional[UploadFile] = None
+    ) -> GetAudio:
+        """Обновить аудио"""
+        existing_audio = await cls.get_one_by_id(id=audio_id)
+        if not existing_audio:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Audio with id {audio_id} not found"
+            )
+        
+        update_data = audio_data.model_dump(exclude_none=True)
+        if update_data:
+            audio = await cls.update(
+                id=audio_id,
+                **update_data
+            )
+        
+        if audio_file:
+            if existing_audio.audio_filepath:
+                await cls._delete_audio_file(existing_audio.audio_filepath)
+            
+            filepath = await cls._save_audio_file(audio_id, audio_file)
+            await cls.update(
+                id=audio_id,
+                audio_filepath=filepath
+            )
+        
+        return cls._to_get_schema(existing_audio)
+    
+    @classmethod
+    async def upload_audio_file(
+        cls,
+        audio_id: int,
+        file: UploadFile
+    ) -> str:
+        """Загрузить аудиофайл"""
+        audio = await cls.get_one_by_id(id=audio_id)
+        if not audio:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Audio with id {audio_id} not found"
+            )
+        
+        if not file.content_type.startswith('audio/'):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="File must be an audio file"
+            )
+        
+        if audio.audio_filepath:
+            await cls._delete_audio_file(audio.audio_filepath)
+        
+        filepath = await cls._save_audio_file(audio_id, file)
+        
+        await cls.update(
+            id=audio_id,
+            audio_filepath=filepath
+        )
+        
+        return filepath
+    
+    @classmethod
+    async def delete_audio(cls, audio_id: int):
+        """Удалить аудиофайл"""
+        audio = await cls.get_one_by_id(id=audio_id)
+        if not audio:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Audio with id {audio_id} not found"
+            )
+        
+        if not audio.audio_filepath:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Audio file not found"
+            )
+        
+        await cls._delete_audio_file(audio.audio_filepath)
+        
+        await cls.delete(id=audio_id)
+        
+        return {"message": "Audio deleted successfully"}
+    
+    @classmethod
+    async def get_audio_file_path(cls, audio_id: int) -> str:
+        """Получить путь к аудиофайлу"""
+        audio = await cls.get_one_by_id(id=audio_id)
+        if not audio:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Audio with id {audio_id} not found"
+            )
+        
+        if not audio.audio_filepath:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Audio file not found"
+            )
+        
+        # audio_filepath - это только имя файла, добавляем полный путь
+        file_path = os.path.join(settings.AUDIO_FILES_PATH, audio.audio_filepath)
+        if not os.path.exists(file_path):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Audio file not found on disk"
+            )
+        
+        return file_path
+    
+    @staticmethod
+    async def _save_audio_file(audio_id: int, file: UploadFile) -> str:
+        """Сохранить аудиофайл на диск"""
+        os.makedirs(settings.AUDIO_FILES_PATH, exist_ok=True)
+        
+        file_extension = os.path.splitext(file.filename)[1]
+        unique_filename = f"audio_{audio_id}_{uuid.uuid4()}{file_extension}"
+        file_path = os.path.join(settings.AUDIO_FILES_PATH, unique_filename)
+        
+        try:
+            content = await file.read()
+            with open(file_path, "wb") as f:
+                f.write(content)
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to save file: {str(e)}"
+            )
+        
+        return unique_filename
+    
+    @staticmethod
+    async def _delete_audio_file(filepath: str):
+        """Удалить аудиофайл"""
+        full_path = os.path.join(settings.AUDIO_FILES_PATH, filepath)
+        if os.path.exists(full_path):
+            os.remove(full_path)
+            
+    @classmethod
+    async def get_suitable_audio(cls, age_category_id: int, animal_id: int):
+        if not age_category_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Возрастная категория не определена"
+            )
+
+        audio = await cls.get_one_or_none(
+            animal_id=animal_id,
+            age_category_id=age_category_id
+        )
+            
+        if not audio:
+            audioes = await cls.get_all(animal_id=animal_id)
+            if not audioes:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="audio not found"
+                )
+            
+            audio = audioes[-1]    
+
+        return audio

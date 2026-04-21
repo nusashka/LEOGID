@@ -16,13 +16,17 @@ async def get_zoo_by_id(id: int = Path(..., gt=0), user: str = Depends(get_guest
     return await ZooLogic.get_zoo_by_id(id=id)
 
 @router.post("/", summary="Добавить зоопарк", response_model=GetZoo)
-async def add_zoo(form_data: AddZoo = Depends(AddZoo.as_form), file: UploadFile = File(None), user: str = Depends(get_current_admin)):
-    return await ZooLogic.add_zoo(zoo_data = form_data, icon=file)
+async def add_zoo(form_data: AddZoo = Depends(AddZoo.as_form), 
+                  file: UploadFile = File(None), 
+                  gallery: list[UploadFile] = File(None),
+                  user: str = Depends(get_current_admin)
+                ):
+    return await ZooLogic.add_zoo(zoo_data = form_data, icon=file, gallery_photos=gallery)
 
 @router.delete("/{id}", summary="Удалить зоопарк")
 async def delete_zoo(id: int = Path(..., gt=0), user: str = Depends(get_current_admin)):
     zoo = await ZooLogic.get_one_by_id(id=id)
-    if zoo and zoo.icon_filename:
+    if zoo and zoo.icon_filepath:
         await ZooLogic.delete_icon(id=id)
     
     await ZooLogic.delete(id=id)
@@ -45,7 +49,6 @@ async def upload_icon(
 ):
     icon_url = await ZooLogic.upload_icon(id=id, icon=icon)
     return UploadIconResponse(icon_url=icon_url)
-
 
 @router.delete("/{id}/icon", summary="Удалить иконку")
 async def delete_icon(id: int = Path(..., gt=0), user = Depends(get_current_admin)):
