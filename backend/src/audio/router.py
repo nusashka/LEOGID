@@ -13,7 +13,7 @@ async def get_audios(
     filters: RBAudio = Depends(),
     user: str = Depends(get_guest_or_user)
 ):
-    return await AudioLogic.get_all(**filters.to_dict())
+    return await AudioLogic.get_all_with_relations(**filters.to_dict())
     
 @router.get("/get_suitable_audio", summary="Получить нужное аудио", response_model=GetAudio)
 async def get_audio_for_animal(
@@ -28,7 +28,7 @@ async def get_audio_by_id(
     user: str = Depends(get_guest_or_user)
 ):
     """Получить аудио по ID"""
-    audio = await AudioLogic.get_audio(id)
+    audio = await AudioLogic.get_audio(id=id)
     if not audio:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -42,7 +42,7 @@ async def stream_audio(
     user: str = Depends(get_guest_or_user)
 ):
     """Получить аудиофайл для прослушивания"""
-    file_path = await AudioLogic.get_audio_file_path(id)
+    file_path = await AudioLogic.get_audio_file_path(id=id)
     return FileResponse(file_path, media_type="audio/mpeg")
 
 @router.post("/", summary="Добавить аудио", response_model=GetAudio)

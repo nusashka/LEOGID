@@ -1,6 +1,6 @@
 from src.database import Base, int_pk, str_uniq
 from sqlalchemy.orm import Mapped, relationship
-from sqlalchemy import Index
+from sqlalchemy import CheckConstraint, Index
 from src.quiz.models import Quiz, Question
 
 
@@ -14,6 +14,9 @@ class ClassifierBase(Base):
 
 
 class AgeCategory(ClassifierBase):
+    __table_args__ = (
+        CheckConstraint("code ~ '^[0-9]+$'", name="ck_age_category_code_numeric"),
+    )
     users: Mapped[list["User"]] = relationship(back_populates="age_category")
     quizzes: Mapped[list["Quiz"]] = relationship(back_populates="age_category")
 

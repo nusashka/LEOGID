@@ -1,6 +1,7 @@
 from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from src.database import Base, int_pk
+from src.classifiers.models import AgeCategory
 
 
 class Description(Base):
@@ -16,5 +17,5 @@ class Description(Base):
         nullable=False
     )
     text: Mapped[str]
-    
+    age_category: Mapped["AgeCategory"] = relationship('AgeCategory')
     animal: Mapped['Animal'] = relationship('Animal', foreign_keys=[animal_id])

@@ -17,26 +17,7 @@ class AudioLogic(AudioDAO):
         if not audio:
             return None
         
-        return cls._to_get_schema(audio)
-    
-    @classmethod
-    async def get_all_audios(
-        cls,
-        animal_id: Optional[int] = None,
-        age_category_id: Optional[int] = None,
-        skip: int = 0,
-        limit: int = 100
-    ) -> List[GetAudio]:
-        """Получить все аудио с фильтрацией"""
-        filters = {}
-        if animal_id is not None:
-            filters['animal_id'] = animal_id
-        if age_category_id is not None:
-            filters['age_category_id'] = age_category_id
-        
-        audios = await cls.get_all(**filters)
-        
-        return [audio for audio in audios]
+        return audio
     
     @classmethod
     async def create_audio(cls, audio_data: AddAudio, audio_file: Optional[UploadFile] = None) -> GetAudio:
@@ -93,7 +74,7 @@ class AudioLogic(AudioDAO):
                 audio_filepath=filepath
             )
         
-        return cls._to_get_schema(existing_audio)
+        return existing_audio
     
     @classmethod
     async def upload_audio_file(
@@ -211,19 +192,22 @@ class AudioLogic(AudioDAO):
                 detail="Возрастная категория не определена"
             )
 
-        audio = await cls.get_one_or_none(
+        audio = await cls.get_one_filtered_with_relations(
             animal_id=animal_id,
             age_category_id=age_category_id
         )
             
         if not audio:
-            audioes = await cls.get_all(animal_id=animal_id)
+            audioes = await cls.get_all_with_relations(animal_id=animal_id)
             if not audioes:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="audio not found"
                 )
             
-            audio = audioes[-1]    
+            audio = max(
+                audioes,
+                key=lambda d: int(d.age_category.code)
+            )            
 
         return audio

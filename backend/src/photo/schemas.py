@@ -1,5 +1,5 @@
 from fastapi import Form
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 
 
@@ -12,8 +12,7 @@ class PhotoResponse(BaseModel):
     object_id: int
     created_at: datetime
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AddPhoto(BaseModel):

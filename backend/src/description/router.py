@@ -13,7 +13,7 @@ async def get_descriptions(
     user: str = Depends(get_guest_or_user)
 ):
     """Получить список описаний с фильтрацией по animal_id и age_category_id"""
-    return await DescriptionLogic.get_all(**filters.to_dict())
+    return await DescriptionLogic.get_all_with_relations(**filters.to_dict())
 
 @router.get("/get_suitable_description", summary="Получить нужное описание", response_model=GetDescription)
 async def get_description_for_animal(
@@ -28,7 +28,7 @@ async def get_description_by_id(
     user: str = Depends(get_guest_or_user)
 ):
     """Получить описание по ID"""
-    description = await DescriptionLogic.get_one_by_id(id=id)
+    description = await DescriptionLogic.get_one_with_relations(id=id)
     if not description:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
