@@ -8,7 +8,7 @@ def image_file(name: str = "quiz.png"):
 
 
 async def login_admin(client, db):
-    age = await db.seed_age_category(code="quiz-admin-age", name="Quiz Admin Age")
+    age = await db.seed_age_category(code=300, name="Quiz Admin Age")
     await db.seed_user(
         email="quiz-admin@example.com",
         password="Password123",

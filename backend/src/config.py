@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     COMPOSE_PROJECT_NAME: str
     UPLOAD_DIR: str
     ANIMAL_ICONS_DIR: str
+    CHARACTERISTIC_ICONS_DIR: str
     ZOO_ICONS_DIR: str
     QUIZ_ICONS_DIR: str
     PHOTOS_STORAGE_DIR: str
@@ -72,6 +73,13 @@ class Settings(BaseSettings):
     def AUDIO_FILES_PATH(self) -> Path:
         # Полный путь к директории фотографий
         path = self.UPLOAD_DIR_PATH / self.AUDIO_FILES_DIR
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+    
+    @property
+    def CHARACTERISTIC_ICONS_PATH(self) -> Path:
+        # Полный путь к директории иконок характеристик
+        path = self.UPLOAD_DIR_PATH / self.CHARACTERISTIC_ICONS_DIR
         path.mkdir(parents=True, exist_ok=True)
         return path
     

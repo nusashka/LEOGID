@@ -17,6 +17,7 @@ from src.photo.router import router as photo_router
 from src.quiz.router import router as quiz_router
 from src.audio.router import router as audio_router
 from src.description.router import router as description_router
+from src.characteristic.router import router as characteristic_router
 
 
 app = FastAPI(title='LEOGID')
@@ -25,6 +26,7 @@ HOST = "0.0.0.0"
 
 Path(settings.ZOO_ICONS_PATH).mkdir(parents=True, exist_ok=True)
 Path(settings.ANIMAL_ICONS_PATH).mkdir(parents=True, exist_ok=True)
+Path(settings.CHARACTERISTIC_ICONS_PATH).mkdir(parents=True, exist_ok=True)
 # Монтируем статические файлы
 app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
 
@@ -46,6 +48,7 @@ app.include_router(photo_router)
 app.include_router(quiz_router)
 app.include_router(audio_router)
 app.include_router(description_router)
+app.include_router(characteristic_router)
 
 
 @app.exception_handler(TokenExpiredException)

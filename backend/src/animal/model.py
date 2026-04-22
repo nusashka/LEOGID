@@ -6,7 +6,6 @@ from src.classifiers.models import Kind
 from src.audio.model import Audio
 from src.config import settings
 from src.favorites.model  import user_favorite_animals
-from src.description.model import Description
 
 
 class Animal(Base):
@@ -26,6 +25,11 @@ class Animal(Base):
         back_populates='animals'
     )
     quizzes: Mapped['Quiz'] = relationship(back_populates='animal')
+    characteristic_values: Mapped[list['AnimalCharacteristic']] = relationship(
+        'AnimalCharacteristic',
+        back_populates='animal',
+        cascade='all, delete-orphan'
+    )
     
     @property
     def icon_url(self):
