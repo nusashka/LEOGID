@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, File, Path, Query, UploadFile, HTTPException, status
 from typing import List
 from fastapi.responses import FileResponse
-from src.user.dependencies import get_current_user, get_current_admin
+from src.user.dependencies import get_current_user, get_current_admin, get_guest_or_user
 from src.photo.logic import PhotoLogic
 from src.photo.rb import RBPhoto
 from src.photo.schemas import (
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/photos", tags=["Фото"])
 @router.get("/", summary="Получить список фото", response_model=List[PhotoListResponse])
 async def get_photos_by_object_animal(
     filters: RBPhoto = Depends(),
-    user: str = Depends(get_current_user)
+    user: str = Depends(get_guest_or_user)
 ):
     return await PhotoLogic.get_all(**filters.to_dict())
 
@@ -25,7 +25,7 @@ async def get_photos_by_object_animal(
 async def get_photos_by_object_animal(
     content_type: str = Query(..., min_length=1, max_length=50, description="Тип объекта (animal, enclosure, employee и т.д.)"),
     object_id: int = Query(..., gt=0, description="ID объекта"),
-    user: str = Depends(get_current_user)
+    user: str = Depends(get_guest_or_user)
 ):
     """Получить список фото по content_type и object_id"""
     return await PhotoLogic.get_photos(
@@ -37,7 +37,7 @@ async def get_photos_by_object_animal(
 @router.get("/{photo_id}", summary="Получить фото по id", response_model=PhotoResponse)
 async def get_photo_by_id(
     photo_id: int = Path(..., gt=0),
-    user: str = Depends(get_current_user)
+    user: str = Depends(get_guest_or_user)
 ):
     photo = await PhotoLogic.get_one_photo_by_id(id=photo_id)
     return photo
