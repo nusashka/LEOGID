@@ -14,7 +14,7 @@ class GetZoo(BaseModel):
     street: ClassifierRead
     house: ClassifierRead
     icon_filepath: str | None = None
-    icon_url: str | None = None 
+    icon_url: str | None = None
     created_at: datetime
     
     class Config:
@@ -23,7 +23,7 @@ class GetZoo(BaseModel):
 
 class AddZoo(BaseModel):
     name: str = Field(..., min_length=2, max_length=200)
-    phone_num: str = Field(..., length=11)
+    phone_num: str = Field(..., min_length=11, max_length=11)
     contact_info: dict | None = Field(None, description="Контактные данные в JSON формате")
     description: str | None = Field(None, max_length=1000)
     city_id: int = Field(..., gt=0)

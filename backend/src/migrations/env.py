@@ -12,6 +12,13 @@ from src.classifiers.models import AgeCategory, City, Street, House
 from src.user.models import User
 from src.zoo.model import Zoo
 from src.animal.model import Animal
+from src.verification.model import Verification
+from src.favorites.model import user_favorite_animals
+from src.photo.model import Photo
+from src.quiz.models import Quiz, Question, QuizAttempt, UserAnswer
+from src.audio.model import Audio
+from src.characteristic.model import Characteristic, AnimalCharacteristic
+from src.description.model import Description
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

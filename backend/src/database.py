@@ -32,6 +32,10 @@ class Base(DeclarativeBase, AsyncAttrs):
     def __tablename__(cls) -> str:
         name = cls.__name__.lower()
 
+        # Специальные правила для слов, оканчивающихся на z
+        if name.endswith("z"):
+            return f"{name}zes"
+
         # y → ies
         if name.endswith("y") and not name.endswith(("ay", "ey", "iy", "oy", "uy")):
             return f"{name[:-1]}ies"

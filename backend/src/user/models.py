@@ -1,33 +1,44 @@
 from src.database import Base, int_pk, str_uniq, str_not_null
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import ForeignKey, DateTime, func, text
+from sqlalchemy import ForeignKey, text
 from datetime import datetime
 from src.classifiers.models import AgeCategory
 from src.userSessions.model import UserSession
 from src.animal.model import Animal
-from src.associations import user_favorite_animals
+from src.favorites.model import user_favorite_animals
 
 
 class User(Base):    
     id: Mapped[int_pk]
-    email: Mapped[str_uniq | None]
-    password: Mapped[str | None]
+    email: Mapped[str_uniq]
+    password: Mapped[str]
     username: Mapped[str_not_null]
     role: Mapped[str_not_null] = mapped_column(server_default=text('user'))
-    age_category_id: Mapped[str | None] = mapped_column(ForeignKey('agecategories.id'))
+    age_category_id: Mapped[int | None] = mapped_column(ForeignKey('agecategories.id'))
     email_verified: Mapped[bool] = mapped_column(server_default=text("false"), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     last_active_at: Mapped[datetime | None]
     
     age_category: Mapped["AgeCategory"] = relationship(back_populates="users")
     devices: Mapped['UserDevice'] = relationship(back_populates='user')
     sessions: Mapped[list['UserSession']] = relationship(back_populates='user', cascade="all, delete-orphan")
+    
     animals: Mapped[list['Animal']] = relationship(
         'Animal',
         secondary=user_favorite_animals,
         back_populates='favorited_by'
     )
-    
+    verification_codes: Mapped[list['Verification']] = relationship(
+        'Verification',
+        back_populates='user',
+        cascade="all, delete-orphan"
+    )
+    quiz_attempts: Mapped[list['QuizAttempt']] = relationship(
+        'QuizAttempt', 
+        back_populates='user',
+        cascade='all, delete-orphan'
+    )
+
+
 class UserDevice(Base):
     id: Mapped[int_pk]
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False)

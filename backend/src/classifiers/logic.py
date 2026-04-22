@@ -34,10 +34,9 @@ class ClassifierLogic(ClassifierDAO):
                 detail="Нет полей для обновления"
             )
 
-        stmt = select(exists().where(cls.model.Id == id))
-        exists_obj = await session.scalar(stmt)
+        classifier = await cls.get_one_or_none_by_id(id=id)
 
-        if not exists_obj:
+        if not classifier:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Запись не найдена"

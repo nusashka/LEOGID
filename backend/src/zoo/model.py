@@ -15,6 +15,7 @@ class Zoo(Base):
     street_id: Mapped[int] = mapped_column(ForeignKey('streets.id', ondelete="CASCADE"))
     house_id: Mapped[int] = mapped_column(ForeignKey('houses.id', ondelete="CASCADE"))
     icon_filepath: Mapped[str | None]
+    gallery: Mapped[list[str] | None] = mapped_column(JSON, default=list)
     
     city: Mapped['City'] = relationship('City')
     street: Mapped['Street'] = relationship('Street')
@@ -27,3 +28,10 @@ class Zoo(Base):
         if self.icon_filepath:
             return f"{settings.ZOO_ICONS_PATH}/{self.icon_filepath}"
         return None
+    
+    @property
+    def gallery_urls(self):
+        # Все URL фото галереи
+        if self.gallery:
+            return [f"{settings.PHOTOS_STORAGE_PATH}/{fp}" for fp in self.gallery]
+        return []
