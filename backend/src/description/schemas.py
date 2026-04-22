@@ -8,7 +8,8 @@ from src.classifiers.schemas import ClassifierRead
 class GetDescription(BaseModel):
     """Полная схема для получения описания"""
     id: int
-    animal_id: int
+    animal_id: int | None = None
+    kind_id: int
     name: str
     age_category: ClassifierRead
     text: str
@@ -21,7 +22,8 @@ class GetDescription(BaseModel):
 
 class AddDescription(BaseModel):
     """Схема для добавления описания"""
-    animal_id: int = Field(..., gt=0)
+    animal_id: int | None = None
+    kind_id: int
     name: str = Field(..., min_length=2, max_length=255)
     age_category_id: int = Field(..., gt=0)
     text: str = Field(..., min_length=1, max_length=5000)
@@ -29,13 +31,15 @@ class AddDescription(BaseModel):
     @classmethod
     def as_form(
         cls,
-        animal_id: int = Form(...),
+        animal_id: int | None = Form(None),
+        kind_id: int = Form(...),
         name: str = Form(...),
         age_category_id: int = Form(...),
         text: str = Form(...)
     ):
         return cls(
             animal_id=animal_id,
+            kind_id=kind_id,
             name=name,
             age_category_id=age_category_id,
             text=text
@@ -76,7 +80,8 @@ class UpdateDescription(BaseModel):
 class DescriptionList(BaseModel):
     """Для списка описаний (краткая информация)"""
     id: int
-    animal_id: int
+    animal_id: int | None = None
+    kind_id: int
     name: str
     age_category_id: int
     
@@ -87,5 +92,6 @@ class DescriptionList(BaseModel):
 class DescriptionByAnimalResponse(BaseModel):
     """Ответ с описаниями по животному"""
     animal_id: int
+    kind_id: int
     animal_name: str
     descriptions: list[GetDescription]

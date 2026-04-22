@@ -36,7 +36,7 @@ async def get_description_by_id(
         )
     return description
 
-@router.post("/", summary="Добавить описание", response_model=GetDescription)
+@router.post("/", summary="Добавить описание", response_model=AddDescription)
 async def add_description(
     form_data: AddDescription = Depends(AddDescription.as_form),
     user: str = Depends(get_current_admin)
