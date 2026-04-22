@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# Manual run from project root:
+# pytest backend/tests -q
+
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

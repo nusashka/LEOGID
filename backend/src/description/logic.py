@@ -1,5 +1,6 @@
 from fastapi import HTTPException, status
 from src.description.dao import DescriptionDAO
+from src.animal.logic import AnimalLogic
 
 class DescriptionLogic(DescriptionDAO):
     @classmethod
@@ -9,7 +10,14 @@ class DescriptionLogic(DescriptionDAO):
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Возрастная категория не определена"
             )
-
+            
+        animal = await AnimalLogic.get_one_or_none_by_id(id=animal_id)
+        if not animal: 
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Такого животного нет"
+            )
+            
         description = await cls.get_one_filtered_with_relations(
             animal_id=animal_id,
             age_category_id=age_category_id
@@ -18,10 +26,12 @@ class DescriptionLogic(DescriptionDAO):
         if not description:
             descriptions = await cls.get_all_with_relations(animal_id=animal_id)
             if not descriptions:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Description not found"
-                )
+                descriptions = await cls.get_all_with_relations(kind_id=animal.kind_id)
+                if not descriptions:
+                    raise HTTPException(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        detail="Description not found"
+                    )
             
             description = max(
                 descriptions,

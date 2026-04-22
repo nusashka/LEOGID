@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import sys
 import uuid
+import itertools
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +19,7 @@ PROJECT_ROOT = BACKEND_DIR.parent
 VENV_BIN = PROJECT_ROOT / ".venv" / "bin"
 TEST_DB_NAME = f"leogid_test_{uuid.uuid4().hex[:8]}"
 TEST_UPLOAD_DIR = Path("/tmp") / f"leogid_uploads_{uuid.uuid4().hex[:8]}"
+AGE_CODE_SEQUENCE = itertools.count(10)
 
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
@@ -164,8 +166,9 @@ async def db():
                 result = await session.execute(text(sql))
                 return result.scalar_one()
 
-        async def seed_age_category(self, code="age", name="Age"):
-            return await self.add(AgeCategory, code=code, name=name, description=name)
+        async def seed_age_category(self, code=None, name="Age"):
+            numeric_code = str(code) if code is not None else str(next(AGE_CODE_SEQUENCE))
+            return await self.add(AgeCategory, code=numeric_code, name=name, description=name)
 
         async def seed_user(
             self,
@@ -188,14 +191,14 @@ async def db():
             )
 
         async def seed_refs(self) -> SeededRefs:
-            age = await self.seed_age_category(code="adult", name="Adult")
-            city = await self.add(City, code="tomsk", name="Tomsk", description="Tomsk")
-            street = await self.add(Street, code="lenina", name="Lenina", description="Lenina")
+            age = await self.seed_age_category(code=700, name="Adult")
+            city = await self.add(City, code="101", name="Tomsk", description="Tomsk")
+            street = await self.add(Street, code="102", name="Lenina", description="Lenina")
             house = await self.add(House, code="1", name="1", description="1")
-            kind = await self.add(Kind, code="lion", name="Lion", description="Lion")
+            kind = await self.add(Kind, code="103", name="Lion", description="Lion")
             question_type = await self.add(
                 QuestionType,
-                code="single",
+                code="104",
                 name="Single",
                 description="Single choice",
             )
@@ -240,7 +243,7 @@ async def auth_helpers(client, db):
         username: str = None,
         email_verified: bool = False,
     ):
-        age = await db.seed_age_category(code=f"{role}_age", name=f"{role.title()} age")
+        age = await db.seed_age_category(name=f"{role.title()} age")
         user = await db.seed_user(
             email=email or f"{role}_{uuid.uuid4().hex[:6]}@example.com",
             password=password,
