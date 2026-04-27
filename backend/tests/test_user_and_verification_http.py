@@ -3,7 +3,7 @@ import pytest
 
 @pytest.mark.asyncio
 async def test_register_user_over_http(client, db):
-    age = await db.seed_age_category(code="kids", name="Kids")
+    age = await db.seed_age_category(code=400, name="Kids")
 
     response = await client.post(
         "/user/register/",
@@ -54,7 +54,7 @@ async def test_login_me_check_update_refresh_and_logout(client, auth_helpers):
 
 @pytest.mark.asyncio
 async def test_guest_auth_over_http(client, db):
-    age = await db.seed_age_category(code="guest-age", name="Guest Age")
+    age = await db.seed_age_category(code=500, name="Guest Age")
 
     response = await client.post("/user/guest", params={"age_category_id": age.id})
 
@@ -89,7 +89,7 @@ async def test_verification_flow_over_http(client, auth_helpers, db):
 
 @pytest.mark.asyncio
 async def test_password_reset_flow_over_http(client, db):
-    age = await db.seed_age_category(code="reset-age", name="Reset Age")
+    age = await db.seed_age_category(code=600, name="Reset Age")
     user = await db.seed_user(
         email="reset@example.com",
         password="Password123",
