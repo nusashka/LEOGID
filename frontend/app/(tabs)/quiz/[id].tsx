@@ -38,11 +38,23 @@ export default function QuizAttemptScreen() {
   const [explanation, setExplanation] = useState<string | null>(null);
   const [correctAnswerText, setCorrectAnswerText] = useState<string | null>(null);
 
+  const normalizeQuestionTypeText = (value: unknown) => {
+    if (typeof value === 'string') {
+      return value.toLowerCase();
+    }
+
+    if (typeof value === 'number' || typeof value === 'boolean') {
+      return String(value).toLowerCase();
+    }
+
+    return '';
+  };
+
   const isMultipleChoiceQuestion = (question: QuizQuestion | null) => {
     const questionType = question?.question_type;
-    const code = questionType?.code?.toLowerCase() || '';
-    const name = questionType?.name?.toLowerCase() || '';
-    const description = questionType?.description?.toLowerCase() || '';
+    const code = normalizeQuestionTypeText(questionType?.code);
+    const name = normalizeQuestionTypeText(questionType?.name);
+    const description = normalizeQuestionTypeText(questionType?.description);
     const typeText = `${code} ${name} ${description}`;
 
     return (

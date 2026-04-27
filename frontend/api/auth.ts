@@ -37,6 +37,9 @@ const SESSION_ID_KEY = 'session_id';
 const RESET_TOKEN_KEY = 'reset_user_token';
 const GUEST_AGE_CATEGORY_ID_KEY = 'guest_age_category_id';
 
+const unauthorizedListeners = new Set<() => void>();
+let unauthorizedLogoutPromise: Promise<void> | null = null;
+
 const isWeb = typeof window !== 'undefined' && window.location;
 
 const VALIDATION_ERROR_TRANSLATIONS: Record<string, string> = {
@@ -312,6 +315,11 @@ export async function sendVerificationCode(): Promise<void> {
   logApiResponse('POST', endpoint, response.status);
 
   if (!response.ok) {
+    if (response.status === 401) {
+      await logoutOnUnauthorized();
+      throw new Error('Session expired. Please login again.');
+    }
+
     const error = await safeJson(response);
     throw new Error(formatError(error));
   }
@@ -331,6 +339,11 @@ export async function verifyEmail(code: string): Promise<void> {
   logApiResponse('POST', endpoint, response.status);
 
   if (!response.ok) {
+    if (response.status === 401) {
+      await logoutOnUnauthorized();
+      throw new Error('Session expired. Please login again.');
+    }
+
     const error = await safeJson(response);
     throw new Error(formatError(error));
   }
@@ -583,6 +596,33 @@ export async function removeToken(): Promise<void> {
     await SecureStore.deleteItemAsync(SESSION_ID_KEY);
     await SecureStore.deleteItemAsync(RESET_TOKEN_KEY);
     await SecureStore.deleteItemAsync(GUEST_AGE_CATEGORY_ID_KEY);
+  }
+}
+
+export function subscribeToUnauthorized(handler: () => void): () => void {
+  unauthorizedListeners.add(handler);
+
+  return () => {
+    unauthorizedListeners.delete(handler);
+  };
+}
+
+export async function logoutOnUnauthorized(): Promise<void> {
+  if (unauthorizedLogoutPromise) {
+    return unauthorizedLogoutPromise;
+  }
+
+  unauthorizedLogoutPromise = (async () => {
+    await removeToken();
+    unauthorizedListeners.forEach((listener) => {
+      listener();
+    });
+  })();
+
+  try {
+    await unauthorizedLogoutPromise;
+  } finally {
+    unauthorizedLogoutPromise = null;
   }
 }
 

@@ -1,4 +1,4 @@
-import { getToken, getRefreshToken, getSessionId, saveAuthData, removeToken } from '@/api/auth';
+import { getToken, getRefreshToken, getSessionId, saveAuthData, logoutOnUnauthorized } from '@/api/auth';
 import { API_URL } from '@/constants/Config';
 import { logApiRequest, logApiResponse } from '@/api/requestLogger';
 
@@ -71,7 +71,7 @@ async function refreshAccessToken(): Promise<string> {
 
   if (!response.ok) {
     if (response.status === 401) {
-      await removeToken();
+      await logoutOnUnauthorized();
       throw new Error('Session expired. Please login again.');
     }
     const error = await response.json();
@@ -138,7 +138,7 @@ export async function apiRequest<T = any>(
         return retryResponse.json();
       } catch (refreshError) {
         processQueue(refreshError as Error, null);
-        await removeToken();
+        await logoutOnUnauthorized();
         throw refreshError;
       } finally {
         isRefreshing = false;
