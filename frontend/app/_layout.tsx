@@ -8,7 +8,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 
-import { clearExpiredGuestSession, isAuthenticated, getRefreshToken } from '@/api/auth';
+import { clearExpiredGuestSession, isAuthenticated, getRefreshToken, subscribeToUnauthorized } from '@/api/auth';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { AudioPlayerProvider } from '@/context/AudioPlayerContext';
 import { FavoritesProvider } from '@/context/FavoritesContext';
@@ -66,6 +66,14 @@ function RootLayoutNav() {
   useEffect(() => {
     checkAuthAndNavigate();
   }, []);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToUnauthorized(() => {
+      router.replace('/welcome');
+    });
+
+    return unsubscribe;
+  }, [router]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {

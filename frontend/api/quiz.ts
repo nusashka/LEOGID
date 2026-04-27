@@ -3,14 +3,70 @@ import type {
   Quiz,
   QuizAttempt,
   QuizAttemptHistoryItem,
+  ClassifierRead,
   QuizQuestion,
   QuizSubmitRequest,
   QuizSubmitResponse,
   QuizResultResponse,
 } from '@/types/quiz';
 
+const toOptionalString = (value: unknown): string | null => {
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+
+  return null;
+};
+
+const normalizeQuestionType = (questionType: unknown): ClassifierRead | null => {
+  if (!questionType || typeof questionType !== 'object') {
+    return null;
+  }
+
+  const candidate = questionType as Record<string, unknown>;
+  const id = typeof candidate.id === 'number' ? candidate.id : 0;
+  const code = toOptionalString(candidate.code) ?? '';
+  const name = toOptionalString(candidate.name) ?? '';
+  const description = toOptionalString(candidate.description);
+
+  return {
+    id,
+    code,
+    name,
+    description,
+  };
+};
+
+const normalizeQuizQuestion = (question: QuizQuestion | null): QuizQuestion | null => {
+  if (!question) {
+    return null;
+  }
+
+  return {
+    ...question,
+    question_type: normalizeQuestionType(question.question_type),
+  };
+};
+
 export const fetchQuizzes = async (): Promise<Quiz[]> => {
   return apiRequest<Quiz[]>('/quiz/');
+};
+
+export const fetchSuitableAnimalQuiz = async (
+  animalId: number,
+  ageCategoryId: number
+): Promise<Quiz | null> => {
+  const quizzes = await apiRequest<Quiz[]>(
+    `/quiz/?animal_id=${encodeURIComponent(animalId)}&age_category_id=${encodeURIComponent(
+      ageCategoryId
+    )}&is_active=true`
+  );
+
+  return quizzes.find((quiz) => quiz.is_active) ?? null;
 };
 
 export const fetchQuizAttempts = async (): Promise<QuizAttemptHistoryItem[]> => {
@@ -32,13 +88,13 @@ export const fetchCurrentQuestion = async (attemptId: number): Promise<QuizQuest
     return null;
   }
 
-  return response;
+  return normalizeQuizQuestion(response);
 };
 
 export const submitAnswer = async (
   request: QuizSubmitRequest
 ): Promise<QuizSubmitResponse> => {
-  return apiRequest<QuizSubmitResponse>(`/quiz/submit`, {
+  const response = await apiRequest<QuizSubmitResponse>(`/quiz/submit`, {
     method: 'POST',
     body: JSON.stringify({
       attempt_id: request.attempt_id,
@@ -46,6 +102,11 @@ export const submitAnswer = async (
       user_answers: request.user_answers,
     }),
   });
+
+  return {
+    ...response,
+    next_question: normalizeQuizQuestion(response.next_question),
+  };
 };
 
 export const fetchQuizResults = async (attemptId: number): Promise<QuizResultResponse> => {
