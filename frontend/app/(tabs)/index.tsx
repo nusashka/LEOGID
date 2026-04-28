@@ -24,6 +24,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useLoading } from '@/context/LoadingContext';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimalDetailModal } from '@/components/AnimalDetailModal';
 import { Animal } from '@/types/animal';
@@ -32,6 +33,7 @@ import { Animal } from '@/types/animal';
 
 export default function AnimalsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { isFavorite, addFavorite, removeFavorite, refreshFavorites, isGuest } = useFavorites();
   const { hideLoading } = useLoading();
 
@@ -216,7 +218,7 @@ export default function AnimalsScreen() {
           title: 'Животные',
         }}
       />
-      <View style={styles.topSection}>
+      <View style={[styles.topSection, { paddingTop: insets.top }]}>
         <View style={styles.searchContainer}>
           <View style={styles.searchWrapper}>
             <FontAwesome name="search" size={18} color="#888" style={styles.searchIcon} />

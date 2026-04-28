@@ -33,6 +33,13 @@ interface PhotoViewerModalProps {
   items: PhotoViewerItem[];
   initialIndex?: number;
   onClose: () => void;
+  controlsVisible?: boolean;
+  onIndexChange?: (index: number) => void;
+}
+
+interface TapPoint {
+  locationX: number;
+  locationY: number;
 }
 
 const DOUBLE_TAP_ZOOM_SCALE = 2.25;
@@ -40,11 +47,13 @@ const ANDROID_MAX_ZOOM_SCALE = 4;
 const ANDROID_ANIMATION_DURATION = 150;
 const ANDROID_PINCH_OUT_DEADZONE = 0.93;
 
-export const PhotoViewerModal: React.FC<PhotoViewerModalProps> = ({
+export const PhotoViewerOverlay: React.FC<PhotoViewerModalProps> = ({
   visible,
   items,
   initialIndex = 0,
   onClose,
+  controlsVisible = true,
+  onIndexChange,
 }) => {
   const viewerScrollRef = useRef<ScrollView>(null);
   const zoomScrollRefs = useRef<Record<number, ScrollView | null>>({});
@@ -69,6 +78,7 @@ export const PhotoViewerModal: React.FC<PhotoViewerModalProps> = ({
     setViewerStartIndex(boundedIndex);
     setZoomedIndex(null);
     setViewerZoomScale(1);
+    onIndexChange?.(boundedIndex);
   }, [initialIndex, items.length, visible]);
 
   useEffect(() => {
@@ -97,7 +107,10 @@ export const PhotoViewerModal: React.FC<PhotoViewerModalProps> = ({
     }
 
     const nextIndex = Math.round(event.nativeEvent.contentOffset.x / viewerSize.width);
-    setViewerIndex(Math.max(0, Math.min(nextIndex, items.length - 1)));
+    const boundedIndex = Math.max(0, Math.min(nextIndex, items.length - 1));
+
+    setViewerIndex(boundedIndex);
+    onIndexChange?.(boundedIndex);
     setZoomedIndex(null);
     setViewerZoomScale(1);
     resetZoomScrolls();
@@ -146,6 +159,10 @@ export const PhotoViewerModal: React.FC<PhotoViewerModalProps> = ({
     const now = Date.now();
     const lastTap = lastTapRef.current;
     const isDoubleTap = lastTap.index === index && now - lastTap.time < 280;
+    const tapPoint = {
+      locationX: touch.locationX,
+      locationY: touch.locationY,
+    };
 
     if (isDoubleTap) {
       setZoomedIndex((currentZoomedIndex) => {
@@ -155,7 +172,7 @@ export const PhotoViewerModal: React.FC<PhotoViewerModalProps> = ({
           zoomToScale(index, 1, undefined, true);
           setViewerZoomScale(1);
         } else {
-          zoomToScale(index, DOUBLE_TAP_ZOOM_SCALE, event, true);
+          zoomToScale(index, DOUBLE_TAP_ZOOM_SCALE, tapPoint, true);
           setViewerZoomScale(DOUBLE_TAP_ZOOM_SCALE);
         }
 
@@ -189,7 +206,7 @@ export const PhotoViewerModal: React.FC<PhotoViewerModalProps> = ({
   const zoomToScale = (
     index: number,
     zoomScale: number,
-    event?: GestureResponderEvent,
+    tapPoint?: TapPoint,
     animated = true
   ) => {
     const zoomScroll = zoomScrollRefs.current[index];
@@ -206,10 +223,10 @@ export const PhotoViewerModal: React.FC<PhotoViewerModalProps> = ({
       const rectHeight = viewerSize.height / zoomScale;
       const centerX = zoomScale === 1
         ? viewerSize.width / 2
-        : event?.nativeEvent.locationX ?? viewerSize.width / 2;
+        : tapPoint?.locationX ?? viewerSize.width / 2;
       const centerY = zoomScale === 1
         ? viewerSize.height / 2
-        : event?.nativeEvent.locationY ?? viewerSize.height / 2;
+        : tapPoint?.locationY ?? viewerSize.height / 2;
 
       zoomTo.call(responder, {
         x: zoomScale === 1 ? 0 : Math.max(0, centerX - rectWidth / 2),
@@ -237,107 +254,120 @@ export const PhotoViewerModal: React.FC<PhotoViewerModalProps> = ({
   }
 
   return (
+    <NativeView
+      style={styles.viewer}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setViewerSize((currentSize) =>
+          currentSize.width === width && currentSize.height === height
+            ? currentSize
+            : { width, height }
+        );
+      }}
+      {...(Platform.OS === 'ios'
+        ? {
+            onTouchStart: handleViewerTouchStart,
+            onTouchEnd: handleViewerTouchEnd,
+          }
+        : {})}
+    >
+      <View
+        pointerEvents={controlsVisible ? 'auto' : 'none'}
+        style={[
+          styles.viewerTopBar,
+          !controlsVisible && styles.viewerChromeHidden,
+          {
+            height: insets.top + 58,
+            paddingTop: insets.top,
+          },
+        ]}
+      >
+        <TouchableOpacity
+          style={[styles.viewerCloseButton, { top: insets.top + 8 }]}
+          onPress={closeViewer}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="close" size={28} color="#fff" />
+        </TouchableOpacity>
+        <Text style={styles.viewerCounter}>
+          {viewerIndex + 1}/{items.length}
+        </Text>
+      </View>
+
+      {Platform.OS === 'android' ? (
+        <AndroidPhotoViewer
+          key={`android-viewer-${visible ? 'open' : 'closed'}-${viewerStartIndex}`}
+          closeViewer={closeViewer}
+          initialIndex={viewerStartIndex}
+          items={items}
+          onIndexChange={onIndexChange}
+          setViewerIndex={setViewerIndex}
+          viewerIndex={viewerIndex}
+          viewerSize={viewerSize}
+        />
+      ) : (
+        <ScrollView
+          ref={viewerScrollRef}
+          horizontal
+          pagingEnabled
+          snapToInterval={viewerSize.width || undefined}
+          snapToAlignment="start"
+          decelerationRate="fast"
+          disableIntervalMomentum
+          scrollEnabled={zoomedIndex === null && viewerZoomScale <= 1.01}
+          showsHorizontalScrollIndicator={false}
+          onScroll={handleViewerScroll}
+          onMomentumScrollEnd={handleViewerScrollEnd}
+          scrollEventThrottle={16}
+        >
+          {viewerSize.width > 0 ? items.map((item, index) => (
+            <ScrollView
+              key={`viewer-${item.id ?? item.uri}-${index}`}
+              ref={(ref) => {
+                zoomScrollRefs.current[index] = ref;
+              }}
+              style={{ width: viewerSize.width, height: viewerSize.height }}
+              contentContainerStyle={styles.zoomContent}
+              onTouchStart={handleViewerTouchStart}
+              onTouchEnd={(event) => handleViewerTouchEnd(event, index)}
+              onScroll={(event) => handleZoomScroll(event, index)}
+              scrollEventThrottle={16}
+              maximumZoomScale={4}
+              minimumZoomScale={1}
+              showsVerticalScrollIndicator={false}
+              showsHorizontalScrollIndicator={false}
+              bouncesZoom
+              centerContent
+            >
+              <Image
+                source={{ uri: item.uri }}
+                style={[
+                  styles.viewerPhoto,
+                  { width: viewerSize.width, height: viewerSize.height },
+                ]}
+                resizeMode="contain"
+              />
+            </ScrollView>
+          )) : null}
+        </ScrollView>
+      )}
+    </NativeView>
+  );
+};
+
+export const PhotoViewerModal: React.FC<PhotoViewerModalProps> = (props) => {
+  if (!props.visible || props.items.length === 0) {
+    return null;
+  }
+
+  return (
     <Modal
-      visible={visible}
+      visible={props.visible}
       transparent={false}
       animationType="fade"
-      onRequestClose={closeViewer}
+      onRequestClose={props.onClose}
     >
-      <NativeView
-        style={styles.viewer}
-        onLayout={(event) => {
-          const { width, height } = event.nativeEvent.layout;
-          setViewerSize((currentSize) =>
-            currentSize.width === width && currentSize.height === height
-              ? currentSize
-              : { width, height }
-          );
-        }}
-        {...(Platform.OS === 'ios'
-          ? {
-              onTouchStart: handleViewerTouchStart,
-              onTouchEnd: handleViewerTouchEnd,
-            }
-          : {})}
-      >
-        <View
-          style={[
-            styles.viewerTopBar,
-            {
-              height: insets.top + 58,
-              paddingTop: insets.top,
-            },
-          ]}
-        >
-          <TouchableOpacity
-            style={[styles.viewerCloseButton, { top: insets.top + 8 }]}
-            onPress={closeViewer}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="close" size={28} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.viewerCounter}>
-            {viewerIndex + 1}/{items.length}
-          </Text>
-        </View>
-
-        {Platform.OS === 'android' ? (
-          <AndroidPhotoViewer
-            key={`android-viewer-${visible ? 'open' : 'closed'}-${viewerStartIndex}`}
-            closeViewer={closeViewer}
-            initialIndex={viewerStartIndex}
-            items={items}
-            setViewerIndex={setViewerIndex}
-            viewerIndex={viewerIndex}
-            viewerSize={viewerSize}
-          />
-        ) : (
-          <ScrollView
-            ref={viewerScrollRef}
-            horizontal
-            pagingEnabled
-            snapToInterval={viewerSize.width || undefined}
-            snapToAlignment="start"
-            decelerationRate="fast"
-            disableIntervalMomentum
-            scrollEnabled={zoomedIndex === null && viewerZoomScale <= 1.01}
-            showsHorizontalScrollIndicator={false}
-            onScroll={handleViewerScroll}
-            onMomentumScrollEnd={handleViewerScrollEnd}
-            scrollEventThrottle={16}
-          >
-            {viewerSize.width > 0 ? items.map((item, index) => (
-              <ScrollView
-                key={`viewer-${item.id ?? item.uri}-${index}`}
-                ref={(ref) => {
-                  zoomScrollRefs.current[index] = ref;
-                }}
-                style={{ width: viewerSize.width, height: viewerSize.height }}
-                contentContainerStyle={styles.zoomContent}
-                onTouchStart={handleViewerTouchStart}
-                onTouchEnd={(event) => handleViewerTouchEnd(event, index)}
-                onScroll={(event) => handleZoomScroll(event, index)}
-                scrollEventThrottle={16}
-                maximumZoomScale={4}
-                minimumZoomScale={1}
-                showsVerticalScrollIndicator={false}
-                showsHorizontalScrollIndicator={false}
-                bouncesZoom
-                centerContent
-              >
-                <Image
-                  source={{ uri: item.uri }}
-                  style={[
-                    styles.viewerPhoto,
-                    { width: viewerSize.width, height: viewerSize.height },
-                  ]}
-                  resizeMode="contain"
-                />
-              </ScrollView>
-            )) : null}
-          </ScrollView>
-        )}
-      </NativeView>
+      <PhotoViewerOverlay {...props} />
     </Modal>
   );
 };
@@ -346,6 +376,7 @@ interface AndroidPhotoViewerProps {
   closeViewer: () => void;
   initialIndex: number;
   items: PhotoViewerItem[];
+  onIndexChange?: (index: number) => void;
   setViewerIndex: React.Dispatch<React.SetStateAction<number>>;
   viewerIndex: number;
   viewerSize: {
@@ -358,6 +389,7 @@ const AndroidPhotoViewer: React.FC<AndroidPhotoViewerProps> = ({
   closeViewer,
   initialIndex,
   items,
+  onIndexChange,
   setViewerIndex,
   viewerIndex,
   viewerSize,
@@ -403,6 +435,7 @@ const AndroidPhotoViewer: React.FC<AndroidPhotoViewerProps> = ({
   const changeIndex = (nextIndex: number) => {
     setAndroidIndex(nextIndex);
     setViewerIndex(nextIndex);
+    onIndexChange?.(nextIndex);
   };
 
   const dismiss = () => {
@@ -670,6 +703,9 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '700',
+  },
+  viewerChromeHidden: {
+    opacity: 0,
   },
   zoomContent: {
     flexGrow: 1,

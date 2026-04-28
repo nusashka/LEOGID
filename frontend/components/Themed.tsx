@@ -10,6 +10,7 @@ import { useColorScheme } from './useColorScheme';
 
 type ThemeProps = {
   lightColor?: string;
+  darkColor?: string;
 };
 
 export type TextProps = ThemeProps & DefaultText['props'];

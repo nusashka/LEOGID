@@ -26,7 +26,7 @@ export const unstable_settings = {
   initialRouteName: 'welcome',
 };
 
-SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -119,7 +119,7 @@ function RootLayoutNav() {
     } catch {
     } finally {
       setIsReady(true);
-      await SplashScreen.hideAsync();
+      await SplashScreen.hideAsync().catch(() => undefined);
       hideLoading();
     }
   };

@@ -1,4 +1,4 @@
-const tintColorLight = '#2f95dc';
+const tintColorLight = '#2DB744';
 
 export default {
   light: {
@@ -9,4 +9,3 @@ export default {
     tabIconSelected: tintColorLight,
   },
 };
-

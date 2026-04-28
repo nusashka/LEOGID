@@ -24,6 +24,11 @@ interface PhotoGalleryProps {
 
 const DOUBLE_TAP_ZOOM_SCALE = 2.25;
 
+interface TapPoint {
+  locationX: number;
+  locationY: number;
+}
+
 export const PhotoGallery: React.FC<PhotoGalleryProps> = ({
   photos,
   height = 220,
@@ -167,6 +172,10 @@ export const PhotoGallery: React.FC<PhotoGalleryProps> = ({
     const now = Date.now();
     const lastTap = lastTapRef.current;
     const isDoubleTap = lastTap.index === index && now - lastTap.time < 280;
+    const tapPoint = {
+      locationX: touch.locationX,
+      locationY: touch.locationY,
+    };
 
     if (isDoubleTap) {
       setZoomedIndex((currentZoomedIndex) => {
@@ -176,7 +185,7 @@ export const PhotoGallery: React.FC<PhotoGalleryProps> = ({
           zoomToScale(index, 1, undefined, true);
           setViewerZoomScale(1);
         } else {
-          zoomToScale(index, DOUBLE_TAP_ZOOM_SCALE, event, true);
+          zoomToScale(index, DOUBLE_TAP_ZOOM_SCALE, tapPoint, true);
           setViewerZoomScale(DOUBLE_TAP_ZOOM_SCALE);
         }
 
@@ -210,7 +219,7 @@ export const PhotoGallery: React.FC<PhotoGalleryProps> = ({
   const zoomToScale = (
     index: number,
     zoomScale: number,
-    event?: GestureResponderEvent,
+    tapPoint?: TapPoint,
     animated = true
   ) => {
     const zoomScroll = zoomScrollRefs.current[index];
@@ -227,10 +236,10 @@ export const PhotoGallery: React.FC<PhotoGalleryProps> = ({
       const rectHeight = viewerSize.height / zoomScale;
       const centerX = zoomScale === 1
         ? viewerSize.width / 2
-        : event?.nativeEvent.locationX ?? viewerSize.width / 2;
+        : tapPoint?.locationX ?? viewerSize.width / 2;
       const centerY = zoomScale === 1
         ? viewerSize.height / 2
-        : event?.nativeEvent.locationY ?? viewerSize.height / 2;
+        : tapPoint?.locationY ?? viewerSize.height / 2;
 
       zoomTo.call(responder, {
         x: zoomScale === 1 ? 0 : Math.max(0, centerX - rectWidth / 2),

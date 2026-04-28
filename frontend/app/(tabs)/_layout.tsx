@@ -1,22 +1,33 @@
 import React from 'react';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { Link, Tabs } from 'expo-router';
-import { Pressable } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Icon, Label, NativeTabs, VectorIcon } from 'expo-router/unstable-native-tabs';
+import { Platform } from 'react-native';
+import type { SFSymbol } from 'sf-symbols-typescript';
 
 import Colors from '@/constants/Colors';
 import { GlobalAudioPlayer } from '@/components/GlobalAudioPlayer';
-import { useColorScheme } from '@/components/useColorScheme';
-import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { useLoading } from '@/context/LoadingContext';
 import { useEffect } from 'react';
 
-// You can explore the built-in icon families and icons on the web at https://icons.expo.fyi/
-function TabBarIcon(props: {
-  name: React.ComponentProps<typeof FontAwesome>['name'];
-  color: string;
-}) {
-  return <FontAwesome size={28} style={{ marginBottom: -3 }} {...props} />;
+interface TabIconProps {
+  sf: SFSymbol;
+  selectedSf: SFSymbol;
+  android: React.ComponentProps<typeof Ionicons>['name'];
+  androidSelected: React.ComponentProps<typeof Ionicons>['name'];
+}
+
+function TabIcon(props: TabIconProps) {
+  return (
+    <Icon
+      selectedColor={Colors.light.tint}
+      sf={{ default: props.sf, selected: props.selectedSf }}
+      androidSrc={{
+        default: <VectorIcon family={Ionicons} name={props.android} />,
+        selected: <VectorIcon family={Ionicons} name={props.androidSelected} />,
+      }}
+    />
+  );
 }
 
 export default function TabLayout() {
@@ -39,52 +50,85 @@ export default function TabLayout() {
 
   return (
     <>
-      <Tabs
-        screenOptions={{
-          tabBarActiveTintColor: Colors.light.tint,
-
-          // Disable the static render of the header on web
-          // to prevent a hydration error in React Navigation v6.
-          headerShown: useClientOnlyValue(false, true),
-        }}>
-        <Tabs.Screen
+      <NativeTabs
+        tintColor={Colors.light.tint}
+        iconColor={{ default: '#3e4852', selected: Colors.light.tint }}
+        labelStyle={{
+          default: {
+            color: '#3e4852',
+            fontFamily: 'SNPro-Medium',
+            fontSize: 11,
+          },
+          selected: {
+            color: Colors.light.tint,
+            fontFamily: 'SNPro-SemiBold',
+            fontSize: 11,
+          },
+        }}
+        backgroundColor={Platform.OS === 'ios' ? 'rgba(255,255,255,0.72)' : '#ffffff'}
+        blurEffect={Platform.OS === 'ios' ? 'systemUltraThinMaterialLight' : undefined}
+        shadowColor={Platform.OS === 'ios' ? 'rgba(0,0,0,0.08)' : undefined}
+        minimizeBehavior={Platform.OS === 'ios' ? 'never' : undefined}
+        disableTransparentOnScrollEdge
+        disableIndicator={Platform.OS === 'android'}
+        labelVisibilityMode="labeled"
+      >
+        <NativeTabs.Trigger
           name="index"
-          options={{
-            title: 'Животные',
-            tabBarIcon: ({ color }) => <TabBarIcon name="paw" color={color} />,
-          }}
-        />
-        <Tabs.Screen
+        >
+          <TabIcon
+            sf="pawprint"
+            selectedSf="pawprint.fill"
+            android="paw-outline"
+            androidSelected="paw"
+          />
+          <Label>Животные</Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger
           name="zoos"
-          options={{
-            title: 'Зоопарки',
-            tabBarIcon: ({ color }) => <TabBarIcon name="university" color={color} />,
-            headerShown: false,
-          }}
-        />
-        <Tabs.Screen
+        >
+          <TabIcon
+            sf="building.columns"
+            selectedSf="building.columns.fill"
+            android="business-outline"
+            androidSelected="business"
+          />
+          <Label>Зоопарки</Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger
           name="two"
-          options={{
-            title: 'Личный кабинет',
-            tabBarIcon: ({ color }) => <TabBarIcon name="user" color={color} />,
-            headerShown: false,
-          }}
-        />
-        <Tabs.Screen
+        >
+          <TabIcon
+            sf="person"
+            selectedSf="person.fill"
+            android="person-outline"
+            androidSelected="person"
+          />
+          <Label>Личный кабинет</Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger
           name="favorites"
-          options={{
-            title: 'Избранное',
-            tabBarIcon: ({ color }) => <TabBarIcon name="heart" color={color} />,
-          }}
-        />
-        <Tabs.Screen
+        >
+          <TabIcon
+            sf="heart"
+            selectedSf="heart.fill"
+            android="heart-outline"
+            androidSelected="heart"
+          />
+          <Label>Избранное</Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger
           name="quiz"
-          options={{
-            title: 'Викторины',
-            tabBarIcon: ({ color }) => <TabBarIcon name="question-circle" color={color} />,
-          }}
-        />
-      </Tabs>
+        >
+          <TabIcon
+            sf="questionmark.circle"
+            selectedSf="questionmark.circle.fill"
+            android="help-circle-outline"
+            androidSelected="help-circle"
+          />
+          <Label>Викторины</Label>
+        </NativeTabs.Trigger>
+      </NativeTabs>
       <GlobalAudioPlayer />
     </>
   );
