@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, ForeignKey, func, Index, Integer, Boolean, Text
+from sqlalchemy import JSON, ForeignKey, UniqueConstraint, func, Index, Integer, Boolean, Text
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from datetime import datetime
 from src.database import Base, int_pk
@@ -12,7 +12,7 @@ class Quiz(Base):
     icon_filepath: Mapped[str | None]
     age_category_id: Mapped[int] = mapped_column(
         ForeignKey('agecategories.id', ondelete='SET NULL'),
-        nullable=False, unique=True
+        nullable=False
     )
     animal_id: Mapped[int] = mapped_column(ForeignKey('animals.id', ondelete="CASCADE"))
     total_questions: Mapped[int] = mapped_column(Integer, default=0)
@@ -42,6 +42,11 @@ class Quiz(Base):
         return None
     
     __table_args__ = (
+        UniqueConstraint(
+            'animal_id',
+            'age_category_id',
+            name='uq_quiz_animal_age_category'
+        ),
         Index('ix_quiz_title_trgm', 'title', postgresql_using='gin', 
               postgresql_ops={'title': 'gin_trgm_ops'}),
         Index('ix_quiz_age_category', 'age_category_id'),

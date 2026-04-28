@@ -10,8 +10,6 @@ from src.characteristic.model import AnimalCharacteristic, Characteristic
 from src.classifiers.models import AgeCategory, City, House, Kind, QuestionType, Street
 from src.database import async_session_maker
 from src.description.model import Description
-from src.favorites.model import user_favorite_animals
-from src.photo.model import Photo
 from src.quiz.models import Question, Quiz
 from src.user.models import User, UserDevice
 from src.userSessions.model import UserSession
@@ -46,9 +44,9 @@ async def seed_entities() -> None:
         question_type_ids = list((await session.execute(select(QuestionType.id).order_by(QuestionType.id))).scalars().all())
 
         if not all([age_ids, city_ids, street_ids, house_ids, kind_ids, question_type_ids]):
-            raise RuntimeError(
-                "Сначала заполните классификаторы: python -m scrypts.classifiers"
-            )
+            raise RuntimeError("Сначала заполните классификаторы: python -m scrypts.classifiers")
+        if len(age_ids) < 4:
+            raise RuntimeError("Нужно минимум 4 возрастные категории в классификаторе AgeCategory")
 
         counters = {
             "Zoo": [0, 0],
@@ -57,243 +55,147 @@ async def seed_entities() -> None:
             "AnimalCharacteristic": [0, 0],
             "Description": [0, 0],
             "Audio": [0, 0],
-            "Photo": [0, 0],
             "Quiz": [0, 0],
             "Question": [0, 0],
         }
 
-        zoo_samples = [
-            {
-                "name": "Demo Zoo Alpha",
-                "phone_num": "70000000001",
-                "contact_info": {"email": "alpha@demo.zoo", "site": "https://alpha.demo"},
-                "description": "Тестовый зоопарк Alpha",
-                "city_id": _pick(city_ids, 0),
-                "street_id": _pick(street_ids, 0),
-                "house_id": _pick(house_ids, 0),
-                "icon_filepath": None,
-                "gallery": [],
-            },
-            {
-                "name": "Demo Zoo Beta",
-                "phone_num": "70000000002",
-                "contact_info": {"email": "beta@demo.zoo", "site": "https://beta.demo"},
-                "description": "Тестовый зоопарк Beta",
-                "city_id": _pick(city_ids, 1),
-                "street_id": _pick(street_ids, 1),
-                "house_id": _pick(house_ids, 1),
-                "icon_filepath": None,
-                "gallery": [],
-            },
-        ]
-
         zoos: list[Zoo] = []
-        for sample in zoo_samples:
+        for i in range(10):
+            sample = {
+                "name": f"Demo Zoo {i + 1:02d}",
+                "phone_num": f"7000000{i + 1:04d}",
+                "contact_info": {
+                    "email": f"zoo{i + 1:02d}@demo.zoo",
+                    "site": f"https://demo-zoo-{i + 1:02d}.local",
+                },
+                "description": f"Тестовый зоопарк №{i + 1}",
+                "city_id": _pick(city_ids, i),
+                "street_id": _pick(street_ids, i),
+                "house_id": _pick(house_ids, i),
+                "icon_filepath": None,
+                "gallery": [],
+            }
             obj, created = await _get_or_create(session, Zoo, Zoo.name == sample["name"], sample)
             zoos.append(obj)
             counters["Zoo"][0 if created else 1] += 1
 
-        animal_samples = [
-            {
-                "name": "Demo Animal Alpha",
-                "kind_id": _pick(kind_ids, 0),
-                "description_short": "Тестовое животное Alpha",
-                "zoo_id": zoos[0].id,
-                "icon_filepath": None,
-            },
-            {
-                "name": "Demo Animal Beta",
-                "kind_id": _pick(kind_ids, 1),
-                "description_short": "Тестовое животное Beta",
-                "zoo_id": zoos[1].id,
-                "icon_filepath": None,
-            },
+        characteristic_specs = [
+            ("Вес", "кг"),
+            ("Рост", "см"),
+            ("Скорость", "км/ч"),
+            ("Продолжительность жизни", "лет"),
         ]
-
-        animals: list[Animal] = []
-        for sample in animal_samples:
-            obj, created = await _get_or_create(session, Animal, Animal.name == sample["name"], sample)
-            animals.append(obj)
-            counters["Animal"][0 if created else 1] += 1
-
-        characteristic_samples = [
-            {"name": "Demo Weight", "unit": "kg", "icon_filepath": None, "zoo_id": None},
-            {"name": "Demo Favorite Toy", "unit": None, "icon_filepath": None, "zoo_id": zoos[0].id},
-        ]
-
         characteristics: list[Characteristic] = []
-        for sample in characteristic_samples:
-            where = and_(Characteristic.name == sample["name"])
-            if sample["zoo_id"] is None:
-                where = and_(where, Characteristic.zoo_id.is_(None))
-            else:
-                where = and_(where, Characteristic.zoo_id == sample["zoo_id"])
-
+        for name, unit in characteristic_specs:
+            sample = {"name": name, "unit": unit, "icon_filepath": None, "zoo_id": None}
+            where = and_(Characteristic.name == name, Characteristic.zoo_id.is_(None))
             obj, created = await _get_or_create(session, Characteristic, where, sample)
             characteristics.append(obj)
             counters["Characteristic"][0 if created else 1] += 1
 
-        animal_characteristic_samples = [
-            {
-                "animal_id": animals[0].id,
-                "characteristic_id": characteristics[0].id,
-                "value": "180",
-            },
-            {
-                "animal_id": animals[1].id,
-                "characteristic_id": characteristics[0].id,
-                "value": "220",
-            },
-        ]
+        animals: list[Animal] = []
+        animals_per_zoo = 10
+        for zoo_idx, zoo in enumerate(zoos):
+            for local_idx in range(animals_per_zoo):
+                global_idx = zoo_idx * animals_per_zoo + local_idx
+                sample = {
+                    "name": f"Demo Animal {global_idx + 1:03d}",
+                    "kind_id": _pick(kind_ids, global_idx),
+                    "description_short": f"Тестовое животное #{global_idx + 1}",
+                    "zoo_id": zoo.id,
+                    "icon_filepath": None,
+                }
+                obj, created = await _get_or_create(session, Animal, Animal.name == sample["name"], sample)
+                animals.append(obj)
+                counters["Animal"][0 if created else 1] += 1
 
-        for sample in animal_characteristic_samples:
-            where = and_(
-                AnimalCharacteristic.animal_id == sample["animal_id"],
-                AnimalCharacteristic.characteristic_id == sample["characteristic_id"],
-            )
-            _, created = await _get_or_create(session, AnimalCharacteristic, where, sample)
-            counters["AnimalCharacteristic"][0 if created else 1] += 1
+        for idx, animal in enumerate(animals):
+            for age_idx, age_id in enumerate(age_ids):
+                for char_idx, characteristic in enumerate(characteristics):
+                    value_num = 50 + (idx % 35) * 3 + (age_idx + 1) * 7 + char_idx * 11
+                    sample = {
+                        "animal_id": animal.id,
+                        "characteristic_id": characteristic.id,
+                        "age_category_id": age_id,
+                        "value": str(value_num),
+                    }
+                    where = and_(
+                        AnimalCharacteristic.animal_id == animal.id,
+                        AnimalCharacteristic.characteristic_id == characteristic.id,
+                        AnimalCharacteristic.age_category_id == age_id,
+                    )
+                    _, created = await _get_or_create(session, AnimalCharacteristic, where, sample)
+                    counters["AnimalCharacteristic"][0 if created else 1] += 1
 
-        description_samples = [
-            {
-                "animal_id": animals[0].id,
-                "name": "Demo Description Alpha",
-                "age_category_id": _pick(age_ids, 0),
-                "kind_id": animals[0].kind_id,
-                "text": "Описание для младшей группы.",
-            },
-            {
-                "animal_id": animals[1].id,
-                "name": "Demo Description Beta",
-                "age_category_id": _pick(age_ids, 1),
-                "kind_id": animals[1].kind_id,
-                "text": "Описание для средней группы.",
-            },
-        ]
+                description_sample = {
+                    "animal_id": animal.id,
+                    "name": f"Описание {animal.name} ({age_idx + 1})",
+                    "age_category_id": age_id,
+                    "kind_id": animal.kind_id,
+                    "text": f"{animal.name}: адаптированное описание для возрастной категории {age_idx + 1}.",
+                }
+                description_where = and_(
+                    Description.animal_id == animal.id,
+                    Description.age_category_id == age_id,
+                )
+                _, created = await _get_or_create(session, Description, description_where, description_sample)
+                counters["Description"][0 if created else 1] += 1
 
-        for sample in description_samples:
-            where = and_(
-                Description.animal_id == sample["animal_id"],
-                Description.age_category_id == sample["age_category_id"],
-            )
-            _, created = await _get_or_create(session, Description, where, sample)
-            counters["Description"][0 if created else 1] += 1
+                audio_sample = {
+                    "animal_id": animal.id,
+                    "name": f"Аудио {animal.name} ({age_idx + 1})",
+                    "age_category_id": age_id,
+                    "description": f"Аудио для {animal.name}, возрастная категория {age_idx + 1}",
+                    "audio_filepath": None,
+                    "order": 1,
+                }
+                audio_where = and_(
+                    Audio.animal_id == animal.id,
+                    Audio.age_category_id == age_id,
+                )
+                _, created = await _get_or_create(session, Audio, audio_where, audio_sample)
+                counters["Audio"][0 if created else 1] += 1
 
-        audio_samples = [
-            {
-                "animal_id": animals[0].id,
-                "name": "Demo Audio Alpha",
-                "age_category_id": _pick(age_ids, 0),
-                "description": "Аудио для младшей группы.",
-                "audio_filepath": "demo_audio_alpha.mp3",
-                "order": 1,
-            },
-            {
-                "animal_id": animals[1].id,
-                "name": "Demo Audio Beta",
-                "age_category_id": _pick(age_ids, 1),
-                "description": "Аудио для средней группы.",
-                "audio_filepath": "demo_audio_beta.mp3",
-                "order": 1,
-            },
-        ]
+            for age_idx, age_id in enumerate(age_ids):
+                quiz_sample = {
+                    "title": f"Викторина {animal.name} ({age_idx + 1})",
+                    "description": f"Вопросы про {animal.name} для возрастной категории {age_idx + 1}",
+                    "icon_filepath": None,
+                    "age_category_id": age_id,
+                    "animal_id": animal.id,
+                    "total_questions": 2,
+                    "is_active": True,
+                }
+                quiz_where = and_(
+                    Quiz.animal_id == animal.id,
+                    Quiz.age_category_id == age_id,
+                    Quiz.title == quiz_sample["title"],
+                )
+                quiz, created = await _get_or_create(session, Quiz, quiz_where, quiz_sample)
+                counters["Quiz"][0 if created else 1] += 1
 
-        for sample in audio_samples:
-            where = and_(
-                Audio.animal_id == sample["animal_id"],
-                Audio.age_category_id == sample["age_category_id"],
-            )
-            _, created = await _get_or_create(session, Audio, where, sample)
-            counters["Audio"][0 if created else 1] += 1
-
-        photo_samples = [
-            {
-                "filename": "demo_animal_alpha.jpg",
-                "file_path": "photos/demo_animal_alpha.jpg",
-                "description": "Тестовое фото Alpha",
-                "content_type": "animal",
-                "object_id": animals[0].id,
-            },
-            {
-                "filename": "demo_animal_beta.jpg",
-                "file_path": "photos/demo_animal_beta.jpg",
-                "description": "Тестовое фото Beta",
-                "content_type": "animal",
-                "object_id": animals[1].id,
-            },
-        ]
-
-        for sample in photo_samples:
-            _, created = await _get_or_create(session, Photo, Photo.filename == sample["filename"], sample)
-            counters["Photo"][0 if created else 1] += 1
-
-        quiz_samples = [
-            {
-                "title": "Demo Quiz Alpha",
-                "description": "Тестовая викторина Alpha",
-                "icon_filepath": None,
-                "age_category_id": _pick(age_ids, 0),
-                "animal_id": animals[0].id,
-                "total_questions": 1,
-                "is_active": True,
-            },
-            {
-                "title": "Demo Quiz Beta",
-                "description": "Тестовая викторина Beta",
-                "icon_filepath": None,
-                "age_category_id": _pick(age_ids, 1),
-                "animal_id": animals[1].id,
-                "total_questions": 1,
-                "is_active": True,
-            },
-        ]
-
-        quizzes: list[Quiz] = []
-        for sample in quiz_samples:
-            where = Quiz.title == sample["title"]
-            obj, created = await _get_or_create(session, Quiz, where, sample)
-            quizzes.append(obj)
-            counters["Quiz"][0 if created else 1] += 1
-
-        question_samples = [
-            {
-                "quiz_id": quizzes[0].id,
-                "text": "Demo question alpha?",
-                "question_type_id": _pick(question_type_ids, 0),
-                "answers": ["A", "B", "C"],
-                "correct_answers": ["A"],
-                "explanation": "Потому что A.",
-                "hint": "Подумай про A.",
-                "points": 10,
-                "order": 1,
-                "is_active": True,
-            },
-            {
-                "quiz_id": quizzes[1].id,
-                "text": "Demo question beta?",
-                "question_type_id": _pick(question_type_ids, 1),
-                "answers": ["X", "Y", "Z"],
-                "correct_answers": ["Y"],
-                "explanation": "Потому что Y.",
-                "hint": "Подумай про Y.",
-                "points": 10,
-                "order": 1,
-                "is_active": True,
-            },
-        ]
-
-        for sample in question_samples:
-            where = and_(Question.quiz_id == sample["quiz_id"], Question.order == sample["order"])
-            _, created = await _get_or_create(session, Question, where, sample)
-            counters["Question"][0 if created else 1] += 1
+                for q_order in [1, 2]:
+                    question_sample = {
+                        "quiz_id": quiz.id,
+                        "text": f"{animal.name}: вопрос {q_order} для возрастной категории {age_idx + 1}?",
+                        "question_type_id": _pick(question_type_ids, q_order - 1),
+                        "answers": ["A", "B", "C"],
+                        "correct_answers": ["A" if q_order == 1 else "B"],
+                        "explanation": f"Объяснение к вопросу {q_order} про {animal.name}",
+                        "hint": f"Подсказка к вопросу {q_order}",
+                        "points": 10,
+                        "order": q_order,
+                        "is_active": True,
+                    }
+                    q_where = and_(Question.quiz_id == quiz.id, Question.order == q_order)
+                    _, q_created = await _get_or_create(session, Question, q_where, question_sample)
+                    counters["Question"][0 if q_created else 1] += 1
 
         await session.commit()
 
     print("Seed completed:")
     for model_name, (created, skipped) in counters.items():
         print(f"{model_name}: created={created}, skipped={skipped}")
-
-    print("Skipped by design (depend on users): Verification, UserSession, QuizAttempt, UserAnswer, Favorites")
 
 
 if __name__ == "__main__":
