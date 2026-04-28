@@ -216,7 +216,7 @@ class CharacteristicLogic(CharacteristicDAO):
 class AnimalCharacteristicLogic(AnimalCharacteristicDAO):
     @classmethod
     async def _get_value_with_characteristic(cls, row_id: int):
-        return await cls.get_one("characteristic", id=row_id)
+        return await cls.get_one("characteristic", "age_category", id=row_id)
 
     @classmethod
     async def _get_animal_or_404(cls, animal_id: int):
@@ -239,9 +239,33 @@ class AnimalCharacteristicLogic(AnimalCharacteristicDAO):
         return characteristic
 
     @classmethod
-    async def get_values_by_animal(cls, animal_id: int):
+    async def get_values_by_animal(cls, animal_id: int, age_category_id: int):
         await cls._get_animal_or_404(animal_id)
-        return await cls.get_all("characteristic", animal_id=animal_id)
+        if not age_category_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Возрастная категория не определена",
+            )
+
+        rows = await cls.get_all("characteristic", "age_category", animal_id=animal_id)
+        if not rows:
+            return []
+
+        grouped: dict[int, list] = {}
+        for row in rows:
+            grouped.setdefault(row.characteristic_id, []).append(row)
+
+        selected = []
+        for values in grouped.values():
+            exact = next((v for v in values if v.age_category_id == age_category_id), None)
+            if exact:
+                selected.append(exact)
+                continue
+
+            selected.append(max(values, key=lambda v: int(v.age_category.code)))
+
+        selected.sort(key=lambda v: (v.characteristic.name.lower(), v.characteristic.id))
+        return selected
 
     @classmethod
     async def upsert_value(cls, animal_id: int, data: SetAnimalCharacteristicValue):
@@ -257,6 +281,7 @@ class AnimalCharacteristicLogic(AnimalCharacteristicDAO):
         existing = await cls.get_one_or_none(
             animal_id=animal_id,
             characteristic_id=data.characteristic_id,
+            age_category_id=data.age_category_id,
         )
 
         if existing:
@@ -266,20 +291,26 @@ class AnimalCharacteristicLogic(AnimalCharacteristicDAO):
         created = await cls.add(
             animal_id=animal_id,
             characteristic_id=data.characteristic_id,
+            age_category_id=data.age_category_id,
             value=data.value.strip(),
         )
         return await cls._get_value_with_characteristic(created.id)
 
     @classmethod
-    async def delete_value(cls, animal_id: int, characteristic_id: int):
+    async def delete_value(cls, animal_id: int, characteristic_id: int, age_category_id: int | None = None):
         await cls._get_animal_or_404(animal_id)
 
-        row = await cls.get_one_or_none(animal_id=animal_id, characteristic_id=characteristic_id)
-        if not row:
+        rows = await cls.get_all(
+            animal_id=animal_id,
+            characteristic_id=characteristic_id,
+            **({"age_category_id": age_category_id} if age_category_id is not None else {}),
+        )
+        if not rows:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Характеристика у животного не найдена",
             )
 
-        await cls.delete(id=row.id)
+        for row in rows:
+            await cls.delete(id=row.id)
         return {"message": "Характеристика удалена у животного"}
