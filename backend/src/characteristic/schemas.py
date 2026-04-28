@@ -2,6 +2,7 @@ from datetime import datetime
 
 from fastapi import Form
 from pydantic import BaseModel, ConfigDict, Field
+from src.classifiers.schemas import ClassifierRead
 
 
 class GetCharacteristic(BaseModel):
@@ -67,6 +68,7 @@ class UpdateCharacteristic(BaseModel):
 
 class SetAnimalCharacteristicValue(BaseModel):
     characteristic_id: int = Field(..., gt=0)
+    age_category_id: int = Field(..., gt=0)
     value: str = Field(..., min_length=1, max_length=255)
 
 
@@ -74,8 +76,10 @@ class GetAnimalCharacteristicValue(BaseModel):
     id: int
     animal_id: int
     characteristic_id: int
+    age_category_id: int
     value: str
     characteristic: GetCharacteristic
+    age_category: ClassifierRead
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

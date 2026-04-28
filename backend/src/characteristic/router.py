@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, Path, UploadFile
+from fastapi import APIRouter, Depends, File, Path, Query, UploadFile
 
 from src.characteristic.logic import AnimalCharacteristicLogic, CharacteristicLogic
 from src.characteristic.rb import RBCharacteristic
@@ -66,7 +66,10 @@ async def delete_icon(id: int = Path(..., gt=0), user=Depends(get_current_admin)
     response_model=list[GetAnimalCharacteristicValue],
 )
 async def get_animal_values(animal_id: int = Path(..., gt=0), user=Depends(get_guest_or_user)):
-    return await AnimalCharacteristicLogic.get_values_by_animal(animal_id=animal_id)
+    return await AnimalCharacteristicLogic.get_values_by_animal(
+        animal_id=animal_id,
+        age_category_id=user.age_category_id,
+    )
 
 
 @router.post(
@@ -89,9 +92,11 @@ async def upsert_animal_value(
 async def delete_animal_value(
     animal_id: int = Path(..., gt=0),
     characteristic_id: int = Path(..., gt=0),
+    age_category_id: int | None = Query(None, gt=0),
     user=Depends(get_current_admin),
 ):
     return await AnimalCharacteristicLogic.delete_value(
         animal_id=animal_id,
         characteristic_id=characteristic_id,
+        age_category_id=age_category_id,
     )

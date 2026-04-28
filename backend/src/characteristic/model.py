@@ -2,6 +2,7 @@ from sqlalchemy import ForeignKey, Index, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.database import Base, int_pk
 from src.config import settings
+from src.classifiers.models import AgeCategory
 
 
 class Characteristic(Base):
@@ -42,13 +43,18 @@ class AnimalCharacteristic(Base):
     id: Mapped[int_pk]
     animal_id: Mapped[int] = mapped_column(ForeignKey("animals.id", ondelete="CASCADE"))
     characteristic_id: Mapped[int] = mapped_column(ForeignKey("characteristics.id", ondelete="CASCADE"))
+    age_category_id: Mapped[int] = mapped_column(
+        ForeignKey("agecategories.id", ondelete="RESTRICT")
+    )
     value: Mapped[str]
 
     animal: Mapped["Animal"] = relationship("Animal", back_populates="characteristic_values")
     characteristic: Mapped["Characteristic"] = relationship("Characteristic", back_populates="animal_values")
+    age_category: Mapped["AgeCategory"] = relationship("AgeCategory")
 
     __table_args__ = (
-        UniqueConstraint("animal_id", "characteristic_id", name="uq_animal_characteristics_pair"),
+        UniqueConstraint("animal_id", "characteristic_id", "age_category_id", name="uq_animal_characteristics_age_pair"),
         Index("ix_animal_characteristics_animal_id", "animal_id"),
         Index("ix_animal_characteristics_characteristic_id", "characteristic_id"),
+        Index("ix_animal_characteristics_age_category_id", "age_category_id"),
     )
