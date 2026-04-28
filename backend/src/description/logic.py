@@ -12,7 +12,7 @@ class DescriptionLogic(DescriptionDAO):
             )
             
         animal = await AnimalLogic.get_one_or_none_by_id(id=animal_id)
-        if not animal: 
+        if not animal:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Такого животного нет"
@@ -36,6 +36,6 @@ class DescriptionLogic(DescriptionDAO):
             description = max(
                 descriptions,
                 key=lambda d: int(d.age_category.code)
-            )           
+            )
         
         return description
