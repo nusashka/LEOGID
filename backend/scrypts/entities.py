@@ -159,12 +159,14 @@ async def seed_entities() -> None:
                 "animal_id": animals[0].id,
                 "name": "Demo Description Alpha",
                 "age_category_id": _pick(age_ids, 0),
+                "kind_id": animals[0].kind_id,
                 "text": "Описание для младшей группы.",
             },
             {
                 "animal_id": animals[1].id,
                 "name": "Demo Description Beta",
                 "age_category_id": _pick(age_ids, 1),
+                "kind_id": animals[1].kind_id,
                 "text": "Описание для средней группы.",
             },
         ]
