@@ -167,10 +167,17 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
       transparent={true}
       onRequestClose={onClose}
     >
-      <Pressable style={styles.modalOverlay} onPress={onClose}>
+      <View style={styles.modalOverlay}>
+        <Pressable style={styles.modalBackdrop} onPress={onClose} />
         {animal && (
-          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
-            <ScrollView showsVerticalScrollIndicator={false}>
+          <View style={styles.modalContent}>
+            <ScrollView
+              style={styles.modalScroll}
+              contentContainerStyle={styles.modalScrollContent}
+              showsVerticalScrollIndicator
+              nestedScrollEnabled
+              bounces={false}
+            >
               <PhotoGallery photos={photos} height={210} />
 
               <View style={styles.headerRow}>
@@ -310,9 +317,9 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({ animal, vi
                 <Text style={styles.closeButtonText}>{UI_TEXT.close}</Text>
               </TouchableOpacity>
             </ScrollView>
-          </Pressable>
+          </View>
         )}
-      </Pressable>
+      </View>
     </Modal>
   );
 };
@@ -323,18 +330,31 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
+    paddingVertical: 24,
+  },
+  modalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
   },
   modalContent: {
     width: '90%',
-    maxHeight: '85%',
+    height: '90%',
+    maxHeight: '90%',
     backgroundColor: '#fff',
     borderRadius: 25,
-    padding: 24,
+    overflow: 'hidden',
     elevation: 5,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 4,
+  },
+  modalScroll: {
+    flex: 1,
+    width: '100%',
+  },
+  modalScrollContent: {
+    padding: 24,
+    paddingBottom: 28,
   },
   modalHeroIcon: {
     width: 120,
