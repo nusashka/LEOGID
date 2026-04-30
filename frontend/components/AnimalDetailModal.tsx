@@ -89,6 +89,60 @@ const getAnimalIconUrl = (filename: string | null) => {
   return `${API_URL}/uploads/animal_icons/${filename}`;
 };
 
+const encodeAssetPath = (path: string) =>
+  path
+    .split('/')
+    .map((pathPart) => encodeURIComponent(pathPart))
+    .join('/');
+
+const getCharacteristicIconUrl = (
+  iconUrl: string | null,
+  iconFilepath: string | null
+) => {
+  const rawIconUrl = iconUrl?.trim();
+
+  if (rawIconUrl) {
+    if (/^https?:\/\//i.test(rawIconUrl)) {
+      return rawIconUrl;
+    }
+
+    const normalizedUrl = rawIconUrl.startsWith('/') ? rawIconUrl : `/${rawIconUrl}`;
+    const uploadsIndex = normalizedUrl.indexOf('/uploads/');
+
+    if (uploadsIndex >= 0) {
+      return `${API_URL}${encodeAssetPath(normalizedUrl.slice(uploadsIndex))}`;
+    }
+
+    const iconsIndex = normalizedUrl.indexOf('/characteristic_icons/');
+
+    if (iconsIndex >= 0) {
+      return `${API_URL}/uploads${encodeAssetPath(normalizedUrl.slice(iconsIndex))}`;
+    }
+  }
+
+  const rawFilepath = iconFilepath?.trim();
+
+  if (!rawFilepath) {
+    return null;
+  }
+
+  if (/^https?:\/\//i.test(rawFilepath)) {
+    return rawFilepath;
+  }
+
+  const filepath = rawFilepath.replace(/^\/+/, '');
+
+  if (filepath.startsWith('uploads/')) {
+    return `${API_URL}/${encodeAssetPath(filepath)}`;
+  }
+
+  if (filepath.startsWith('characteristic_icons/')) {
+    return `${API_URL}/uploads/${encodeAssetPath(filepath)}`;
+  }
+
+  return `${API_URL}/uploads/characteristic_icons/${encodeAssetPath(filepath)}`;
+};
+
 const getKindName = (kind: Animal['kind']) => {
   if (!kind) {
     return UI_TEXT.noData;
@@ -835,15 +889,29 @@ const AudioGuideButton: React.FC<AudioGuideButtonProps> = ({
 
 const CharacteristicCard: React.FC<{ item: AnimalCharacteristicValue }> = ({ item }) => {
   const unit = item.characteristic.unit ? ` ${item.characteristic.unit}` : '';
+  const iconUri = getCharacteristicIconUrl(
+    item.characteristic.icon_url,
+    item.characteristic.icon_filepath
+  );
 
   return (
     <NativeView style={styles.characteristicCard}>
-      <NativeView style={styles.characteristicIconSlot} />
-      <Text style={styles.characteristicValue} numberOfLines={1}>
-        {item.value}{unit}
-      </Text>
+      <NativeView style={styles.characteristicIconSlot}>
+        {iconUri ? (
+          <Image
+            source={{ uri: iconUri }}
+            style={styles.characteristicIcon}
+            resizeMode="contain"
+          />
+        ) : (
+          <Ionicons name="stats-chart-outline" size={36} color="#8c9590" />
+        )}
+      </NativeView>
       <Text style={styles.characteristicName} numberOfLines={2}>
         {item.characteristic.name}
+      </Text>
+      <Text style={styles.characteristicValue} numberOfLines={1}>
+        {item.value}{unit}
       </Text>
     </NativeView>
   );
@@ -1073,35 +1141,50 @@ const styles = StyleSheet.create({
   },
   characteristicsList: {
     gap: 12,
+    paddingVertical: 8,
+    paddingLeft: 1,
     paddingRight: 15,
   },
   characteristicCard: {
-    width: 136,
-    minHeight: 122,
+    width: 128,
+    aspectRatio: 1,
     borderRadius: 22,
-    backgroundColor: '#f4f7f5',
+    backgroundColor: '#fff',
     borderWidth: 1,
-    borderColor: '#e6eee9',
-    padding: 14,
+    borderColor: 'rgba(150,150,150,0.08)',
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2.5,
+    elevation: 2,
   },
   characteristicIconSlot: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#e4ece7',
-    marginBottom: 14,
+    width: 42,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  characteristicIcon: {
+    width: 42,
+    height: 42,
   },
   characteristicValue: {
     color: '#111',
-    fontSize: 17,
+    fontSize: 18,
     lineHeight: 22,
     fontFamily: 'SNPro-Bold',
+    includeFontPadding: false,
   },
   characteristicName: {
-    marginTop: 3,
-    color: '#7c8580',
-    fontSize: 13,
-    lineHeight: 17,
+    marginBottom: 2,
+    color: '#8a908d',
+    fontSize: 14,
+    lineHeight: 16,
     fontFamily: 'SNPro-Medium',
+    includeFontPadding: false,
   },
 });

@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   filterChipActive: {
-    backgroundColor: '#e3f2fd',
+    backgroundColor: 'rgba(45, 183, 68, 0.12)',
     borderColor: Colors.light.tint,
   },
   filterChipText: {
