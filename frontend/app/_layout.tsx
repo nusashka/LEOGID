@@ -127,7 +127,6 @@ function RootLayoutNav() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style="dark" />
-      <LoadingOverlay />
       <FavoritesProvider>
         <ThemeProvider value={DefaultTheme}>
           <Stack>
@@ -185,6 +184,7 @@ function RootLayoutNav() {
           </Stack>
         </ThemeProvider>
       </FavoritesProvider>
+      <LoadingOverlay />
     </GestureHandlerRootView>
   );
 }

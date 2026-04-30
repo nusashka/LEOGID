@@ -9,21 +9,18 @@ import {
     Keyboard,
     View,
     Text,
-    Modal,
-    FlatList,
     Platform,
     StatusBar,
 } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useRouter } from 'expo-router';
 import { register, login, saveAuthData } from '@/api/auth';
-import { useLoading } from '@/context/LoadingContext';
 import { fetchAgeCategories, type AgeCategory } from '@/api/classifiers';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
+import { AgeCategorySelectionModal } from '@/components/AgeCategorySelectionModal';
 
 export default function RegisterScreen() {
     const router = useRouter();
-    const { showLoading } = useLoading();
     const { stop: stopAudioPlayer } = useAudioPlayer();
     const [loading, setLoading] = useState(false);
 
@@ -183,7 +180,7 @@ export default function RegisterScreen() {
         ? 'Загрузка категорий...'
         : ageCategoriesError
             ? 'Не удалось загрузить категории'
-            : 'Выберите категорию';
+            : 'Выбрать возрастную категорию';
 
     return (
         <ScrollView
@@ -357,11 +354,8 @@ export default function RegisterScreen() {
                     onPress={() => {
                         if (ageCategoriesError) {
                             loadAgeCategories();
-                            return;
                         }
-                        if (!ageCategoriesLoading) {
-                            setAgePickerVisible(true);
-                        }
+                        setAgePickerVisible(true);
                     }}
                     disabled={loading || ageCategoriesLoading}
                     activeOpacity={0.7}
@@ -382,49 +376,20 @@ export default function RegisterScreen() {
                 )}
             </View>
 
-            {/* Age Category Modal */}
-            <Modal
+            <AgeCategorySelectionModal
                 visible={agePickerVisible}
-                transparent
-                animationType="fade"
+                categories={ageCategories}
+                selectedId={ageCategoryId}
+                loading={ageCategoriesLoading}
+                error={ageCategoriesError}
+                onSelect={(id) => {
+                    setAgeCategoryId(id);
+                    if (ageError) setAgeError(null);
+                }}
+                onConfirm={() => setAgePickerVisible(false)}
                 onRequestClose={() => setAgePickerVisible(false)}
-            >
-                <TouchableOpacity
-                    style={styles.modalOverlay}
-                    activeOpacity={1}
-                    onPress={() => setAgePickerVisible(false)}
-                >
-                    <View style={styles.modalContent}>
-                        <FlatList
-                            data={ageCategories}
-                            keyExtractor={(item) => item.id.toString()}
-                            renderItem={({ item }) => (
-                                <TouchableOpacity
-                                    style={[
-                                        styles.pickerItem,
-                                        ageCategoryId === item.id && styles.pickerItemSelected,
-                                    ]}
-                                    onPress={() => {
-                                        setAgeCategoryId(item.id);
-                                        if (ageError) setAgeError(null);
-                                        setAgePickerVisible(false);
-                                    }}
-                                >
-                                    <Text style={[
-                                        styles.pickerItemText,
-                                        ageCategoryId === item.id && styles.pickerItemTextSelected,
-                                    ]}>
-                                        {item.label}
-                                    </Text>
-                                    {ageCategoryId === item.id && (
-                                        <FontAwesome name="check" size={16} color="#2DB744" />
-                                    )}
-                                </TouchableOpacity>
-                            )}
-                        />
-                    </View>
-                </TouchableOpacity>
-            </Modal>
+                onRetry={loadAgeCategories}
+            />
 
             {/* Forgot password */}
             <TouchableOpacity
@@ -550,44 +515,6 @@ const styles = StyleSheet.create({
     },
     pickerPlaceholder: {
         color: '#A0A0A0',
-    },
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.4)',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    modalContent: {
-        width: '85%',
-        maxHeight: 300,
-        borderRadius: 16,
-        backgroundColor: '#FFFFFF',
-        overflow: 'hidden',
-        elevation: 5,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 4,
-    },
-    pickerItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: '#F0F0F0',
-    },
-    pickerItemSelected: {
-        backgroundColor: '#F0FAF0',
-    },
-    pickerItemText: {
-        fontSize: 16,
-        fontFamily: 'SNPro-Regular',
-        color: '#333333',
-    },
-    pickerItemTextSelected: {
-        color: '#2DB744',
-        fontFamily: 'SNPro-SemiBold',
     },
     forgotPasswordButton: {
         alignSelf: 'flex-start',

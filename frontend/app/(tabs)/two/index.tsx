@@ -4,19 +4,18 @@ import {
   ActivityIndicator,
   TouchableOpacity,
   TextInput,
-  Modal,
-  FlatList,
   Alert,
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { Text, View } from '@/components/Themed';
 import { fetchMe, fetchAgeCategoryName, updateUser, UserProfile } from '@/api/user';
-import { getGuestAgeCategoryId, isGuestSession, removeToken } from '@/api/auth';
+import { getGuestAgeCategoryId, guestLogin, isGuestSession, removeToken, saveGuestAuthData } from '@/api/auth';
 import { useRouter } from 'expo-router';
 import { useLoading } from '@/context/LoadingContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { useFavorites } from '@/context/FavoritesContext';
 import { fetchAgeCategories, type AgeCategory } from '@/api/classifiers';
+import { AgeCategorySelectionModal } from '@/components/AgeCategorySelectionModal';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -25,13 +24,13 @@ export default function ProfileScreen() {
   const { clearFavorites } = useFavorites();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [ageCategoryName, setAgeCategoryName] = useState<string | null>(null);
+  const [guestAgeCategoryId, setGuestAgeCategoryId] = useState<number | null>(null);
   const [guestAgeCategoryName, setGuestAgeCategoryName] = useState<string>('Не указана');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isGuest, setIsGuest] = useState(false);
 
   const [editingNickname, setEditingNickname] = useState(false);
-  const [editingAge, setEditingAge] = useState(false);
   const [newUsername, setNewUsername] = useState('');
   const [newAgeCategoryId, setNewAgeCategoryId] = useState<number | null>(null);
   const [agePickerVisible, setAgePickerVisible] = useState(false);
@@ -65,6 +64,7 @@ export default function ProfileScreen() {
           resolvedGuestAgeCategoryName = await fetchAgeCategoryName(guestAgeCategoryId);
         }
         setIsGuest(true);
+        setGuestAgeCategoryId(guestAgeCategoryId);
         setGuestAgeCategoryName(resolvedGuestAgeCategoryName);
         setLoading(false);
         return;
@@ -128,15 +128,14 @@ export default function ProfileScreen() {
   };
 
   const handleStartEditAge = () => {
-    setNewAgeCategoryId(profile?.age_category_id ?? null);
-    setEditingAge(true);
+    setNewAgeCategoryId(isGuest ? guestAgeCategoryId : profile?.age_category_id ?? null);
+    setAgePickerVisible(true);
     if (ageCategoriesError) {
       loadAgeCategories();
     }
   };
 
   const handleCancelEditAge = () => {
-    setEditingAge(false);
     setNewAgeCategoryId(null);
     setAgePickerVisible(false);
   };
@@ -154,18 +153,31 @@ export default function ProfileScreen() {
       Alert.alert('Ошибка', 'Выберите возрастную категорию');
       return;
     }
-    if (newAgeCategoryId === profile?.age_category_id) {
-      setEditingAge(false);
+    const currentAgeCategoryId = isGuest ? guestAgeCategoryId : profile?.age_category_id ?? null;
+    if (newAgeCategoryId === currentAgeCategoryId) {
+      setAgePickerVisible(false);
       return;
     }
+
     setSaving(true);
     try {
+      const selectedAgeCategoryName =
+        ageCategories.find(c => c.id === newAgeCategoryId)?.label ?? 'Не указана';
+
+      if (isGuest) {
+        const response = await guestLogin({ age_category_id: newAgeCategoryId });
+        await saveGuestAuthData(response.guest_token, newAgeCategoryId);
+        setGuestAgeCategoryId(newAgeCategoryId);
+        setGuestAgeCategoryName(selectedAgeCategoryName);
+        setAgePickerVisible(false);
+        return;
+      }
+
       const updated = await updateUser({ age_category_id: newAgeCategoryId });
       setProfile(updated);
       const updatedAgeCategoryId = updated.age_category_id ?? newAgeCategoryId;
-      const name = ageCategories.find(c => c.id === updatedAgeCategoryId)?.label ?? 'Не указана';
+      const name = ageCategories.find(c => c.id === updatedAgeCategoryId)?.label ?? selectedAgeCategoryName;
       setAgeCategoryName(name);
-      setEditingAge(false);
       setAgePickerVisible(false);
     } catch (e: any) {
       Alert.alert('Ошибка', e.message || 'Не удалось обновить возрастную категорию');
@@ -203,6 +215,21 @@ export default function ProfileScreen() {
     );
   }
 
+  const ageSelectionModal = (
+    <AgeCategorySelectionModal
+      visible={agePickerVisible}
+      categories={ageCategories}
+      selectedId={newAgeCategoryId}
+      loading={ageCategoriesLoading}
+      error={ageCategoriesError}
+      submitting={saving}
+      onSelect={setNewAgeCategoryId}
+      onConfirm={handleApplyAge}
+      onRequestClose={handleCancelEditAge}
+      onRetry={loadAgeCategories}
+    />
+  );
+
   if (isGuest) {
     return (
       <View style={styles.container}>
@@ -214,13 +241,19 @@ export default function ProfileScreen() {
             <View style={styles.separator} lightColor="#eee" />
 
             <Text style={styles.label}>Возрастная категория</Text>
-            <Text style={styles.value}>{guestAgeCategoryName}</Text>
+            <View style={styles.valueRow}>
+              <Text style={[styles.value, { flex: 1 }]}>{guestAgeCategoryName}</Text>
+              <TouchableOpacity style={styles.editButton} onPress={handleStartEditAge}>
+                <Text style={styles.editButtonText}>Изменить</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
             <Text style={styles.logoutButtonText}>Выйти</Text>
           </TouchableOpacity>
         </ScrollView>
+        {ageSelectionModal}
       </View>
     );
   }
@@ -235,13 +268,6 @@ export default function ProfileScreen() {
       </View>
     );
   }
-
-  const selectedNewAgeLabel = ageCategories.find(c => c.id === newAgeCategoryId)?.label;
-  const agePickerPlaceholder = ageCategoriesLoading
-    ? 'Загрузка категорий...'
-    : ageCategoriesError
-      ? 'Не удалось загрузить категории'
-      : 'Выберите категорию';
 
   return (
     <View style={styles.container}>
@@ -295,56 +321,12 @@ export default function ProfileScreen() {
           <View style={styles.separator} lightColor="#eee" />
 
           <Text style={styles.label}>Возрастная категория</Text>
-          {editingAge ? (
-            <View style={styles.editRow}>
-              <TouchableOpacity
-                style={styles.pickerTrigger}
-                onPress={() => {
-                  if (ageCategoriesError) {
-                    loadAgeCategories();
-                    return;
-                  }
-                  if (!ageCategoriesLoading) {
-                    setAgePickerVisible(true);
-                  }
-                }}
-                disabled={saving || ageCategoriesLoading}
-              >
-                <Text style={[
-                  styles.pickerTriggerText,
-                  !selectedNewAgeLabel && styles.pickerPlaceholder,
-                ]}>
-                  {selectedNewAgeLabel || agePickerPlaceholder}
-                </Text>
-                <Text style={styles.chevron}>▼</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.applyButton}
-                onPress={handleApplyAge}
-                disabled={saving}
-              >
-                {saving ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.applyButtonText}>Применить</Text>
-                )}
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={handleCancelEditAge}
-                disabled={saving}
-              >
-                <Text style={styles.cancelButtonText}>✕</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.valueRow}>
-              <Text style={[styles.value, { flex: 1 }]}>{ageCategoryName}</Text>
-              <TouchableOpacity style={styles.editButton} onPress={handleStartEditAge}>
-                <Text style={styles.editButtonText}>Изменить</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+          <View style={styles.valueRow}>
+            <Text style={[styles.value, { flex: 1 }]}>{ageCategoryName}</Text>
+            <TouchableOpacity style={styles.editButton} onPress={handleStartEditAge}>
+              <Text style={styles.editButtonText}>Изменить</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         <View style={styles.card}>
@@ -362,47 +344,7 @@ export default function ProfileScreen() {
         </TouchableOpacity>
       </ScrollView>
 
-      <Modal
-        visible={agePickerVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setAgePickerVisible(false)}
-      >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setAgePickerVisible(false)}
-        >
-          <View style={styles.modalContent}>
-            <FlatList
-              data={ageCategories}
-              keyExtractor={(item) => item.id.toString()}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={[
-                    styles.pickerItem,
-                    newAgeCategoryId === item.id && styles.pickerItemSelected,
-                  ]}
-                  onPress={() => {
-                    setNewAgeCategoryId(item.id);
-                    setAgePickerVisible(false);
-                  }}
-                >
-                  <Text style={[
-                    styles.pickerItemText,
-                    newAgeCategoryId === item.id && styles.pickerItemTextSelected,
-                  ]}>
-                    {item.label}
-                  </Text>
-                  {newAgeCategoryId === item.id && (
-                    <Text style={styles.checkMark}>✓</Text>
-                  )}
-                </TouchableOpacity>
-              )}
-            />
-          </View>
-        </TouchableOpacity>
-      </Modal>
+      {ageSelectionModal}
     </View>
   );
 }
@@ -511,29 +453,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: '#999',
   },
-  pickerTrigger: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    height: 40,
-    borderWidth: 1.5,
-    borderColor: '#2DB744',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    backgroundColor: '#fff',
-  },
-  pickerTriggerText: {
-    fontSize: 16,
-    color: '#000',
-  },
-  pickerPlaceholder: {
-    color: '#A0A0A0',
-  },
-  chevron: {
-    fontSize: 10,
-    color: '#999',
-  },
   separator: {
     marginVertical: 12,
     height: 1,
@@ -555,48 +474,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    width: '85%',
-    maxHeight: 300,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    overflow: 'hidden',
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-  },
-  pickerItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
-  },
-  pickerItemSelected: {
-    backgroundColor: '#F0FAF0',
-  },
-  pickerItemText: {
-    fontSize: 16,
-    color: '#333333',
-  },
-  pickerItemTextSelected: {
-    color: '#2DB744',
-    fontWeight: '600',
-  },
-  checkMark: {
-    color: '#2DB744',
-    fontSize: 18,
-    fontWeight: '700',
   },
   logoutButton: {
     marginTop: 24,

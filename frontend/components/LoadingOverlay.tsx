@@ -1,30 +1,22 @@
 import React, { useEffect, useRef } from 'react';
 import {
   StyleSheet,
-  View,
-  Image,
-  ActivityIndicator,
   Animated,
-  Dimensions,
 } from 'react-native';
 import { useLoading } from '@/context/LoadingContext';
-
-const { width, height } = Dimensions.get('window');
 
 export const LoadingOverlay = () => {
   const { isLoading } = useLoading();
   const [visible, setVisible] = React.useState(isLoading);
-  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(isLoading ? 1 : 0)).current;
 
   useEffect(() => {
     if (isLoading) {
       setVisible(true);
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }).start();
+      fadeAnim.stopAnimation();
+      fadeAnim.setValue(1);
     } else {
+      fadeAnim.stopAnimation();
       Animated.timing(fadeAnim, {
         toValue: 0,
         duration: 300,
@@ -35,7 +27,7 @@ export const LoadingOverlay = () => {
     }
   }, [isLoading, fadeAnim]);
 
-  if (!visible) {
+  if (!isLoading && !visible) {
     return null;
   }
 
@@ -43,19 +35,10 @@ export const LoadingOverlay = () => {
     <Animated.View
       style={[
         styles.container,
-        { opacity: fadeAnim },
+        { opacity: isLoading ? 1 : fadeAnim },
       ]}
       pointerEvents={isLoading ? 'auto' : 'none'}
-    >
-      <View style={styles.content}>
-        <Image
-          source={require('../assets/images/leogid_logo.png')}
-          style={styles.logo}
-          resizeMode="contain"
-        />
-        <ActivityIndicator size="large" color="#2DB744" style={styles.loader} />
-      </View>
-    </Animated.View>
+    />
   );
 };
 
@@ -66,17 +49,5 @@ const styles = StyleSheet.create({
     zIndex: 9999,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  content: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logo: {
-    width: 200,
-    height: 80,
-    marginBottom: 20,
-  },
-  loader: {
-    marginTop: 10,
   },
 });
