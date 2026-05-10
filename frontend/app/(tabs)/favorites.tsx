@@ -1,11 +1,12 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
   StyleSheet,
   TouchableOpacity,
   Image,
   RefreshControl,
-  FlatList,
+  ScrollView,
+  SectionList,
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { Text, View } from '@/components/Themed';
@@ -17,8 +18,21 @@ import { ConfirmModal } from '@/components/ConfirmModal';
 import { TabAppBar } from '@/components/TabAppBar';
 import { Animal } from '@/types/animal';
 
-import { useState } from 'react';
+type FavoriteTab = 'zoos' | 'animals';
 
+interface FavoriteAnimalsSection {
+  key: string;
+  zooName: string;
+  data: Animal[];
+}
+
+const getZooGroup = (animal: Animal) => {
+  const zooKey = String(animal.zoo?.id ?? animal.zoo_id ?? 'unknown');
+  const zooName = animal.zoo?.name?.trim()
+    || (animal.zoo_id ? `Зоопарк #${animal.zoo_id}` : 'Зоопарк не указан');
+
+  return { zooKey, zooName };
+};
 
 const SwipeableFavoriteItem = ({ 
   animal, 
@@ -80,6 +94,33 @@ export default function FavoritesScreen() {
   const [animalToRemove, setAnimalToRemove] = useState<Animal | null>(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState<FavoriteTab>('animals');
+
+  const favoriteAnimalSections = useMemo<FavoriteAnimalsSection[]>(() => {
+    const sectionMap = new Map<string, FavoriteAnimalsSection>();
+
+    favorites.forEach((animal) => {
+      const { zooKey, zooName } = getZooGroup(animal);
+      const currentSection = sectionMap.get(zooKey);
+
+      if (currentSection) {
+        currentSection.data.push(animal);
+      } else {
+        sectionMap.set(zooKey, {
+          key: zooKey,
+          zooName,
+          data: [animal],
+        });
+      }
+    });
+
+    return Array.from(sectionMap.values())
+      .map((section) => ({
+        ...section,
+        data: [...section.data].sort((a, b) => a.name.localeCompare(b.name, 'ru')),
+      }))
+      .sort((a, b) => a.zooName.localeCompare(b.zooName, 'ru'));
+  }, [favorites]);
 
   useFocusEffect(
     useCallback(() => {
@@ -129,12 +170,30 @@ export default function FavoritesScreen() {
     router.push('/login');
   };
 
+  const renderTabButton = (tab: FavoriteTab, label: string, count: number) => {
+    const isActive = activeTab === tab;
+
+    return (
+      <TouchableOpacity
+        accessibilityRole="tab"
+        accessibilityState={{ selected: isActive }}
+        activeOpacity={0.8}
+        onPress={() => setActiveTab(tab)}
+        style={[styles.tabButton, isActive && styles.tabButtonActive]}
+      >
+        <Text style={[styles.tabButtonText, isActive && styles.tabButtonTextActive]}>
+          {label}
+        </Text>
+        <Text style={[styles.tabCount, isActive && styles.tabCountActive]}>
+          {count}
+        </Text>
+      </TouchableOpacity>
+    );
+  };
+
   return (
     <View style={styles.container}>
-      <TabAppBar
-        title="Избранное"
-        right={<Text style={styles.favoritesCount}>{favorites.length}</Text>}
-      />
+      <TabAppBar title="Избранное" />
       {isGuest ? (
         <View style={styles.guestContent}>
           <Text style={styles.guestTitle}>Избранное доступно после входа</Text>
@@ -146,18 +205,47 @@ export default function FavoritesScreen() {
           </TouchableOpacity>
         </View>
       ) : (
-      <FlatList
-        data={favorites}
-        keyExtractor={(animal) => animal.id.toString()}
-        renderItem={renderFavoriteItem}
-        contentContainerStyle={styles.scrollContent}
-        ListEmptyComponent={
-          <Text style={styles.emptyFavorites}>У вас пока нет избранных животных</Text>
-        }
-        refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
-        }
-      />
+        <>
+          <View style={styles.tabsWrapper}>
+            <View style={styles.tabsContainer}>
+              {renderTabButton('zoos', 'Зоопарки', 0)}
+              {renderTabButton('animals', 'Животные', favorites.length)}
+            </View>
+          </View>
+
+          {activeTab === 'zoos' ? (
+            <ScrollView
+              contentContainerStyle={styles.emptyTabContent}
+              refreshControl={
+                <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
+              }
+            >
+              <Text style={styles.emptyFavorites}>Избранных зоопарков пока нет</Text>
+            </ScrollView>
+          ) : (
+            <SectionList
+              sections={favoriteAnimalSections}
+              keyExtractor={(animal) => animal.id.toString()}
+              renderItem={renderFavoriteItem}
+              stickySectionHeadersEnabled={false}
+              contentContainerStyle={styles.scrollContent}
+              renderSectionHeader={({ section }) => (
+                <View style={styles.zooGroupHeader}>
+                  <Text style={styles.zooGroupTitle} numberOfLines={1}>
+                    {section.zooName}
+                  </Text>
+                  <Text style={styles.zooGroupCount}>{section.data.length}</Text>
+                </View>
+              )}
+              ListEmptyComponent={
+                <Text style={styles.emptyFavorites}>У вас пока нет избранных животных</Text>
+              }
+              refreshControl={
+                <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
+              }
+            />
+          )}
+        </>
       )}
 
       <AnimalDetailModal
@@ -187,18 +275,64 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 20,
-    paddingTop: 24,
+    paddingTop: 12,
     paddingBottom: 40,
   },
-  favoritesCount: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#2DB744',
-    backgroundColor: '#F0FAF0',
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-    borderRadius: 12,
+  tabsWrapper: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(0,0,0,0.08)',
+  },
+  tabsContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#f0f0f0',
+    borderRadius: 10,
+    padding: 3,
+  },
+  tabButton: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 6,
+  },
+  tabButtonActive: {
+    backgroundColor: '#fff',
+    elevation: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+  },
+  tabButtonText: {
+    color: '#666',
+    fontFamily: 'SNPro-Medium',
+    fontSize: 14,
+  },
+  tabButtonTextActive: {
+    color: '#111',
+    fontFamily: 'SNPro-SemiBold',
+  },
+  tabCount: {
+    minWidth: 20,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 10,
     overflow: 'hidden',
+    textAlign: 'center',
+    backgroundColor: '#e5e5e5',
+    color: '#666',
+    fontFamily: 'SNPro-Medium',
+    fontSize: 12,
+  },
+  tabCountActive: {
+    backgroundColor: '#F0FAF0',
+    color: '#2DB744',
   },
   emptyFavorites: {
     fontSize: 16,
@@ -206,6 +340,39 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     textAlign: 'center',
     marginTop: 40,
+  },
+  emptyTabContent: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+  },
+  zooGroupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'transparent',
+    marginTop: 12,
+    marginBottom: 8,
+    paddingHorizontal: 2,
+  },
+  zooGroupTitle: {
+    flex: 1,
+    color: '#1f2a21',
+    fontFamily: 'SNPro-SemiBold',
+    fontSize: 17,
+    marginRight: 10,
+  },
+  zooGroupCount: {
+    minWidth: 28,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+    overflow: 'hidden',
+    textAlign: 'center',
+    color: '#2DB744',
+    backgroundColor: '#F0FAF0',
+    fontFamily: 'SNPro-SemiBold',
+    fontSize: 13,
   },
   guestContent: {
     flex: 1,
