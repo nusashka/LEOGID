@@ -1,5 +1,6 @@
 from sqlalchemy import select, exists
 from fastapi import HTTPException, status, UploadFile
+from math import radians, sin, cos, sqrt, atan2
 import shutil
 import uuid
 from src.database import with_session
@@ -7,6 +8,7 @@ from src.zoo.dao import ZooDAO
 from src.zoo.schemas import AddZoo, UpdateZoo
 from src.classifiers.models import City, Street, House
 from src.config import settings
+from src.user.logic import UserLogic
 
 
 class ZooLogic(ZooDAO):
@@ -37,6 +39,29 @@ class ZooLogic(ZooDAO):
             await icon.close()
         
         return icon_filepath
+    
+    def calculate_distance(
+        lat1: float,
+        lon1: float,
+        lat2: float,
+        lon2: float,
+    ) -> float:
+        earth_radius = 6371
+
+        d_lat = radians(lat2 - lat1)
+        d_lon = radians(lon2 - lon1)
+
+        lat1 = radians(lat1)
+        lat2 = radians(lat2)
+
+        a = (
+            sin(d_lat / 2) ** 2
+            + cos(lat1) * cos(lat2) * sin(d_lon / 2) ** 2
+        )
+
+        c = 2 * atan2(sqrt(a), sqrt(1 - a))
+
+        return earth_radius * c
     
     @classmethod
     async def _delete_icon_file(cls, icon_filepath: str | None):
@@ -244,3 +269,43 @@ class ZooLogic(ZooDAO):
         await cls.update(id=id, icon_filepath=None)
         
         return True
+    
+    @classmethod
+    async def get_nearest_zoo(
+        cls,
+        latitude: float,
+        longitude: float,
+    ):
+        zoos = await ZooDAO.get_all()
+
+        if not zoos:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Зоопарки не найдены"
+            )
+
+        nearest_zoo = None
+        nearest_distance = None
+
+        for zoo in zoos:
+            distance = cls.calculate_distance(
+                latitude,
+                longitude,
+                zoo.latitude,
+                zoo.longitude,
+            )
+
+            if nearest_distance is None or distance < nearest_distance:
+                nearest_distance = distance
+                nearest_zoo = zoo
+
+        return {
+            "zoo": nearest_zoo,
+            "distance_km": round(nearest_distance, 2),
+        }
+        
+    @classmethod
+    async def set_current_zoo(cls, zoo_id, user_id):
+        return await UserLogic.update(id=user_id, current_zoo_id=zoo_id)
+        
+        

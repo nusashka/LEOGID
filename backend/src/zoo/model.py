@@ -22,6 +22,11 @@ class Zoo(Base):
     house: Mapped['House'] = relationship('House')
     animals: Mapped[list['Animal']] = relationship("Animal", back_populates='zoo')
     
+    latitude: Mapped[float] = mapped_column(nullable=False)
+    longitude: Mapped[float] = mapped_column(nullable=False)
+    
+    users: Mapped['User'] = relationship("User")
+    
     @property
     def icon_url(self):
         # Удобное свойство, которое вернет полный URL до иконки

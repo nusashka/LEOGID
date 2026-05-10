@@ -1,7 +1,7 @@
 """animal characteristics age category
 
 Revision ID: d2f1a0b9c001
-Revises: a8128047ef9c
+Revises: a1c4b6f2d9e0
 Create Date: 2026-04-28 15:00:00.000000
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'd2f1a0b9c001'
-down_revision: Union[str, Sequence[str], None] = 'a8128047ef9c'
+down_revision: Union[str, Sequence[str], None] = 'a1c4b6f2d9e0'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
