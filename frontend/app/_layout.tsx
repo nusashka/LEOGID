@@ -13,10 +13,12 @@ import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { AudioPlayerProvider } from '@/context/AudioPlayerContext';
 import { FavoritesProvider } from '@/context/FavoritesContext';
 import { LoadingProvider, useLoading } from '@/context/LoadingContext';
+import { ZooSelectionProvider } from '@/context/ZooSelectionContext';
 import { StatusBar } from 'expo-status-bar';
 import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { getSelectedZoo } from '@/utils/zooSelection';
 
 export {
   ErrorBoundary,
@@ -50,9 +52,11 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <LoadingProvider>
-        <AudioPlayerProvider>
-          <RootLayoutNav />
-        </AudioPlayerProvider>
+        <ZooSelectionProvider>
+          <AudioPlayerProvider>
+            <RootLayoutNav />
+          </AudioPlayerProvider>
+        </ZooSelectionProvider>
       </LoadingProvider>
     </SafeAreaProvider>
   );
@@ -112,7 +116,8 @@ function RootLayoutNav() {
       }
 
       if (hasAuth) {
-        router.replace('/(tabs)');
+        const selectedZoo = await getSelectedZoo();
+        router.replace(selectedZoo ? '/(tabs)' : '/select-zoo');
       } else {
         router.replace('/welcome');
       }
@@ -171,6 +176,13 @@ function RootLayoutNav() {
               name="reset-password"
               options={{
                 headerShown: false,
+              }}
+            />
+            <Stack.Screen
+              name="select-zoo"
+              options={{
+                headerShown: false,
+                gestureEnabled: false,
               }}
             />
             <Stack.Screen

@@ -80,7 +80,7 @@ export default function VerifyEmailScreen() {
 
       setTimeout(() => {
         showLoading();
-        router.replace('/(tabs)');
+        router.replace('/select-zoo');
       }, 1200);
     } catch {
       setSuccess(false);

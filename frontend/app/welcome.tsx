@@ -83,7 +83,7 @@ export default function WelcomeScreen() {
             await waitForNextFrame();
             setAgePickerVisible(false);
             await waitForNextFrame();
-            router.replace('/(tabs)');
+            router.replace('/select-zoo');
         } catch (error) {
             setGuestLoading(false);
             Alert.alert('Ошибка', error instanceof Error ? error.message : 'Не удалось войти как гость');

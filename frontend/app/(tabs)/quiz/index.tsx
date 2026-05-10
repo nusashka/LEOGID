@@ -10,13 +10,17 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Text, View } from '@/components/Themed';
 import { fetchQuizzes } from '@/api/quiz';
 import type { Quiz } from '@/types/quiz';
+import type { Animal } from '@/types/animal';
 import { getRefreshToken, isGuestSession } from '@/api/auth';
 import { fetchMe } from '@/api/user';
 import { AGE_CATEGORIES } from '@/constants/AgeCategories';
 import { TabAppBar } from '@/components/TabAppBar';
+import { useZooSelection } from '@/context/ZooSelectionContext';
+import { apiRequest } from '@/api/apiClient';
 
 export default function QuizListScreen() {
   const router = useRouter();
+  const { selectedZoo } = useZooSelection();
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isGuest, setIsGuest] = useState(false);
@@ -50,16 +54,25 @@ export default function QuizListScreen() {
       setAgeCategoryLabel(matchedAgeCategory?.label ?? 'Ваша категория');
 
       const allQuizzes = await fetchQuizzes();
-      const filteredQuizzes = allQuizzes.filter(
+      let filteredQuizzes = allQuizzes.filter(
         (q) => q.is_active && q.age_category_id === ageCategoryId
       );
+
+      if (selectedZoo?.id) {
+        const zooAnimals = await apiRequest<Animal[]>(`/animals/?zoo_id=${selectedZoo.id}`);
+        const zooAnimalIds = new Set(zooAnimals.map((animal) => animal.id));
+        filteredQuizzes = filteredQuizzes.filter(
+          (quiz) => quiz.animal_id != null && zooAnimalIds.has(quiz.animal_id)
+        );
+      }
+
       setQuizzes(filteredQuizzes);
       setError(null);
     } catch (err: any) {
       console.error('Error loading quizzes:', err);
       setError('Ошибка загрузки викторин');
     }
-  }, []);
+  }, [selectedZoo?.id]);
 
   useFocusEffect(
     useCallback(() => {

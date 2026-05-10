@@ -15,6 +15,7 @@ export interface Zoo {
   street?: Classifier;
   house?: Classifier;
   icon_filepath?: string | null;
+  icon_url?: string | null;
   created_at?: string;
 }
 

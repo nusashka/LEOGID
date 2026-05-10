@@ -54,7 +54,7 @@ export default function LoginScreen() {
       const response = await login({ email, password });
       await saveAuthData(response.access_token, response.refresh_token, response.session_id);
       showLoading();
-      router.replace('/(tabs)');
+      router.replace('/select-zoo');
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Не удалось войти';
       const msgLower = msg.toLowerCase();

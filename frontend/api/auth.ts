@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_URL } from '@/constants/Config';
 import { logApiRequest, logApiResponse } from '@/api/requestLogger';
+import { clearSelectedZooStorage } from '@/utils/zooSelection';
 
 export interface LoginRequest {
   email: string;
@@ -601,6 +602,8 @@ export async function removeToken(): Promise<void> {
     await SecureStore.deleteItemAsync(RESET_TOKEN_KEY);
     await SecureStore.deleteItemAsync(GUEST_AGE_CATEGORY_ID_KEY);
   }
+
+  await clearSelectedZooStorage();
 }
 
 export function subscribeToUnauthorized(handler: () => void): () => void {

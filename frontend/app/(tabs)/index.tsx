@@ -24,6 +24,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useLoading } from '@/context/LoadingContext';
+import { useZooSelection } from '@/context/ZooSelectionContext';
 
 import { AnimalDetailModal } from '@/components/AnimalDetailModal';
 import { TabAppBar } from '@/components/TabAppBar';
@@ -36,6 +37,7 @@ export default function AnimalsScreen() {
   const router = useRouter();
   const { isFavorite, addFavorite, removeFavorite, refreshFavorites, isGuest } = useFavorites();
   const { hideLoading } = useLoading();
+  const { selectedZoo } = useZooSelection();
 
 
   const [animals, setAnimals] = useState<Animal[]>([]);
@@ -48,6 +50,10 @@ export default function AnimalsScreen() {
 
   const [selectedKindId, setSelectedKindId] = useState<number | null>(null);
   const [selectedZooId, setSelectedZooId] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSelectedZooId(selectedZoo?.id ?? null);
+  }, [selectedZoo?.id]);
 
   useEffect(() => {
     checkAuth();
@@ -140,8 +146,11 @@ export default function AnimalsScreen() {
         uniqueZoos.set(a.zoo.id, a.zoo);
       }
     });
+    if (selectedZoo?.id) {
+      uniqueZoos.set(selectedZoo.id, selectedZoo);
+    }
     return Array.from(uniqueZoos.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [animals]);
+  }, [animals, selectedZoo]);
 
   const filteredAnimals = useMemo(() => {
     return animals.filter(a => {

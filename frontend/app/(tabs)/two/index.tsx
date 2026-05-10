@@ -18,12 +18,14 @@ import { fetchAgeCategories, type AgeCategory } from '@/api/classifiers';
 import { AgeCategorySelectionModal } from '@/components/AgeCategorySelectionModal';
 import { TabAppBar } from '@/components/TabAppBar';
 import { getEnterNavigationProps } from '@/utils/inputNavigation';
+import { useZooSelection } from '@/context/ZooSelectionContext';
 
 export default function ProfileScreen() {
   const router = useRouter();
   const { showLoading } = useLoading();
   const { stop: stopAudioPlayer } = useAudioPlayer();
   const { clearFavorites } = useFavorites();
+  const { selectedZoo, clearZooSelection } = useZooSelection();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [ageCategoryName, setAgeCategoryName] = useState<string | null>(null);
   const [guestAgeCategoryId, setGuestAgeCategoryId] = useState<number | null>(null);
@@ -138,6 +140,13 @@ export default function ProfileScreen() {
     }
   };
 
+  const handleChangeZoo = () => {
+    router.push({
+      pathname: '/select-zoo',
+      params: { returnTo: 'profile' },
+    });
+  };
+
   const handleCancelEditAge = () => {
     setNewAgeCategoryId(null);
     setAgePickerVisible(false);
@@ -202,6 +211,7 @@ export default function ProfileScreen() {
             showLoading();
             stopAudioPlayer();
             clearFavorites();
+            await clearZooSelection();
             await removeToken();
             router.replace('/welcome');
           },
@@ -251,6 +261,21 @@ export default function ProfileScreen() {
             <View style={styles.valueRow}>
               <Text style={[styles.value, { flex: 1 }]}>{guestAgeCategoryName}</Text>
               <TouchableOpacity style={styles.editButton} onPress={handleStartEditAge}>
+                <Text style={styles.editButtonText}>Изменить</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.separator} lightColor="#eee" />
+
+            <Text style={styles.label}>Зоопарк</Text>
+            <View style={styles.valueRow}>
+              <View style={styles.valueStack}>
+                <Text style={styles.value}>{selectedZoo?.name ?? 'Не выбран'}</Text>
+                {selectedZoo?.city?.name ? (
+                  <Text style={styles.valueSubtext}>{selectedZoo.city.name}</Text>
+                ) : null}
+              </View>
+              <TouchableOpacity style={styles.editButton} onPress={handleChangeZoo}>
                 <Text style={styles.editButtonText}>Изменить</Text>
               </TouchableOpacity>
             </View>
@@ -340,6 +365,21 @@ export default function ProfileScreen() {
               <Text style={styles.editButtonText}>Изменить</Text>
             </TouchableOpacity>
           </View>
+
+          <View style={styles.separator} lightColor="#eee" />
+
+          <Text style={styles.label}>Зоопарк</Text>
+          <View style={styles.valueRow}>
+            <View style={styles.valueStack}>
+              <Text style={styles.value}>{selectedZoo?.name ?? 'Не выбран'}</Text>
+              {selectedZoo?.city?.name ? (
+                <Text style={styles.valueSubtext}>{selectedZoo.city.name}</Text>
+              ) : null}
+            </View>
+            <TouchableOpacity style={styles.editButton} onPress={handleChangeZoo}>
+              <Text style={styles.editButtonText}>Изменить</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         <View style={styles.card}>
@@ -416,6 +456,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  valueStack: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  valueSubtext: {
+    fontSize: 14,
+    opacity: 0.55,
+    marginTop: -2,
   },
   editRow: {
     flexDirection: 'row',
