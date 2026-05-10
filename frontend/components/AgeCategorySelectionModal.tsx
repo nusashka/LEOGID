@@ -234,6 +234,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 4,
+    marginRight: 18,
   },
   radioSelected: {
     backgroundColor: '#08B54E',
