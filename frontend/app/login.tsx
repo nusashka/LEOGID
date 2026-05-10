@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   TextInput,
@@ -17,6 +17,7 @@ import { useRouter } from 'expo-router';
 import { login, saveAuthData } from '@/api/auth';
 import { useLoading } from '@/context/LoadingContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
+import { getEnterNavigationProps } from '@/utils/inputNavigation';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -30,6 +31,8 @@ export default function LoginScreen() {
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const emailInputRef = useRef<TextInput>(null);
+  const passwordInputRef = useRef<TextInput>(null);
   const isFormValid = email.trim().length > 0 && password.trim().length > 0;
 
   useEffect(() => {
@@ -86,6 +89,7 @@ export default function LoginScreen() {
           !!emailError && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
         ]}>
           <TextInput
+            ref={emailInputRef}
             style={styles.input}
             placeholder="Введите email"
             placeholderTextColor="#A0A0A0"
@@ -99,6 +103,7 @@ export default function LoginScreen() {
             editable={!loading}
             onFocus={() => setEmailFocused(true)}
             onBlur={() => setEmailFocused(false)}
+            {...getEnterNavigationProps({ nextRef: passwordInputRef })}
           />
         </View>
         {!!emailError && (
@@ -119,6 +124,7 @@ export default function LoginScreen() {
           !!passwordError && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
         ]}>
           <TextInput
+            ref={passwordInputRef}
             style={[styles.input, { flex: 1 }]}
             placeholder="Введите пароль"
             placeholderTextColor="#A0A0A0"
@@ -131,6 +137,7 @@ export default function LoginScreen() {
             editable={!loading}
             onFocus={() => setPasswordFocused(true)}
             onBlur={() => setPasswordFocused(false)}
+            {...getEnterNavigationProps({ currentRef: passwordInputRef })}
           />
           <TouchableOpacity
             style={styles.eyeButton}

@@ -208,6 +208,10 @@ function formatError(error: any): string {
   return error.message || 'Неизвестная ошибка';
 }
 
+function encodeEmailQueryValue(email: string): string {
+  return encodeURIComponent(email).replace(/%40/gi, '@');
+}
+
 function extractCookieValue(cookieHeader: string | null, cookieName: string): string | null {
   if (!cookieHeader) {
     return null;
@@ -350,7 +354,7 @@ export async function verifyEmail(code: string): Promise<void> {
 }
 
 export async function sendResetCode(email: string): Promise<void> {
-  const endpoint = `/verification/send-reset-code?email=${encodeURIComponent(email)}`;
+  const endpoint = `/verification/send-reset-code?email=${encodeEmailQueryValue(email)}`;
   logApiRequest('POST', endpoint);
   const response = await fetch(`${API_URL}${endpoint}`, {
     method: 'POST',
@@ -368,7 +372,7 @@ export async function sendResetCode(email: string): Promise<void> {
 }
 
 export async function verifyResetCode(email: string, code: string): Promise<void> {
-  const endpoint = `/verification/verify-reset-code?email=${encodeURIComponent(email)}&code=${encodeURIComponent(code)}`;
+  const endpoint = `/verification/verify-reset-code?email=${encodeEmailQueryValue(email)}&code=${encodeURIComponent(code)}`;
   logApiRequest('POST', endpoint);
   const response = await fetch(`${API_URL}${endpoint}`, {
     method: 'POST',

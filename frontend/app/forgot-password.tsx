@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -15,6 +15,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useRouter } from 'expo-router';
 
 import { sendResetCode } from '@/api/auth';
+import { getEnterNavigationProps } from '@/utils/inputNavigation';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -22,6 +23,7 @@ export default function ForgotPasswordScreen() {
   const [loading, setLoading] = useState(false);
   const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const emailInputRef = useRef<TextInput>(null);
 
   const isFormValid = email.trim().length > 0;
 
@@ -73,6 +75,7 @@ export default function ForgotPasswordScreen() {
           ]}
         >
           <TextInput
+            ref={emailInputRef}
             style={[styles.input, focused && styles.inputFocusedText]}
             placeholder="Введите email"
             placeholderTextColor="#A0A0A0"
@@ -88,6 +91,7 @@ export default function ForgotPasswordScreen() {
             editable={!loading}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
+            {...getEnterNavigationProps({ currentRef: emailInputRef })}
           />
         </View>
         {!!error && (

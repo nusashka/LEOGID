@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   StyleSheet,
   ActivityIndicator,
@@ -17,6 +17,7 @@ import { useFavorites } from '@/context/FavoritesContext';
 import { fetchAgeCategories, type AgeCategory } from '@/api/classifiers';
 import { AgeCategorySelectionModal } from '@/components/AgeCategorySelectionModal';
 import { TabAppBar } from '@/components/TabAppBar';
+import { getEnterNavigationProps } from '@/utils/inputNavigation';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -39,6 +40,7 @@ export default function ProfileScreen() {
   const [ageCategoriesLoading, setAgeCategoriesLoading] = useState(true);
   const [ageCategoriesError, setAgeCategoriesError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const usernameInputRef = useRef<TextInput>(null);
 
   const loadAgeCategories = useCallback(async () => {
     setAgeCategoriesLoading(true);
@@ -286,6 +288,7 @@ export default function ProfileScreen() {
           {editingNickname ? (
             <View style={styles.editRow}>
               <TextInput
+                ref={usernameInputRef}
                 style={styles.editInput}
                 value={newUsername}
                 onChangeText={setNewUsername}
@@ -293,6 +296,7 @@ export default function ProfileScreen() {
                 editable={!saving}
                 placeholder="Введите никнейм"
                 placeholderTextColor="#A0A0A0"
+                {...getEnterNavigationProps({ currentRef: usernameInputRef })}
               />
               <TouchableOpacity
                 style={styles.applyButton}

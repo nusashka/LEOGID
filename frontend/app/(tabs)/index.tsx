@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import {
   Image,
   StyleSheet,
@@ -28,6 +28,7 @@ import { useLoading } from '@/context/LoadingContext';
 import { AnimalDetailModal } from '@/components/AnimalDetailModal';
 import { TabAppBar } from '@/components/TabAppBar';
 import { Animal } from '@/types/animal';
+import { getEnterNavigationProps } from '@/utils/inputNavigation';
 
 
 
@@ -43,6 +44,7 @@ export default function AnimalsScreen() {
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+  const searchInputRef = useRef<TextInput>(null);
 
   const [selectedKindId, setSelectedKindId] = useState<number | null>(null);
   const [selectedZooId, setSelectedZooId] = useState<number | null>(null);
@@ -218,11 +220,13 @@ export default function AnimalsScreen() {
           <View style={styles.searchWrapper}>
             <FontAwesome name="search" size={18} color="#888" style={styles.searchIcon} />
             <TextInput
+              ref={searchInputRef}
               style={styles.searchInput}
               placeholder="Поиск животных..."
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholderTextColor="#888"
+              {...getEnterNavigationProps({ currentRef: searchInputRef })}
             />
             {isSearching ? (
               <ActivityIndicator size="small" color={Colors.light.tint} style={styles.searchLoaderSmall} />

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -15,6 +15,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { getResetToken, resetPassword } from '@/api/auth';
+import { getEnterNavigationProps } from '@/utils/inputNavigation';
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
@@ -30,6 +31,8 @@ export default function ResetPasswordScreen() {
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const passwordInputRef = useRef<TextInput>(null);
+  const confirmPasswordInputRef = useRef<TextInput>(null);
 
   const isFormValid = password.trim().length > 0 && confirmPassword.trim().length > 0;
 
@@ -106,6 +109,7 @@ export default function ResetPasswordScreen() {
           ]}
         >
           <TextInput
+            ref={passwordInputRef}
             style={[
               styles.input,
               passwordFocused && styles.inputFocusedText,
@@ -122,6 +126,7 @@ export default function ResetPasswordScreen() {
             editable={!loading}
             onFocus={() => setPasswordFocused(true)}
             onBlur={() => setPasswordFocused(false)}
+            {...getEnterNavigationProps({ nextRef: confirmPasswordInputRef })}
           />
           <TouchableOpacity
             style={styles.eyeButton}
@@ -150,6 +155,7 @@ export default function ResetPasswordScreen() {
           ]}
         >
           <TextInput
+            ref={confirmPasswordInputRef}
             style={[
               styles.input,
               confirmFocused && styles.inputFocusedText,
@@ -166,6 +172,7 @@ export default function ResetPasswordScreen() {
             editable={!loading}
             onFocus={() => setConfirmFocused(true)}
             onBlur={() => setConfirmFocused(false)}
+            {...getEnterNavigationProps({ currentRef: confirmPasswordInputRef })}
           />
           <TouchableOpacity
             style={styles.eyeButton}

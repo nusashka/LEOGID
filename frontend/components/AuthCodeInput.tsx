@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { getEnterNavigationProps } from '@/utils/inputNavigation';
 
 type CodeInputState = 'default' | 'active' | 'filled' | 'error' | 'success';
 
@@ -138,6 +139,7 @@ export function AuthCodeInput({
         maxLength={length}
         editable={!disabled}
         caretHidden
+        {...getEnterNavigationProps({ currentRef: inputRef })}
       />
     </TouchableOpacity>
   );

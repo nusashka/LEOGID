@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
     StyleSheet,
     TextInput,
@@ -18,6 +18,7 @@ import { register, login, saveAuthData } from '@/api/auth';
 import { fetchAgeCategories, type AgeCategory } from '@/api/classifiers';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { AgeCategorySelectionModal } from '@/components/AgeCategorySelectionModal';
+import { getEnterNavigationProps } from '@/utils/inputNavigation';
 
 export default function RegisterScreen() {
     const router = useRouter();
@@ -42,6 +43,10 @@ export default function RegisterScreen() {
     const [usernameFocused, setUsernameFocused] = useState(false);
     const [passwordFocused, setPasswordFocused] = useState(false);
     const [confirmPasswordFocused, setConfirmPasswordFocused] = useState(false);
+    const emailInputRef = useRef<TextInput>(null);
+    const usernameInputRef = useRef<TextInput>(null);
+    const passwordInputRef = useRef<TextInput>(null);
+    const confirmPasswordInputRef = useRef<TextInput>(null);
 
     // Error states
     const [emailError, setEmailError] = useState<string | null>(null);
@@ -200,6 +205,7 @@ export default function RegisterScreen() {
                     !!emailError && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
                 ]}>
                     <TextInput
+                        ref={emailInputRef}
                         style={styles.input}
                         placeholder="Введите email"
                         placeholderTextColor="#A0A0A0"
@@ -213,6 +219,7 @@ export default function RegisterScreen() {
                         editable={!loading}
                         onFocus={() => setEmailFocused(true)}
                         onBlur={() => setEmailFocused(false)}
+                        {...getEnterNavigationProps({ nextRef: usernameInputRef })}
                     />
                 </View>
                 {!!emailError && (
@@ -233,6 +240,7 @@ export default function RegisterScreen() {
                     !!usernameError && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
                 ]}>
                     <TextInput
+                        ref={usernameInputRef}
                         style={styles.input}
                         placeholder="Введите никнейм"
                         placeholderTextColor="#A0A0A0"
@@ -245,6 +253,7 @@ export default function RegisterScreen() {
                         editable={!loading}
                         onFocus={() => setUsernameFocused(true)}
                         onBlur={() => setUsernameFocused(false)}
+                        {...getEnterNavigationProps({ nextRef: passwordInputRef })}
                     />
                 </View>
                 {!!usernameError && (
@@ -265,6 +274,7 @@ export default function RegisterScreen() {
                     !!passwordError && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
                 ]}>
                     <TextInput
+                        ref={passwordInputRef}
                         style={[styles.input, { flex: 1 }]}
                         placeholder="Введите пароль"
                         placeholderTextColor="#A0A0A0"
@@ -277,6 +287,7 @@ export default function RegisterScreen() {
                         editable={!loading}
                         onFocus={() => setPasswordFocused(true)}
                         onBlur={() => setPasswordFocused(false)}
+                        {...getEnterNavigationProps({ nextRef: confirmPasswordInputRef })}
                     />
                     <TouchableOpacity
                         style={styles.eyeButton}
@@ -308,6 +319,7 @@ export default function RegisterScreen() {
                     !!confirmPasswordError && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
                 ]}>
                     <TextInput
+                        ref={confirmPasswordInputRef}
                         style={[styles.input, { flex: 1 }]}
                         placeholder="Введите пароль"
                         placeholderTextColor="#A0A0A0"
@@ -320,6 +332,7 @@ export default function RegisterScreen() {
                         editable={!loading}
                         onFocus={() => setConfirmPasswordFocused(true)}
                         onBlur={() => setConfirmPasswordFocused(false)}
+                        {...getEnterNavigationProps({ currentRef: confirmPasswordInputRef })}
                     />
                     <TouchableOpacity
                         style={styles.eyeButton}
