@@ -1,4 +1,22 @@
 services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: leogid_backend
+    env_file:
+      - .env
+    ports:
+      - "9000:9000"
+    volumes:
+      - .:/app
+      - uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: uvicorn src.main:app --host 0.0.0.0 --port 9000 --reload
+    restart: unless-stopped
+
   postgres:
     image: postgres:latest
     container_name: postgres_leogid
@@ -30,7 +48,11 @@ services:
       PGADMIN_DEFAULT_PASSWORD: root
     ports:
       - "5050:80"
+    depends_on:
+      - postgres
 
 volumes:
   pgdata:
+    driver: local
+  uploads:
     driver: local
