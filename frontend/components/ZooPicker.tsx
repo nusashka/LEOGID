@@ -71,6 +71,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
   const {
     selectedZoo: contextSelectedZoo,
     userLocation,
+    locationStatus,
     requestUserLocation,
   } = useZooSelection();
   const activeSelectedZoo = selectedZoo !== undefined ? selectedZoo : contextSelectedZoo;
@@ -78,6 +79,8 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
   const [draftZoo, setDraftZoo] = useState<Zoo | null>(activeSelectedZoo ?? null);
   const [selectedCityId, setSelectedCityId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [manualCityPickerVisible, setManualCityPickerVisible] = useState(false);
+  const [confirmedCityName, setConfirmedCityName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -166,6 +169,22 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
       });
   }, [searchQuery, selectedCityId, userLocation?.city, zoos]);
 
+  const detectedCityOption = useMemo(() => {
+    if (!userLocation?.city) {
+      return null;
+    }
+
+    return cities.find((city) => sameCity(city.name, userLocation.city)) ?? null;
+  }, [cities, userLocation?.city]);
+
+  const selectedCity = useMemo(() => {
+    if (!selectedCityId) {
+      return null;
+    }
+
+    return cities.find((city) => city.id === selectedCityId) ?? null;
+  }, [cities, selectedCityId]);
+
   const getZooIconUrl = (zoo: Zoo) => {
     if (zoo.icon_url) {
       return zoo.icon_url.startsWith('http') ? zoo.icon_url : `${API_URL}/${zoo.icon_url}`;
@@ -200,6 +219,38 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
     } finally {
       setConfirming(false);
     }
+  };
+
+  const handleConfirmDetectedCity = () => {
+    Keyboard.dismiss();
+    setSelectedCityId(detectedCityOption?.id ?? null);
+    setConfirmedCityName(detectedCityOption?.name ?? userLocation?.city ?? null);
+    setManualCityPickerVisible(false);
+  };
+
+  const handleShowManualCityPicker = () => {
+    Keyboard.dismiss();
+    setManualCityPickerVisible(true);
+    setConfirmedCityName(null);
+  };
+
+  const handleSelectManualCity = (city: Classifier) => {
+    Keyboard.dismiss();
+    setSelectedCityId(city.id);
+    setConfirmedCityName(city.name);
+    setManualCityPickerVisible(false);
+  };
+
+  const handleUseAllCities = () => {
+    Keyboard.dismiss();
+    setSelectedCityId(null);
+    setConfirmedCityName('Все города');
+    setManualCityPickerVisible(false);
+  };
+
+  const handleDetectCityAgain = () => {
+    Keyboard.dismiss();
+    requestUserLocation({ force: true }).catch(() => undefined);
   };
 
   const activeZooId = mode === 'select' ? draftZoo?.id : activeSelectedZoo?.id;
@@ -262,11 +313,120 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
     );
   };
 
+  const renderCityPrompt = () => {
+    if (mode !== 'select') {
+      return null;
+    }
+
+    const resolvedCityName = selectedCity?.name ?? confirmedCityName;
+
+    if (resolvedCityName && !manualCityPickerVisible) {
+      return (
+        <View style={styles.cityPrompt}>
+          <View style={styles.cityPromptTextBlock}>
+            <Text style={styles.cityPromptLabel}>Город</Text>
+            <Text style={styles.cityPromptText} numberOfLines={1}>{resolvedCityName}</Text>
+          </View>
+          <TouchableOpacity style={styles.cityGhostButton} onPress={handleShowManualCityPicker}>
+            <Text style={styles.cityGhostButtonText}>Изменить</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    if (manualCityPickerVisible) {
+      return (
+        <View style={styles.manualCityBlock}>
+          <View style={styles.manualCityHeader}>
+            <Text style={styles.cityPromptText}>Выберите город</Text>
+            <TouchableOpacity onPress={handleUseAllCities} style={styles.cityTextButton}>
+              <Text style={styles.cityTextButtonText}>Все</Text>
+            </TouchableOpacity>
+          </View>
+          <FlatList
+            horizontal
+            data={cities}
+            keyExtractor={(item) => item.id.toString()}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.manualCityList}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={[
+                  styles.manualCityChip,
+                  selectedCityId === item.id && styles.manualCityChipActive,
+                ]}
+                onPress={() => handleSelectManualCity(item)}
+              >
+                <Text
+                  style={[
+                    styles.manualCityChipText,
+                    selectedCityId === item.id && styles.manualCityChipTextActive,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {item.name}
+                </Text>
+              </TouchableOpacity>
+            )}
+          />
+        </View>
+      );
+    }
+
+    if (locationStatus === 'requesting') {
+      return (
+        <View style={styles.cityPrompt}>
+          <ActivityIndicator size="small" color={Colors.light.tint} />
+          <Text style={[styles.cityPromptText, styles.cityPromptLoadingText]}>
+            Определяем ваш город...
+          </Text>
+        </View>
+      );
+    }
+
+    if (userLocation?.city) {
+      return (
+        <View style={styles.cityPrompt}>
+          <View style={styles.cityPromptTextBlock}>
+            <Text style={styles.cityPromptLabel}>Ваш город?</Text>
+            <Text style={styles.cityPromptText} numberOfLines={1}>{userLocation.city}</Text>
+          </View>
+          <View style={styles.cityPromptActions}>
+            <TouchableOpacity style={styles.cityAcceptButton} onPress={handleConfirmDetectedCity}>
+              <Text style={styles.cityAcceptButtonText}>Да</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.cityGhostButton} onPress={handleShowManualCityPicker}>
+              <Text style={styles.cityGhostButtonText}>Выбрать</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.cityPrompt}>
+        <View style={styles.cityPromptTextBlock}>
+          <Text style={styles.cityPromptLabel}>Ваш город?</Text>
+          <Text style={styles.cityPromptHint}>Определим по геопозиции или выберите вручную</Text>
+        </View>
+        <View style={styles.cityPromptActions}>
+          <TouchableOpacity style={styles.cityAcceptButton} onPress={handleDetectCityAgain}>
+            <Text style={styles.cityAcceptButtonText}>Определить</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.cityGhostButton} onPress={handleShowManualCityPicker}>
+            <Text style={styles.cityGhostButtonText}>Выбрать</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  };
+
   const renderHeader = () => (
     <View style={[styles.header, mode === 'select' && styles.selectionHeader]}>
       {mode === 'select' ? (
         <Text style={styles.selectionTitle}>{title}</Text>
       ) : null}
+      {renderCityPrompt()}
       {renderSearch()}
       {renderCityFilters()}
     </View>
@@ -412,6 +572,125 @@ const styles = StyleSheet.create({
     fontSize: 30,
     lineHeight: 36,
     marginBottom: 14,
+  },
+  cityPrompt: {
+    minHeight: 52,
+    borderRadius: 14,
+    backgroundColor: '#F6F7F8',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 10,
+  },
+  cityPromptTextBlock: {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 10,
+  },
+  cityPromptLabel: {
+    color: '#8B8B8B',
+    fontFamily: 'SNPro-Medium',
+    fontSize: 12,
+    marginBottom: 2,
+  },
+  cityPromptText: {
+    color: '#111',
+    fontFamily: 'SNPro-SemiBold',
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  cityPromptHint: {
+    color: '#8B8B8B',
+    fontFamily: 'SNPro-Regular',
+    fontSize: 13,
+    lineHeight: 17,
+  },
+  cityPromptLoadingText: {
+    flex: 1,
+    marginLeft: 10,
+  },
+  cityPromptActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  cityAcceptButton: {
+    minHeight: 34,
+    borderRadius: 10,
+    backgroundColor: Colors.light.tint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  cityAcceptButtonText: {
+    color: '#fff',
+    fontFamily: 'SNPro-SemiBold',
+    fontSize: 13,
+  },
+  cityGhostButton: {
+    minHeight: 34,
+    borderRadius: 10,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  cityGhostButtonText: {
+    color: Colors.light.tint,
+    fontFamily: 'SNPro-SemiBold',
+    fontSize: 13,
+  },
+  cityTextButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  cityTextButtonText: {
+    color: Colors.light.tint,
+    fontFamily: 'SNPro-SemiBold',
+    fontSize: 13,
+  },
+  manualCityBlock: {
+    borderRadius: 14,
+    backgroundColor: '#F6F7F8',
+    paddingTop: 10,
+    paddingBottom: 8,
+    marginBottom: 10,
+  },
+  manualCityHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  manualCityList: {
+    paddingHorizontal: 8,
+    paddingRight: 12,
+  },
+  manualCityChip: {
+    maxWidth: 180,
+    borderRadius: 999,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: 'transparent',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginHorizontal: 4,
+  },
+  manualCityChipActive: {
+    backgroundColor: 'rgba(45, 183, 68, 0.12)',
+    borderColor: Colors.light.tint,
+  },
+  manualCityChipText: {
+    color: '#6F6F6F',
+    fontFamily: 'SNPro-Medium',
+    fontSize: 13,
+  },
+  manualCityChipTextActive: {
+    color: Colors.light.tint,
+    fontFamily: 'SNPro-SemiBold',
   },
   searchWrapper: {
     height: 40,
