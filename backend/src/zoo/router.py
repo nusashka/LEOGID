@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, File, Path, UploadFile
-from src.user.dependencies import get_guest_or_user, get_current_admin
+from src.user.dependencies import get_guest_or_user, get_current_admin, get_current_user
 from src.zoo.logic import ZooLogic
-from src.zoo.schemas import GetZoo, AddZoo, UpdateZoo, UploadIconResponse
+from src.zoo.schemas import GetZoo, AddZoo, UpdateZoo, UserLocation
 from src.zoo.rb import RBZoo
 
 
@@ -45,3 +45,11 @@ async def update_zoo(
 async def delete_icon(id: int = Path(..., gt=0), user = Depends(get_current_admin)):
     await ZooLogic.delete_icon(id=id)
     return {"message": f"Иконка зоопарка с id={id} удалена"}
+
+@router.post('/nearest/', summary='Получить ближайший зоопарк')
+async def get_nearest_zoo(user_data: UserLocation, user: str = Depends(get_current_user)):
+    return ZooLogic.get_nearest_zoo(user_data.latitude, user_data.longitude)
+
+@router.post('/set_current/{id}', summary='Установить текущий зоопарк')
+async def set_current_zoo(id: int = Path(..., gt=0), user = Depends(get_current_admin)):
+    return ZooLogic.set_current_zoo(zoo_id=id, user_id=user.id)
