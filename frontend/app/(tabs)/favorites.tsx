@@ -11,9 +11,10 @@ import { Swipeable } from 'react-native-gesture-handler';
 import { Text, View } from '@/components/Themed';
 import { useFavorites } from '@/context/FavoritesContext';
 import { API_URL } from '@/constants/Config';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { AnimalDetailModal } from '@/components/AnimalDetailModal';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { TabAppBar } from '@/components/TabAppBar';
 import { Animal } from '@/types/animal';
 
 import { useState } from 'react';
@@ -130,15 +131,9 @@ export default function FavoritesScreen() {
 
   return (
     <View style={styles.container}>
-      <Stack.Screen 
-        options={{ 
-          title: 'Избранное',
-          headerRight: () => (
-            <View style={{ marginRight: 15, backgroundColor: 'transparent' }}>
-              <Text style={styles.favoritesCount}>{favorites.length}</Text>
-            </View>
-          ),
-        }} 
+      <TabAppBar
+        title="Избранное"
+        right={<Text style={styles.favoritesCount}>{favorites.length}</Text>}
       />
       {isGuest ? (
         <View style={styles.guestContent}>

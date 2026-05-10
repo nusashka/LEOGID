@@ -19,21 +19,20 @@ import { API_URL } from '@/constants/Config';
 import { useFavorites } from '@/context/FavoritesContext';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { isAuthenticated } from '@/api/auth';
-import { useRouter, Stack, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useLoading } from '@/context/LoadingContext';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimalDetailModal } from '@/components/AnimalDetailModal';
+import { TabAppBar } from '@/components/TabAppBar';
 import { Animal } from '@/types/animal';
 
 
 
 export default function AnimalsScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { isFavorite, addFavorite, removeFavorite, refreshFavorites, isGuest } = useFavorites();
   const { hideLoading } = useLoading();
 
@@ -213,12 +212,8 @@ export default function AnimalsScreen() {
 
   return (
     <View style={styles.container}>
-      <Stack.Screen
-        options={{
-          title: 'Животные',
-        }}
-      />
-      <View style={[styles.topSection, { paddingTop: insets.top }]}>
+      <TabAppBar title="Животные" />
+      <View style={styles.topSection}>
         <View style={styles.searchContainer}>
           <View style={styles.searchWrapper}>
             <FontAwesome name="search" size={18} color="#888" style={styles.searchIcon} />

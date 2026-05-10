@@ -13,6 +13,7 @@ import type { Quiz } from '@/types/quiz';
 import { getRefreshToken, isGuestSession } from '@/api/auth';
 import { fetchMe } from '@/api/user';
 import { AGE_CATEGORIES } from '@/constants/AgeCategories';
+import { TabAppBar } from '@/components/TabAppBar';
 
 export default function QuizListScreen() {
   const router = useRouter();
@@ -97,6 +98,7 @@ export default function QuizListScreen() {
   if (isGuest) {
     return (
       <View style={styles.container}>
+        <TabAppBar title="Викторины" />
         <View style={styles.guestContent}>
           <Text style={styles.guestTitle}>Викторины доступны после входа</Text>
           <Text style={styles.guestText}>
@@ -137,8 +139,10 @@ export default function QuizListScreen() {
 
   return (
     <View style={styles.container}>
+      <TabAppBar title="Викторины" />
       {error ? (
         <ScrollView
+          style={styles.list}
           contentContainerStyle={styles.centerScrollContent}
           refreshControl={refreshControl}
           alwaysBounceVertical
@@ -156,6 +160,7 @@ export default function QuizListScreen() {
         </ScrollView>
       ) : quizzes.length === 0 ? (
         <ScrollView
+          style={styles.list}
           contentContainerStyle={styles.centerScrollContent}
           refreshControl={refreshControl}
           alwaysBounceVertical

@@ -16,6 +16,7 @@ import { apiRequest } from '@/api/apiClient';
 import { API_URL } from '@/constants/Config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Colors from '@/constants/Colors';
+import { TabAppBar } from '@/components/TabAppBar';
 
 interface Classifier {
   id: number;
@@ -150,6 +151,7 @@ export default function ZoosScreen() {
 
   return (
     <View style={styles.container}>
+      <TabAppBar title="Зоопарки" />
       <View style={styles.header}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
           <TouchableOpacity 

@@ -7,6 +7,7 @@ export default function ZoosLayout() {
         name="index"
         options={{
           title: 'Зоопарки',
+          headerShown: false,
         }}
       />
       <Stack.Screen

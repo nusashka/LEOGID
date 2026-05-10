@@ -8,6 +8,7 @@ export default function ProfileLayout() {
         name="index"
         options={{
           title: 'Личный кабинет',
+          headerShown: false,
         }}
       />
       <Stack.Screen

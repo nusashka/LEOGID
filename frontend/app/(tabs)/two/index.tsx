@@ -16,6 +16,7 @@ import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { useFavorites } from '@/context/FavoritesContext';
 import { fetchAgeCategories, type AgeCategory } from '@/api/classifiers';
 import { AgeCategorySelectionModal } from '@/components/AgeCategorySelectionModal';
+import { TabAppBar } from '@/components/TabAppBar';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -209,8 +210,11 @@ export default function ProfileScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" />
+      <View style={styles.container}>
+        <TabAppBar title="Личный кабинет" />
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" />
+        </View>
       </View>
     );
   }
@@ -233,6 +237,7 @@ export default function ProfileScreen() {
   if (isGuest) {
     return (
       <View style={styles.container}>
+        <TabAppBar title="Личный кабинет" />
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.card}>
             <Text style={styles.label}>Никнейм</Text>
@@ -260,17 +265,21 @@ export default function ProfileScreen() {
 
   if (error) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.errorText}>{error}</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={loadProfile}>
-          <Text style={styles.retryText}>Повторить</Text>
-        </TouchableOpacity>
+      <View style={styles.container}>
+        <TabAppBar title="Личный кабинет" />
+        <View style={styles.centered}>
+          <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity style={styles.retryButton} onPress={loadProfile}>
+            <Text style={styles.retryText}>Повторить</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
+      <TabAppBar title="Личный кабинет" />
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.card}>
           <Text style={styles.label}>Никнейм</Text>
