@@ -234,6 +234,7 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({
 
   const sheetTop = useSharedValue(restingSheetTop);
   const dragStartTop = useSharedValue(restingSheetTop);
+  const viewerOpenRequested = useSharedValue(false);
   const viewerTransitionProgress = useSharedValue(0);
   const viewerSourceHeight = useSharedValue(restingSheetTop + HERO_OVERLAP);
   const viewerTargetX = useSharedValue(0);
@@ -441,7 +442,7 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({
     );
   };
 
-  const openPhotoViewer = (index: number) => {
+  const openPhotoViewer = (index: number, sourceSheetTop = sheetTop.value) => {
     if (!hasViewerItems) {
       return;
     }
@@ -459,7 +460,7 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({
     setPhotoViewerCurrentIndex(boundedIndex);
     setPhotoViewerInteractive(false);
     setPhotoViewerClosing(false);
-    viewerSourceHeight.value = clampValue(sheetTop.value + HERO_OVERLAP, 1, height);
+    viewerSourceHeight.value = clampValue(sourceSheetTop + HERO_OVERLAP, 1, height);
     viewerTransitionProgress.value = 0;
     setPhotoViewerVisible(true);
 
@@ -483,6 +484,7 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({
 
   const closePhotoViewer = () => {
     if (!transitionPhotoUri) {
+      sheetTop.value = withTiming(restingSheetTop, { duration: PHOTO_VIEWER_CLOSE_DURATION });
       setPhotoViewerVisible(false);
       return;
     }
@@ -495,7 +497,8 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({
         return;
       }
 
-      viewerSourceHeight.value = clampValue(sheetTop.value + HERO_OVERLAP, 1, height);
+      sheetTop.value = withTiming(restingSheetTop, { duration: PHOTO_VIEWER_CLOSE_DURATION });
+      viewerSourceHeight.value = clampValue(restingSheetTop + HERO_OVERLAP, 1, height);
       setTransitionTargetFrame(imageSize);
       viewerTransitionProgress.value = 1;
       setPhotoViewerClosing(true);
@@ -505,6 +508,7 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({
         { duration: PHOTO_VIEWER_CLOSE_DURATION },
         (finished) => {
           if (finished) {
+            sheetTop.value = restingSheetTop;
             runOnJS(setPhotoViewerVisible)(false);
             runOnJS(setPhotoViewerClosing)(false);
           }
@@ -572,34 +576,49 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({
     .averageTouches(true)
     .onBegin(() => {
       dragStartTop.value = sheetTop.value;
+      viewerOpenRequested.value = false;
     })
     .onUpdate((event) => {
-      sheetTop.value = clampValue(
+      const nextTop = clampValue(
         dragStartTop.value + event.translationY,
         minSheetTop,
         maxSheetTop
       );
+      const strongDownSwipe =
+        event.translationY > STRONG_DOWN_TRANSLATION ||
+        event.velocityY > STRONG_DOWN_VELOCITY;
+
+      if (strongDownSwipe && hasViewerItems && !viewerOpenRequested.value) {
+        viewerOpenRequested.value = true;
+        sheetTop.value = nextTop;
+        runOnJS(openPhotoViewer)(photoIndex, nextTop);
+        return;
+      }
+
+      sheetTop.value = nextTop;
     })
     .onEnd((event) => {
+      if (viewerOpenRequested.value) {
+        return;
+      }
+
       const strongDownSwipe =
         event.translationY > STRONG_DOWN_TRANSLATION ||
         event.velocityY > STRONG_DOWN_VELOCITY;
 
       if (strongDownSwipe && hasViewerItems) {
-        sheetTop.value = withSpring(maxSheetTop, springConfig);
-        runOnJS(openPhotoViewer)(photoIndex);
+        runOnJS(openPhotoViewer)(photoIndex, sheetTop.value);
         return;
       }
 
       const projectedTop = clampValue(
         sheetTop.value + event.velocityY * 0.08,
         minSheetTop,
-        maxSheetTop
+        restingSheetTop
       );
       const snapPoint = getNearestSnapPoint(projectedTop, [
         minSheetTop,
         restingSheetTop,
-        maxSheetTop,
       ]);
 
       sheetTop.value = withSpring(snapPoint, springConfig);
