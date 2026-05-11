@@ -20,7 +20,7 @@ services:
   postgres:
     image: postgres:latest
     container_name: postgres_leogid
-    env_file: 
+    env_file:
       - .env
     ports:
       - "5433:5432"

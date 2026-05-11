@@ -30,7 +30,7 @@ class UserLogic(UserDAO):
             new_user.id
         )
         
-        return new_user
+        return await cls.get_one_or_none_by_id(id=new_user.id)
 
     async def auth(user_data: str, response: Response, request: Request) -> dict:
         user = await authenticate_user(**user_data.model_dump())

@@ -3,6 +3,7 @@ from io import BytesIO
 import pytest
 
 from src.classifiers.models import City
+from src.zoo.model import Zoo
 
 
 def image_file(name: str = "image.png"):
@@ -103,6 +104,8 @@ async def test_zoo_endpoints_over_http(client, db):
             "city_id": str(refs.city_id),
             "street_id": str(refs.street_id),
             "house_id": str(refs.house_id),
+            "latitude": "56.4846",
+            "longitude": "84.9482",
         },
     )
     assert create_response.status_code == 200
@@ -138,6 +141,102 @@ async def test_zoo_endpoints_over_http(client, db):
 
 
 @pytest.mark.asyncio
+async def test_nearest_zoo_returns_closest_zoo_over_http(client, db):
+    refs = await db.seed_refs()
+    await db.add(
+        Zoo,
+        name="Near Zoo",
+        phone_num="12345678901",
+        city_id=refs.city_id,
+        street_id=refs.street_id,
+        house_id=refs.house_id,
+        latitude=56.4846,
+        longitude=84.9482,
+    )
+    await db.add(
+        Zoo,
+        name="Far Zoo",
+        phone_num="12345678902",
+        city_id=refs.city_id,
+        street_id=refs.street_id,
+        house_id=refs.house_id,
+        latitude=55.7558,
+        longitude=37.6173,
+    )
+    await login_user(client, db)
+
+    response = await client.post(
+        "/zoo/nearest/",
+        json={"latitude": 56.4977, "longitude": 84.9744},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["zoo"]["name"] == "Near Zoo"
+    assert body["distance_km"] < 3
+
+
+@pytest.mark.asyncio
+async def test_nearest_zoo_returns_404_when_no_zoos(client, db):
+    await login_user(client, db)
+
+    response = await client.post(
+        "/zoo/nearest/",
+        json={"latitude": 56.4977, "longitude": 84.9744},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Зоопарки не найдены"
+
+
+@pytest.mark.asyncio
+async def test_nearest_zoo_validates_location(client, db):
+    await login_user(client, db)
+
+    response = await client.post(
+        "/zoo/nearest/",
+        json={"latitude": 91, "longitude": 84.9744},
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_set_current_zoo_for_user_and_guest_over_http(client, db):
+    refs = await db.seed_refs()
+    zoo = await db.add(
+        Zoo,
+        name="Current Zoo",
+        phone_num="12345678901",
+        city_id=refs.city_id,
+        street_id=refs.street_id,
+        house_id=refs.house_id,
+        latitude=56.4846,
+        longitude=84.9482,
+    )
+
+    user = await login_user(client, db)
+    user_response = await client.post(f"/zoo/set_current/{zoo.id}")
+    assert user_response.status_code == 200
+    assert user_response.json()["current_zoo_id"] == zoo.id
+
+    me_response = await client.get("/user/me/")
+    assert me_response.status_code == 200
+    assert me_response.json()["current_zoo_id"] == zoo.id
+
+    logout_response = await client.post("/user/logout/")
+    assert logout_response.status_code == 200
+
+    guest_response = await client.post("/user/guest", params={"age_category_id": refs.age_category_id})
+    assert guest_response.status_code == 200
+
+    guest_current_response = await client.post(f"/zoo/set_current/{zoo.id}")
+    assert guest_current_response.status_code == 200
+    assert guest_current_response.json()["current_zoo_id"] == zoo.id
+    assert "guest_token" in guest_current_response.json()
+
+
+@pytest.mark.asyncio
 async def test_animal_description_audio_photo_and_favorites_over_http(client, db):
     refs = await db.seed_refs()
     await login_admin(client, db)
@@ -152,6 +251,8 @@ async def test_animal_description_audio_photo_and_favorites_over_http(client, db
             "city_id": str(refs.city_id),
             "street_id": str(refs.street_id),
             "house_id": str(refs.house_id),
+            "latitude": "56.4846",
+            "longitude": "84.9482",
         },
     )
     assert zoo_response.status_code == 200
@@ -305,12 +406,40 @@ async def test_animal_description_audio_photo_and_favorites_over_http(client, db
     assert photo_update_response.status_code == 400
 
     user = await login_user(client, db)
+    add_favorite_zoo_response = await client.post(f"/favorites/zooes/{zoo_id}")
+    assert add_favorite_zoo_response.status_code == 200
+
+    duplicate_favorite_zoo_response = await client.post(f"/favorites/zooes/{zoo_id}")
+    assert duplicate_favorite_zoo_response.status_code == 409
+
+    favorite_zooes_response = await client.get("/favorites/zooes")
+    assert favorite_zooes_response.status_code == 200
+    assert favorite_zooes_response.json()["favorites"][0]["id"] == zoo_id
+
     add_favorite_response = await client.post(f"/favorites/{animal_id}")
     assert add_favorite_response.status_code == 200
 
     favorites_response = await client.get("/favorites/")
     assert favorites_response.status_code == 200
     assert favorites_response.json()["favorites"][0]["id"] == animal_id
+
+    favorite_animals_response = await client.get("/favorites/animals")
+    assert favorite_animals_response.status_code == 200
+    assert favorite_animals_response.json()["favorites"][0]["id"] == animal_id
+
+    favorite_animals_by_zoo_response = await client.get("/favorites/animals/by-zoo")
+    assert favorite_animals_by_zoo_response.status_code == 200
+    grouped_favorites = favorite_animals_by_zoo_response.json()["favorites"]
+    assert grouped_favorites[0]["zoo"]["id"] == zoo_id
+    assert grouped_favorites[0]["animals"][0]["id"] == animal_id
+
+    favorite_summary_response = await client.get("/favorites/summary")
+    assert favorite_summary_response.status_code == 200
+    assert favorite_summary_response.json()["zooes"][0]["id"] == zoo_id
+    assert favorite_summary_response.json()["animals_by_zoo"][0]["animals"][0]["id"] == animal_id
+
+    remove_favorite_zoo_response = await client.delete(f"/favorites/zooes/{zoo_id}")
+    assert remove_favorite_zoo_response.status_code == 200
 
     remove_favorite_response = await client.delete(f"/favorites/{animal_id}")
     assert remove_favorite_response.status_code == 200

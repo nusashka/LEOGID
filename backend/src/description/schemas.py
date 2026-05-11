@@ -1,5 +1,5 @@
 from fastapi import Form
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 from typing import Optional
 from src.classifiers.schemas import ClassifierRead
@@ -15,9 +15,7 @@ class GetDescription(BaseModel):
     text: str
     created_at: Optional[datetime] = None
     
-    class Config:
-        from_attributes = True
-        arbitrary_types_allowed = True
+    model_config = ConfigDict(from_attributes=True, arbitrary_types_allowed=True)
 
 
 class AddDescription(BaseModel):
@@ -85,8 +83,7 @@ class DescriptionList(BaseModel):
     name: str
     age_category_id: int
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class DescriptionByAnimalResponse(BaseModel):

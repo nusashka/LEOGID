@@ -6,7 +6,7 @@ from src.classifiers.models import AgeCategory
 from src.userSessions.model import UserSession
 from src.animal.model import Animal
 from src.zoo.model import Zoo
-from src.favorites.model import user_favorite_animals
+from src.favorites.model import user_favorite_animals, user_favorite_zooes
 
 
 class User(Base):    
@@ -24,8 +24,7 @@ class User(Base):
     sessions: Mapped[list['UserSession']] = relationship(back_populates='user', cascade="all, delete-orphan")
     
     current_zoo_id: Mapped[int | None] = mapped_column(ForeignKey('zooes.id', ondelete='SET NULL'), nullable=True)
-    zoo: Mapped['Zoo'] = relationship(back_populates="users")
-    
+    zoo: Mapped['Zoo'] = relationship(back_populates="users", lazy="joined")
     animals: Mapped[list['Animal']] = relationship(
         'Animal',
         secondary=user_favorite_animals,
@@ -40,6 +39,11 @@ class User(Base):
         'QuizAttempt', 
         back_populates='user',
         cascade='all, delete-orphan'
+    )
+    zooes: Mapped[list['Zoo']] = relationship(
+        'Zoo',
+        secondary=user_favorite_zooes,
+        back_populates='favorited_by'
     )
 
 

@@ -1,5 +1,5 @@
 from fastapi import Form
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from src.classifiers.schemas import ClassifierRead
 from src.zoo.schemas import GetZoo
 from datetime import datetime
@@ -16,9 +16,7 @@ class GetAnimal(BaseModel):
     icon_url: str | None = None
     created_at: datetime
     
-    class Config:
-        from_attributes = True
-        arbitrary_types_allowed = True
+    model_config = ConfigDict(from_attributes=True, arbitrary_types_allowed=True)
 
 
 class AddAnimal(BaseModel):
@@ -85,8 +83,7 @@ class AnimalList(BaseModel):
     zoo_id: int
     icon_filepath: str | None = None
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UploadAnimalIconResponse(BaseModel):
