@@ -1,5 +1,5 @@
 from fastapi import Form
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from src.classifiers.schemas import ClassifierRead
 from datetime import datetime
 
@@ -21,9 +21,7 @@ class GetZoo(BaseModel):
     icon_url: str | None = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
-        arbitrary_types_allowed = True
+    model_config = ConfigDict(from_attributes=True, arbitrary_types_allowed=True)
 
 
 class AddZoo(BaseModel):
@@ -152,8 +150,7 @@ class ZooList(BaseModel):
 
     icon_filepath: str | None = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UploadIconResponse(BaseModel):
@@ -164,3 +161,8 @@ class UploadIconResponse(BaseModel):
 class UserLocation(BaseModel):
     latitude: float = Field(..., ge=-90, le=90)
     longitude: float = Field(..., ge=-180, le=180)
+
+
+class NearestZoo(BaseModel):
+    zoo: GetZoo
+    distance_km: float

@@ -57,6 +57,8 @@ async def test_quiz_endpoints_over_http(client, db):
             "city_id": str(refs.city_id),
             "street_id": str(refs.street_id),
             "house_id": str(refs.house_id),
+            "latitude": "56.4846",
+            "longitude": "84.9482",
         },
     )
     assert zoo_response.status_code == 200

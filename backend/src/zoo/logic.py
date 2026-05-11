@@ -9,6 +9,7 @@ from src.zoo.schemas import AddZoo, UpdateZoo
 from src.classifiers.models import City, Street, House
 from src.config import settings
 from src.user.logic import UserLogic
+from src.user.auth import create_token, set_token
 
 
 class ZooLogic(ZooDAO):
@@ -276,7 +277,7 @@ class ZooLogic(ZooDAO):
         latitude: float,
         longitude: float,
     ):
-        zoos = await ZooDAO.get_all()
+        zoos = await cls.get_all_zoos()
 
         if not zoos:
             raise HTTPException(
@@ -305,7 +306,31 @@ class ZooLogic(ZooDAO):
         }
         
     @classmethod
-    async def set_current_zoo(cls, zoo_id, user_id):
-        return await UserLogic.update(id=user_id, current_zoo_id=zoo_id)
+    async def set_current_zoo(cls, zoo_id, user, response=None):
+        await cls.get_zoo_by_id(id=zoo_id)
+
+        if getattr(user, "is_guest", False):
+            guest_token = create_token({
+                "sub": str(user.id),
+                "is_guest": True,
+                "role": "guest",
+                "age_category_id": user.age_category_id,
+                "current_zoo_id": zoo_id,
+            })
+            if response is not None:
+                set_token(token=guest_token, name="guest_token", response=response)
+
+            return {
+                "message": "ok",
+                "current_zoo_id": zoo_id,
+                "guest_token": guest_token,
+            }
+
+        updated_user = await UserLogic.update(id=user.id, current_zoo_id=zoo_id)
+        return {
+            "message": "ok",
+            "current_zoo_id": updated_user.current_zoo_id,
+            "user": updated_user,
+        }
         
         

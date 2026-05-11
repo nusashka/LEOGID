@@ -1,5 +1,5 @@
 from fastapi import Form
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from datetime import datetime
 from typing import Optional
 from src.classifiers.schemas import ClassifierRead
@@ -83,8 +83,7 @@ class QuizResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 
@@ -100,8 +99,7 @@ class QuizList(BaseModel):
     total_questions: int
     is_active: bool
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ==================== Схемы для вопросов ====================
@@ -124,8 +122,7 @@ class AnswerResponse(BaseModel):
     is_correct: bool
     order: int
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class QuestionBase(BaseModel):
@@ -193,8 +190,7 @@ class QuestionResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class QuestionForUser(BaseModel):
@@ -206,8 +202,7 @@ class QuestionForUser(BaseModel):
     points: int
     order: int
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
         
 
 # ==================== Схемы для прохождения викторины ====================
@@ -257,8 +252,7 @@ class QuizAttemptResponse(BaseModel):
     is_completed: bool
     progress_percentage: float
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class QuizResultResponse(BaseModel):
@@ -272,8 +266,7 @@ class QuizResultResponse(BaseModel):
     completed_at: datetime
     answers: list['UserAnswerDetail']
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserAnswerDetail(BaseModel):

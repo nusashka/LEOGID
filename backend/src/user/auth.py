@@ -3,10 +3,8 @@ from fastapi import Response
 from pydantic import EmailStr
 from src.config import get_auth_data
 from jose import ExpiredSignatureError, JWTError, jwt
-from passlib.context import CryptContext
+import bcrypt
 from src.user.dao import UserDAO
-
-pwd_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
 
 def create_token(data: dict):
     to_encode = data.copy()
@@ -64,10 +62,13 @@ def set_token(token, name: str, response: Response, max_age: int | None = None):
     return response
 
 def get_pass_hashed(password: str):
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 def verify_password(plain_pass: str, hashed_password: str):
-    return pwd_context.verify(plain_pass, hashed_password)
+    return bcrypt.checkpw(
+        plain_pass.encode("utf-8"),
+        hashed_password.encode("utf-8"),
+    )
 
 async def authenticate_user(email: EmailStr, password: str):
     user = await UserDAO.get_one_or_none(email=email)
