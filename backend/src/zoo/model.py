@@ -3,6 +3,7 @@ from sqlalchemy.orm import relationship, Mapped, mapped_column
 from src.database import Base, int_pk
 from src.classifiers.models import City, Street, House
 from src.config import settings
+from src.favorites.model import user_favorite_zooes
 
 
 class Zoo(Base):
@@ -21,6 +22,16 @@ class Zoo(Base):
     street: Mapped['Street'] = relationship('Street')
     house: Mapped['House'] = relationship('House')
     animals: Mapped[list['Animal']] = relationship("Animal", back_populates='zoo')
+    
+    latitude: Mapped[float] = mapped_column(nullable=False)
+    longitude: Mapped[float] = mapped_column(nullable=False)
+    
+    users: Mapped['User'] = relationship("User", back_populates="zoo")
+    favorited_by: Mapped[list['User']] = relationship(
+        'User',
+        secondary=user_favorite_zooes,
+        back_populates='zooes'
+    )
     
     @property
     def icon_url(self):

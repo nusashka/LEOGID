@@ -1,5 +1,5 @@
 from fastapi import Form
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 from src.classifiers.schemas import ClassifierRead
 
@@ -14,9 +14,7 @@ class GetAudio(BaseModel):
     order: int | None = None
     created_at: datetime
     
-    class Config:
-        from_attributes = True
-        arbitrary_types_allowed = True
+    model_config = ConfigDict(from_attributes=True, arbitrary_types_allowed=True)
 
 
 class AddAudio(BaseModel):
@@ -85,8 +83,7 @@ class AudioList(BaseModel):
     age_category_id: int
     order: int | None = None
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UploadAudioResponse(BaseModel):

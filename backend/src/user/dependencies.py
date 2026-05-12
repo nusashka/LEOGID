@@ -106,7 +106,8 @@ async def get_guest_or_user(token: str = Depends(get_token)):
             id=guest_id,
             role="guest",
             is_guest=True,
-            age_category_id=payload.get("age_category_id")
+            age_category_id=payload.get("age_category_id"),
+            current_zoo_id=payload.get("current_zoo_id")
         )
 
 async def get_current_admin(current_user = Depends(get_current_user)):
