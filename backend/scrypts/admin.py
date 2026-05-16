@@ -1,8 +1,8 @@
 import asyncio
 from pathlib import Path
 from sqlalchemy import select
-from passlib.hash import bcrypt
 from src.database import async_session_maker
+from src.user.auth import get_pass_hashed
 from src.user.models import User
 from src.animal.model import Animal
 from src.audio.model import Audio
@@ -24,7 +24,7 @@ async def create_admin():
     username = "admin"
     role = "admin"
     
-    hashed_password = bcrypt.hash(password)
+    hashed_password = get_pass_hashed(password)
     print(f"🔐 Пароль захэширован")
     
     async with async_session_maker() as session:
