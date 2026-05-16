@@ -38,6 +38,7 @@ export default function AnimalsScreen() {
   const { isFavorite, addFavorite, removeFavorite, refreshFavorites, isGuest } = useFavorites();
   const { hideLoading } = useLoading();
   const { selectedZoo } = useZooSelection();
+  const selectedZooId = selectedZoo?.id ?? null;
 
 
   const [animals, setAnimals] = useState<Animal[]>([]);
@@ -49,11 +50,17 @@ export default function AnimalsScreen() {
   const searchInputRef = useRef<TextInput>(null);
 
   const [selectedKindId, setSelectedKindId] = useState<number | null>(null);
-  const [selectedZooId, setSelectedZooId] = useState<number | null>(null);
+
+  const handleChangeZoo = () => {
+    router.push({
+      pathname: '/select-zoo',
+      params: { returnTo: 'animals' },
+    });
+  };
 
   useEffect(() => {
-    setSelectedZooId(selectedZoo?.id ?? null);
-  }, [selectedZoo?.id]);
+    setSelectedKindId(null);
+  }, [selectedZooId]);
 
   useEffect(() => {
     checkAuth();
@@ -76,10 +83,18 @@ export default function AnimalsScreen() {
   };
 
   const fetchAnimals = async (query = '') => {
+    const activeZooId = selectedZoo?.id ?? null;
     let hasCachedData = false;
+
     try {
+      if (!activeZooId) {
+        setAnimals([]);
+        setLoading(false);
+        return;
+      }
+
       if (query.length === 0) {
-        const cached = await AsyncStorage.getItem('all_animals_cache');
+        const cached = await AsyncStorage.getItem(`animals_cache_zoo_${activeZooId}`);
         if (cached) {
           setAnimals(JSON.parse(cached));
           hasCachedData = true;
@@ -95,13 +110,14 @@ export default function AnimalsScreen() {
       let data: Animal[];
       if (query.length >= 2) {
         data = await apiRequest<Animal[]>(`/animals/search?query=${encodeURIComponent(query)}`);
+        data = data.filter((animal) => (animal.zoo?.id ?? animal.zoo_id) === activeZooId);
       } else {
-        data = await apiRequest<Animal[]>('/animals/');
+        data = await apiRequest<Animal[]>(`/animals/?zoo_id=${activeZooId}`);
       }
       
       setAnimals(data);
       if (query.length === 0) {
-        await AsyncStorage.setItem('all_animals_cache', JSON.stringify(data));
+        await AsyncStorage.setItem(`animals_cache_zoo_${activeZooId}`, JSON.stringify(data));
       }
     } catch (e: any) {
       if (!hasCachedData) {
@@ -127,38 +143,32 @@ export default function AnimalsScreen() {
     }, 200);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [searchQuery]);
+  }, [searchQuery, selectedZooId]);
+
+  const zooAnimals = useMemo(() => {
+    if (!selectedZooId) {
+      return [];
+    }
+
+    return animals.filter((animal) => (animal.zoo?.id ?? animal.zoo_id) === selectedZooId);
+  }, [animals, selectedZooId]);
 
   const kinds = useMemo(() => {
     const uniqueKinds = new Map<number, any>();
-    animals.forEach(a => {
+    zooAnimals.forEach(a => {
       if (a.kind && a.kind.id) {
         uniqueKinds.set(a.kind.id, a.kind);
       }
     });
     return Array.from(uniqueKinds.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [animals]);
-
-  const zooOptions = useMemo(() => {
-    const uniqueZoos = new Map<number, any>();
-    animals.forEach(a => {
-      if (a.zoo && a.zoo.id) {
-        uniqueZoos.set(a.zoo.id, a.zoo);
-      }
-    });
-    if (selectedZoo?.id) {
-      uniqueZoos.set(selectedZoo.id, selectedZoo);
-    }
-    return Array.from(uniqueZoos.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [animals, selectedZoo]);
+  }, [zooAnimals]);
 
   const filteredAnimals = useMemo(() => {
-    return animals.filter(a => {
+    return zooAnimals.filter(a => {
       const matchKind = selectedKindId ? a.kind?.id === selectedKindId : true;
-      const matchZoo = selectedZooId ? a.zoo?.id === selectedZooId : true;
-      return matchKind && matchZoo;
+      return matchKind;
     });
-  }, [animals, selectedKindId, selectedZooId]);
+  }, [zooAnimals, selectedKindId]);
 
   const getAnimalIconUrl = (filename: string | null) => {
     if (!filename) return null;
@@ -223,7 +233,23 @@ export default function AnimalsScreen() {
 
   return (
     <View style={styles.container}>
-      <TabAppBar title="Животные" />
+      <TabAppBar
+        title="Животные"
+        right={(
+          <TouchableOpacity
+            style={styles.selectedZooButton}
+            onPress={handleChangeZoo}
+            activeOpacity={0.78}
+            accessibilityRole="button"
+            accessibilityLabel="Сменить зоопарк"
+          >
+            <FontAwesome name="map-marker" size={13} color={Colors.light.tint} />
+            <Text style={styles.selectedZooButtonText} numberOfLines={1}>
+              {selectedZoo?.name ?? 'Зоопарк'}
+            </Text>
+          </TouchableOpacity>
+        )}
+      />
       <View style={styles.topSection}>
         <View style={styles.searchContainer}>
           <View style={styles.searchWrapper}>
@@ -266,23 +292,6 @@ export default function AnimalsScreen() {
             ))}
           </ScrollView>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.filterScroll, { paddingTop: 4 }]}>
-            <TouchableOpacity 
-              style={[styles.filterChip, selectedZooId === null && styles.filterChipActive]}
-              onPress={() => setSelectedZooId(null)}
-            >
-              <Text style={[styles.filterChipText, selectedZooId === null && styles.filterChipTextActive]}>Все зоопарки</Text>
-            </TouchableOpacity>
-            {zooOptions.map(z => (
-              <TouchableOpacity 
-                key={z.id}
-                style={[styles.filterChip, selectedZooId === z.id && styles.filterChipActive]}
-                onPress={() => setSelectedZooId(z.id)}
-              >
-                <Text style={[styles.filterChipText, selectedZooId === z.id && styles.filterChipTextActive]}>{z.name}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
         </View>
       </View>
 
@@ -301,7 +310,7 @@ export default function AnimalsScreen() {
         <View style={styles.centerContent}>
           <FontAwesome name="search" size={50} color="#eee" style={{ marginBottom: 16 }} />
           <Text style={styles.noResultsText}>Животные не найдены</Text>
-          <Text style={styles.noResultsSubText}>Попробуйте изменить фильтры или запрос</Text>
+          <Text style={styles.noResultsSubText}>Попробуйте изменить вид, запрос или зоопарк</Text>
         </View>
       ) : (
         <FlatList
@@ -409,6 +418,25 @@ const styles = StyleSheet.create({
   },
   flatList: {
     width: '100%',
+  },
+  selectedZooButton: {
+    minHeight: 30,
+    maxWidth: 100,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(45, 183, 68, 0.1)',
+    borderColor: 'rgba(45, 183, 68, 0.22)',
+    borderWidth: 1,
+    borderRadius: 15,
+    paddingHorizontal: 8,
+  },
+  selectedZooButtonText: {
+    maxWidth: 64,
+    marginLeft: 5,
+    color: Colors.light.tint,
+    fontSize: 12,
+    lineHeight: 16,
+    fontFamily: 'SNPro-SemiBold',
   },
   list: {
     padding: 16,

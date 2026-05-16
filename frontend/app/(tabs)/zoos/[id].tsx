@@ -35,7 +35,16 @@ function truncateDescription(text: string | null): string {
 export default function ZooDetailsScreen() {
     const { id, zooData } = useLocalSearchParams<{ id: string; zooData?: string }>();
     const router = useRouter();
-    const { isFavorite, addFavorite, removeFavorite, refreshFavorites, isGuest } = useFavorites();
+    const {
+        isFavorite,
+        addFavorite,
+        removeFavorite,
+        refreshFavorites,
+        isGuest,
+        addFavoriteZoo,
+        removeFavoriteZoo,
+        isFavoriteZoo,
+    } = useFavorites();
 
     const [zoo, setZoo] = useState<Zoo | null>(null);
     const [loading, setLoading] = useState(true);
@@ -148,7 +157,19 @@ export default function ZooDetailsScreen() {
         return `${API_URL}/uploads/animal_icons/${filename}`;
     };
 
+    const zooFavorite = zoo ? isFavoriteZoo(zoo.id) : false;
 
+    const handleToggleZooFavorite = async () => {
+        if (!zoo) return;
+
+        const success = zooFavorite
+            ? await removeFavoriteZoo(zoo.id)
+            : await addFavoriteZoo(zoo);
+
+        if (!success) {
+            Alert.alert('Ошибка', 'Не удалось обновить избранное');
+        }
+    };
 
     const renderAnimalItem = (animal: Animal) => {
         const isFav = isFavorite(animal.id);
@@ -225,6 +246,25 @@ export default function ZooDetailsScreen() {
                 options={{
                     headerShown: true,
                     title: zoo?.name || 'Зоопарк',
+                    headerBackButtonDisplayMode: 'minimal',
+                    headerRight: () => !isGuest ? (
+                        <TouchableOpacity
+                            accessibilityRole="button"
+                            accessibilityLabel={zooFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+                            activeOpacity={0.75}
+                            onPress={handleToggleZooFavorite}
+                            style={[
+                                styles.headerFavoriteButton,
+                                zooFavorite && styles.headerFavoriteButtonActive,
+                            ]}
+                        >
+                            <FontAwesome
+                                name={zooFavorite ? 'heart' : 'heart-o'}
+                                size={22}
+                                color={zooFavorite ? '#e74c3c' : '#C9CDD2'}
+                            />
+                        </TouchableOpacity>
+                    ) : null,
                 }}
             />
 
@@ -325,6 +365,18 @@ const styles = StyleSheet.create({
         fontSize: 24,
         color: '#2f95dc',
         fontWeight: 'bold',
+    },
+    headerFavoriteButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'transparent',
+        marginRight: 4,
+    },
+    headerFavoriteButtonActive: {
+        backgroundColor: 'transparent',
     },
     zooInfoSection: {
         padding: 20,

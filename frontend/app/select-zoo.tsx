@@ -13,12 +13,7 @@ export default function SelectZooScreen() {
   const handleConfirmSelection = async (zoo: Zoo) => {
     await selectZoo(zoo);
 
-    if (returnTo === 'profile') {
-      router.replace('/(tabs)/two');
-      return;
-    }
-
-    router.replace('/(tabs)');
+    router.replace(returnTo === 'profile' ? '/(tabs)/two' : '/(tabs)');
   };
 
   return (

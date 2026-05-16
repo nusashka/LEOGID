@@ -4,8 +4,8 @@ import {
   StyleSheet,
   TouchableOpacity,
   Image,
+  FlatList,
   RefreshControl,
-  ScrollView,
   SectionList,
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
@@ -16,7 +16,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { AnimalDetailModal } from '@/components/AnimalDetailModal';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { TabAppBar } from '@/components/TabAppBar';
-import { Animal } from '@/types/animal';
+import { Animal, Zoo } from '@/types/animal';
 
 type FavoriteTab = 'zoos' | 'animals';
 
@@ -32,6 +32,77 @@ const getZooGroup = (animal: Animal) => {
     || (animal.zoo_id ? `Зоопарк #${animal.zoo_id}` : 'Зоопарк не указан');
 
   return { zooKey, zooName };
+};
+
+const getZooIconUrl = (zoo: Zoo) => {
+  if (zoo.icon_url) {
+    return zoo.icon_url.startsWith('http') ? zoo.icon_url : `${API_URL}/${zoo.icon_url}`;
+  }
+
+  if (!zoo.icon_filepath) {
+    return null;
+  }
+
+  return `${API_URL}/uploads/zoo_icons/${zoo.icon_filepath}`;
+};
+
+const getZooAddress = (zoo: Zoo) => {
+  return [zoo.city?.name, zoo.street?.name, zoo.house?.name]
+    .filter(Boolean)
+    .join(', ') || 'Адрес не указан';
+};
+
+const SwipeableFavoriteZooItem = ({
+  zoo,
+  onOpen,
+  onRequestRemove,
+}: {
+  zoo: Zoo,
+  onOpen: (zoo: Zoo) => void,
+  onRequestRemove: (zoo: Zoo) => void,
+}) => {
+  const iconUrl = getZooIconUrl(zoo);
+
+  const renderRightActions = () => (
+    <TouchableOpacity
+      style={styles.deleteButton}
+      activeOpacity={0.6}
+      onPress={() => onRequestRemove(zoo)}
+    >
+      <Text style={styles.deleteButtonText}>Удалить</Text>
+    </TouchableOpacity>
+  );
+
+  return (
+    <View style={styles.swipeContainer}>
+      <Swipeable
+        renderRightActions={renderRightActions}
+        friction={2}
+        rightThreshold={40}
+      >
+        <TouchableOpacity onPress={() => onOpen(zoo)} activeOpacity={0.7}>
+          <View style={styles.favoriteCard}>
+            <View style={styles.favoriteRow}>
+              {iconUrl ? (
+                <Image
+                  source={{ uri: iconUrl }}
+                  style={[styles.favoriteIcon, styles.favoriteZooIcon]}
+                />
+              ) : (
+                <View style={[styles.favoriteIcon, styles.favoriteZooIcon, styles.iconPlaceholder]} />
+              )}
+              <View style={styles.favoriteInfo}>
+                <Text style={styles.favoriteName} numberOfLines={1}>{zoo.name}</Text>
+                <Text style={styles.favoriteKind} numberOfLines={1}>
+                  {getZooAddress(zoo)}
+                </Text>
+              </View>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </Swipeable>
+    </View>
+  );
 };
 
 const SwipeableFavoriteItem = ({ 
@@ -89,9 +160,17 @@ const SwipeableFavoriteItem = ({
 
 export default function FavoritesScreen() {
   const router = useRouter();
-  const { favorites, removeFavorite, refreshFavorites, isGuest } = useFavorites();
+  const {
+    favorites,
+    favoriteZoos,
+    removeFavorite,
+    removeFavoriteZoo,
+    refreshFavorites,
+    isGuest,
+  } = useFavorites();
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
   const [animalToRemove, setAnimalToRemove] = useState<Animal | null>(null);
+  const [zooToRemove, setZooToRemove] = useState<Zoo | null>(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<FavoriteTab>('animals');
@@ -130,6 +209,13 @@ export default function FavoritesScreen() {
 
   const handleRequestRemove = (animal: Animal) => {
     setAnimalToRemove(animal);
+    setZooToRemove(null);
+    setIsModalVisible(true);
+  };
+
+  const handleRequestRemoveZoo = (zoo: Zoo) => {
+    setZooToRemove(zoo);
+    setAnimalToRemove(null);
     setIsModalVisible(true);
   };
 
@@ -141,11 +227,22 @@ export default function FavoritesScreen() {
       }
       setAnimalToRemove(null);
       setIsModalVisible(false);
+      return;
+    }
+
+    if (zooToRemove) {
+      const removed = await removeFavoriteZoo(zooToRemove.id);
+      if (!removed) {
+        Alert.alert('Ошибка', 'Не удалось удалить зоопарк из избранного');
+      }
+      setZooToRemove(null);
+      setIsModalVisible(false);
     }
   };
 
   const handleCancelRemove = () => {
     setAnimalToRemove(null);
+    setZooToRemove(null);
     setIsModalVisible(false);
   };
 
@@ -163,6 +260,21 @@ export default function FavoritesScreen() {
       animal={item}
       onOpen={setSelectedAnimal}
       onRequestRemove={handleRequestRemove}
+    />
+  );
+
+  const handleOpenZoo = (zoo: Zoo) => {
+    router.push({
+      pathname: '/zoos/[id]',
+      params: { id: zoo.id.toString(), zooData: JSON.stringify(zoo) },
+    });
+  };
+
+  const renderFavoriteZooItem = ({ item }: { item: Zoo }) => (
+    <SwipeableFavoriteZooItem
+      zoo={item}
+      onOpen={handleOpenZoo}
+      onRequestRemove={handleRequestRemoveZoo}
     />
   );
 
@@ -208,20 +320,24 @@ export default function FavoritesScreen() {
         <>
           <View style={styles.tabsWrapper}>
             <View style={styles.tabsContainer}>
-              {renderTabButton('zoos', 'Зоопарки', 0)}
+              {renderTabButton('zoos', 'Зоопарки', favoriteZoos.length)}
               {renderTabButton('animals', 'Животные', favorites.length)}
             </View>
           </View>
 
           {activeTab === 'zoos' ? (
-            <ScrollView
-              contentContainerStyle={styles.emptyTabContent}
+            <FlatList
+              data={favoriteZoos}
+              keyExtractor={(zoo) => zoo.id.toString()}
+              renderItem={renderFavoriteZooItem}
+              contentContainerStyle={styles.scrollContent}
+              ListEmptyComponent={
+                <Text style={styles.emptyFavorites}>Избранных зоопарков пока нет</Text>
+              }
               refreshControl={
                 <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
               }
-            >
-              <Text style={styles.emptyFavorites}>Избранных зоопарков пока нет</Text>
-            </ScrollView>
+            />
           ) : (
             <SectionList
               sections={favoriteAnimalSections}
@@ -256,8 +372,8 @@ export default function FavoritesScreen() {
 
       <ConfirmModal
         visible={isModalVisible}
-        title="Удаление животного"
-        message={`Вы уверены, что хотите удалить "${animalToRemove?.name}" из избранного?`}
+        title={animalToRemove ? 'Удаление животного' : 'Удаление зоопарка'}
+        message={`Вы уверены, что хотите удалить "${animalToRemove?.name ?? zooToRemove?.name}" из избранного?`}
         confirmText="Удалить"
         cancelText="Отмена"
         onConfirm={handleConfirmRemove}
@@ -443,6 +559,9 @@ const styles = StyleSheet.create({
     height: 50,
     borderRadius: 25,
     marginRight: 12,
+  },
+  favoriteZooIcon: {
+    borderRadius: 10,
   },
   iconPlaceholder: {
     backgroundColor: 'rgba(150,150,150,0.15)',

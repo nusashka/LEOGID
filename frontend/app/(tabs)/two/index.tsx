@@ -223,7 +223,7 @@ export default function ProfileScreen() {
   if (loading) {
     return (
       <View style={styles.container}>
-        <TabAppBar title="Личный кабинет" />
+        <TabAppBar title="Профиль" />
         <View style={styles.centered}>
           <ActivityIndicator size="large" />
         </View>
@@ -249,7 +249,7 @@ export default function ProfileScreen() {
   if (isGuest) {
     return (
       <View style={styles.container}>
-        <TabAppBar title="Личный кабинет" />
+        <TabAppBar title="Профиль" />
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.card}>
             <Text style={styles.label}>Никнейм</Text>
@@ -293,7 +293,7 @@ export default function ProfileScreen() {
   if (error) {
     return (
       <View style={styles.container}>
-        <TabAppBar title="Личный кабинет" />
+        <TabAppBar title="Профиль" />
         <View style={styles.centered}>
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity style={styles.retryButton} onPress={loadProfile}>
@@ -306,7 +306,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.container}>
-      <TabAppBar title="Личный кабинет" />
+      <TabAppBar title="Профиль" />
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.card}>
           <Text style={styles.label}>Никнейм</Text>

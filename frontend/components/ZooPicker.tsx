@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Image,
   Keyboard,
@@ -16,11 +17,13 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
 
 import { apiRequest } from '@/api/apiClient';
 import { TabAppBar } from '@/components/TabAppBar';
 import Colors from '@/constants/Colors';
 import { API_URL } from '@/constants/Config';
+import { useFavorites } from '@/context/FavoritesContext';
 import { useZooSelection } from '@/context/ZooSelectionContext';
 import type { Classifier, Zoo } from '@/types/animal';
 import { getEnterNavigationProps } from '@/utils/inputNavigation';
@@ -74,6 +77,13 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
     locationStatus,
     requestUserLocation,
   } = useZooSelection();
+  const {
+    addFavoriteZoo,
+    removeFavoriteZoo,
+    isFavoriteZoo,
+    refreshFavorites,
+    isGuest,
+  } = useFavorites();
   const activeSelectedZoo = selectedZoo !== undefined ? selectedZoo : contextSelectedZoo;
   const [zoos, setZoos] = useState<Zoo[]>([]);
   const [draftZoo, setDraftZoo] = useState<Zoo | null>(activeSelectedZoo ?? null);
@@ -131,6 +141,14 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
   useEffect(() => {
     fetchZoos();
   }, [fetchZoos]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (mode === 'browse') {
+        refreshFavorites();
+      }
+    }, [mode, refreshFavorites])
+  );
 
   const cities = useMemo(() => {
     const uniqueCities = new Map<number, Classifier>();
@@ -206,6 +224,17 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
     }
 
     onOpenZoo?.(zoo);
+  };
+
+  const handleToggleFavoriteZoo = async (zoo: Zoo) => {
+    const favorite = isFavoriteZoo(zoo.id);
+    const success = favorite
+      ? await removeFavoriteZoo(zoo.id)
+      : await addFavoriteZoo(zoo);
+
+    if (!success) {
+      Alert.alert('Ошибка', 'Не удалось обновить избранное');
+    }
   };
 
   const handleConfirm = async () => {
@@ -435,6 +464,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
   const renderZooItem = ({ item }: ListRenderItemInfo<Zoo>) => {
     const isSelected = activeZooId === item.id;
     const iconUrl = getZooIconUrl(item);
+    const favorite = isFavoriteZoo(item.id);
 
     return (
       <TouchableOpacity onPress={() => handlePressZoo(item)} activeOpacity={0.78}>
@@ -465,12 +495,32 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
                   <FontAwesome name="check" size={15} color="#fff" />
                 ) : null}
               </View>
-            ) : isSelected ? (
-              <View style={styles.currentBadge}>
-                <Text style={styles.currentBadgeText}>Выбран</Text>
-              </View>
             ) : (
-              <FontAwesome name="angle-right" size={24} color="#C9CDD2" style={styles.chevron} />
+              <View style={styles.browseActions}>
+                {isSelected ? (
+                  <View style={styles.currentBadge}>
+                    <Text style={styles.currentBadgeText}>Выбран</Text>
+                  </View>
+                ) : null}
+                {!isGuest ? (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+                    activeOpacity={0.75}
+                    onPress={() => handleToggleFavoriteZoo(item)}
+                    style={[styles.zooFavoriteButton, favorite && styles.zooFavoriteButtonActive]}
+                  >
+                    <FontAwesome
+                      name={favorite ? 'heart' : 'heart-o'}
+                      size={22}
+                      color={favorite ? '#e74c3c' : '#C9CDD2'}
+                    />
+                  </TouchableOpacity>
+                ) : null}
+                {!isSelected ? (
+                  <FontAwesome name="angle-right" size={24} color="#C9CDD2" style={styles.chevron} />
+                ) : null}
+              </View>
             )}
           </View>
         </View>
@@ -834,6 +884,23 @@ const styles = StyleSheet.create({
   selectControlActive: {
     backgroundColor: Colors.light.tint,
     borderColor: Colors.light.tint,
+  },
+  browseActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+  zooFavoriteButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F8F9FA',
+    marginLeft: 6,
+  },
+  zooFavoriteButtonActive: {
+    backgroundColor: 'rgba(231, 76, 60, 0.1)',
   },
   currentBadge: {
     backgroundColor: 'rgba(45, 183, 68, 0.12)',

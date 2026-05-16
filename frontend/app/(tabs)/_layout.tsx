@@ -1,7 +1,8 @@
 import React from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Icon, Label, NativeTabs, VectorIcon } from 'expo-router/unstable-native-tabs';
+import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { Platform } from 'react-native';
+import type { NativeTabOptions } from 'expo-router/unstable-native-tabs';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import Colors from '@/constants/Colors';
@@ -11,23 +12,47 @@ import { useLoading } from '@/context/LoadingContext';
 import { useEffect } from 'react';
 
 interface TabIconProps {
+  title: string;
   sf: SFSymbol;
-  selectedSf: SFSymbol;
-  android: React.ComponentProps<typeof Ionicons>['name'];
-  androidSelected: React.ComponentProps<typeof Ionicons>['name'];
+  name: React.ComponentProps<typeof Ionicons>['name'];
+  selectedName?: React.ComponentProps<typeof Ionicons>['name'];
 }
 
-function TabIcon(props: TabIconProps) {
-  return (
-    <Icon
-      selectedColor={Colors.light.tint}
-      sf={{ default: props.sf, selected: props.selectedSf }}
-      androidSrc={{
-        default: <VectorIcon family={Ionicons} name={props.android} />,
-        selected: <VectorIcon family={Ionicons} name={props.androidSelected} />,
-      }}
-    />
-  );
+const TAB_ICON_COLOR = '#3e4852';
+const TAB_ICON_SIZE = 24;
+const tabIconSourceCache = new Map<string, ReturnType<typeof Ionicons.getImageSource>>();
+
+function getTabIconSource(
+  name: React.ComponentProps<typeof Ionicons>['name'],
+  color: string
+): ReturnType<typeof Ionicons.getImageSource> {
+  const cacheKey = `${name}:${color}`;
+  const cachedSource = tabIconSourceCache.get(cacheKey);
+
+  if (cachedSource) {
+    return cachedSource;
+  }
+
+  const source = Ionicons.getImageSource(name, TAB_ICON_SIZE, color);
+  tabIconSourceCache.set(cacheKey, source);
+  return source;
+}
+
+function getTabOptions({ title, sf, name, selectedName = name }: TabIconProps): NativeTabOptions {
+  if (Platform.OS === 'ios') {
+    return {
+      title,
+      icon: { sf },
+      selectedIcon: { sf },
+      selectedIconColor: Colors.light.tint,
+    };
+  }
+
+  return {
+    title,
+    icon: { src: getTabIconSource(name, TAB_ICON_COLOR) },
+    selectedIcon: { src: getTabIconSource(selectedName, Colors.light.tint) },
+  };
 }
 
 export default function TabLayout() {
@@ -75,59 +100,44 @@ export default function TabLayout() {
       >
         <NativeTabs.Trigger
           name="index"
-        >
-          <TabIcon
-            sf="pawprint"
-            selectedSf="pawprint.fill"
-            android="paw-outline"
-            androidSelected="paw"
-          />
-          <Label>Животные</Label>
-        </NativeTabs.Trigger>
+          options={getTabOptions({
+            title: 'Животные',
+            sf: 'pawprint',
+            name: 'paw-outline',
+          })}
+        />
         <NativeTabs.Trigger
           name="zoos"
-        >
-          <TabIcon
-            sf="building.columns"
-            selectedSf="building.columns.fill"
-            android="business-outline"
-            androidSelected="business"
-          />
-          <Label>Зоопарки</Label>
-        </NativeTabs.Trigger>
+          options={getTabOptions({
+            title: 'Зоопарки',
+            sf: 'map',
+            name: 'map-outline',
+          })}
+        />
         <NativeTabs.Trigger
           name="two"
-        >
-          <TabIcon
-            sf="person"
-            selectedSf="person.fill"
-            android="person-outline"
-            androidSelected="person"
-          />
-          <Label>Личный кабинет</Label>
-        </NativeTabs.Trigger>
+          options={getTabOptions({
+            title: 'Профиль',
+            sf: 'person.crop.circle',
+            name: 'person-circle-outline',
+          })}
+        />
         <NativeTabs.Trigger
           name="favorites"
-        >
-          <TabIcon
-            sf="heart"
-            selectedSf="heart.fill"
-            android="heart-outline"
-            androidSelected="heart"
-          />
-          <Label>Избранное</Label>
-        </NativeTabs.Trigger>
+          options={getTabOptions({
+            title: 'Избранное',
+            sf: 'heart',
+            name: 'heart-outline',
+          })}
+        />
         <NativeTabs.Trigger
           name="quiz"
-        >
-          <TabIcon
-            sf="questionmark.circle"
-            selectedSf="questionmark.circle.fill"
-            android="help-circle-outline"
-            androidSelected="help-circle"
-          />
-          <Label>Викторины</Label>
-        </NativeTabs.Trigger>
+          options={getTabOptions({
+            title: 'Викторины',
+            sf: 'questionmark.circle',
+            name: 'help-circle-outline',
+          })}
+        />
       </NativeTabs>
       <GlobalAudioPlayer />
     </>

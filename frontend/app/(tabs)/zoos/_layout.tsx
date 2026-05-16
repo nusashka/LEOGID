@@ -15,6 +15,7 @@ export default function ZoosLayout() {
         options={{
           title: 'Зоопарк',
           headerShown: true,
+          headerBackButtonDisplayMode: 'minimal',
         }}
       />
     </Stack>
