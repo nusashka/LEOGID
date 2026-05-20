@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Modal,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
@@ -37,9 +36,8 @@ import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { useFavorites } from '@/context/FavoritesContext';
 import { Animal } from '@/types/animal';
 
-interface AnimalDetailModalProps {
-  animal: Animal | null;
-  visible: boolean;
+interface AnimalDetailContentProps {
+  animal: Animal;
   onClose: () => void;
 }
 
@@ -57,9 +55,6 @@ const SHEET_RADIUS = 30;
 const HERO_OVERLAP = 28;
 const STRONG_DOWN_TRANSLATION = 170;
 const STRONG_DOWN_VELOCITY = 1250;
-const IOS_BACK_SWIPE_EDGE_WIDTH = 32;
-const IOS_BACK_SWIPE_TRANSLATION = 72;
-const IOS_BACK_SWIPE_VELOCITY = 650;
 const PHOTO_VIEWER_OPEN_DURATION = 300;
 const PHOTO_VIEWER_CLOSE_DURATION = 240;
 
@@ -207,9 +202,8 @@ const getContainedImageFrame = (
   };
 };
 
-export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({
+export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
   animal,
-  visible,
   onClose,
 }) => {
   const insets = useSafeAreaInsets();
@@ -257,35 +251,17 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({
   const [photoViewerCurrentIndex, setPhotoViewerCurrentIndex] = useState(0);
 
   useEffect(() => {
-    if (!visible) {
-      setPhotoViewerVisible(false);
-      setPhotoViewerInteractive(false);
-      setPhotoViewerClosing(false);
-      viewerTransitionProgress.value = 0;
-      return;
-    }
-
+    setPhotoViewerVisible(false);
+    setPhotoViewerInteractive(false);
+    setPhotoViewerClosing(false);
+    viewerTransitionProgress.value = 0;
     sheetTop.value = withTiming(restingSheetTop, { duration: 180 });
-  }, [animal?.id, restingSheetTop, sheetTop, viewerTransitionProgress, visible]);
+  }, [animal.id, restingSheetTop, sheetTop, viewerTransitionProgress]);
 
   useEffect(() => {
     let isActive = true;
 
     const loadAnimalContent = async () => {
-      if (!visible || !animal) {
-        if (isActive) {
-          setFullDescription(null);
-          setDescriptionLoading(false);
-          setAudioGuides([]);
-          setAudioGuidesLoading(false);
-          setPhotos([]);
-          setCharacteristics([]);
-          setCharacteristicsLoading(false);
-          setPhotoIndex(0);
-        }
-        return;
-      }
-
       setDescriptionLoading(true);
       setAudioGuidesLoading(true);
       setCharacteristicsLoading(true);
@@ -330,7 +306,7 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({
     return () => {
       isActive = false;
     };
-  }, [animal, visible]);
+  }, [animal]);
 
   const animalIconUrl = getAnimalIconUrl(animal?.icon_filepath ?? null);
   const kindName = getKindName(animal?.kind);
@@ -624,20 +600,6 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({
       sheetTop.value = withSpring(snapPoint, springConfig);
     });
 
-  const iosBackGesture = Gesture.Pan()
-    .enabled(Platform.OS === 'ios' && !photoViewerVisible)
-    .hitSlop({ left: 0, width: IOS_BACK_SWIPE_EDGE_WIDTH })
-    .activeOffsetX(18)
-    .failOffsetY([-18, 18])
-    .onEnd((event) => {
-      if (
-        event.translationX > IOS_BACK_SWIPE_TRANSLATION ||
-        event.velocityX > IOS_BACK_SWIPE_VELOCITY
-      ) {
-        runOnJS(onClose)();
-      }
-    });
-
   const heroAnimatedStyle = useAnimatedStyle(() => ({
     height: sheetTop.value + HERO_OVERLAP,
   }));
@@ -662,200 +624,191 @@ export const AnimalDetailModal: React.FC<AnimalDetailModalProps> = ({
     };
   });
 
-  if (!visible || !animal) {
+  if (!animal) {
     return null;
   }
 
   return (
     <>
-      <Modal
-        visible={visible}
-        animationType="fade"
-        transparent={false}
-        onRequestClose={onClose}
-      >
-        <StatusBar style="light" />
-        <GestureDetector gesture={iosBackGesture}>
-          <NativeView style={styles.screen}>
-            <BottomGreenGradient />
+      <StatusBar style="light" />
+      <NativeView style={styles.screen}>
+        <BottomGreenGradient />
 
-            <Reanimated.View
-              style={[
-                styles.hero,
-                heroAnimatedStyle,
-                photoViewerVisible && styles.heroHidden,
-              ]}
+        <Reanimated.View
+          style={[
+            styles.hero,
+            heroAnimatedStyle,
+            photoViewerVisible && styles.heroHidden,
+          ]}
+        >
+          {hasPhotoItems ? (
+            <ScrollView
+              ref={heroScrollRef}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={handleHeroScrollEnd}
+              scrollEventThrottle={16}
+              style={styles.heroScroller}
             >
-              {hasPhotoItems ? (
-                <ScrollView
-                  ref={heroScrollRef}
-                  horizontal
-                  pagingEnabled
-                  showsHorizontalScrollIndicator={false}
-                  onMomentumScrollEnd={handleHeroScrollEnd}
-                  scrollEventThrottle={16}
-                  style={styles.heroScroller}
-                >
-                  {photoItems.map((item, index) => (
-                    <Pressable
-                      key={`${item.id ?? item.uri}-${index}`}
-                      onPress={() => openPhotoViewer(index)}
-                      style={[styles.heroPressable, { width }]}
-                    >
-                      <Image
-                        source={{ uri: item.uri }}
-                        style={styles.heroImage}
-                        resizeMode="cover"
-                      />
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              ) : fallbackHeroUri ? (
+              {photoItems.map((item, index) => (
                 <Pressable
-                  onPress={() => openPhotoViewer(0)}
+                  key={`${item.id ?? item.uri}-${index}`}
+                  onPress={() => openPhotoViewer(index)}
                   style={[styles.heroPressable, { width }]}
                 >
                   <Image
-                    source={{ uri: fallbackHeroUri }}
+                    source={{ uri: item.uri }}
                     style={styles.heroImage}
                     resizeMode="cover"
                   />
                 </Pressable>
-              ) : (
-                <NativeView style={styles.heroFallback}>
-                  <Ionicons name="paw" size={84} color="rgba(255,255,255,0.42)" />
-                </NativeView>
-              )}
-            </Reanimated.View>
-
-            <NativeView
-              pointerEvents="box-none"
-              style={[
-                styles.topButtons,
-                {
-                  paddingTop: insets.top + 12,
-                },
-              ]}
+              ))}
+            </ScrollView>
+          ) : fallbackHeroUri ? (
+            <Pressable
+              onPress={() => openPhotoViewer(0)}
+              style={[styles.heroPressable, { width }]}
             >
-              <GlassIconButton
-                accessibilityLabel="Назад"
-                iconName="chevron-back"
-                onPress={onClose}
+              <Image
+                source={{ uri: fallbackHeroUri }}
+                style={styles.heroImage}
+                resizeMode="cover"
               />
-              {!isGuest ? (
-                <GlassIconButton
-                  accessibilityLabel={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
-                  iconName={favorite ? 'heart' : 'heart-outline'}
-                  onPress={handleToggleFavorite}
-                />
+            </Pressable>
+          ) : (
+            <NativeView style={styles.heroFallback}>
+              <Ionicons name="paw" size={84} color="rgba(255,255,255,0.42)" />
+            </NativeView>
+          )}
+        </Reanimated.View>
+
+        <NativeView
+          pointerEvents="box-none"
+          style={[
+            styles.topButtons,
+            {
+              paddingTop: insets.top + 12,
+            },
+          ]}
+        >
+          <GlassIconButton
+            accessibilityLabel="Назад"
+            iconName="chevron-back"
+            onPress={onClose}
+          />
+          {!isGuest ? (
+            <GlassIconButton
+              accessibilityLabel={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+              iconName={favorite ? 'heart' : 'heart-outline'}
+              onPress={handleToggleFavorite}
+            />
+          ) : null}
+        </NativeView>
+
+        <Reanimated.View style={[styles.sheet, sheetAnimatedStyle]}>
+          <GestureDetector gesture={sheetPan}>
+            <NativeView style={styles.sheetGrabArea}>
+              <NativeView style={styles.sheetHandle} />
+              <NativeView style={styles.titleBlock}>
+                <Text style={styles.title} numberOfLines={2}>
+                  {animal.name}
+                </Text>
+                <Text style={styles.kind} numberOfLines={1}>
+                  {kindName}
+                </Text>
+              </NativeView>
+            </NativeView>
+          </GestureDetector>
+
+          <ScrollView
+            style={styles.sheetScroll}
+            contentContainerStyle={[
+              styles.sheetScrollContent,
+              {
+                paddingBottom: insets.bottom + 126,
+              },
+            ]}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+          >
+            <AudioGuideButton
+              disabled={!primaryGuide || guideIsBusy}
+              loading={guideIsBusy}
+              playing={guideIsPlaying}
+              onPress={handleGuidePress}
+            />
+
+            {guideIsCurrent && error ? (
+              <Text style={styles.errorText}>{error}</Text>
+            ) : null}
+
+            <NativeView style={styles.descriptionBlock}>
+              {descriptionLoading ? (
+                <Text style={styles.description}>{UI_TEXT.descriptionLoading}</Text>
+              ) : descriptionText ? (
+                <Text style={styles.description}>{descriptionText}</Text>
               ) : null}
             </NativeView>
 
-            <Reanimated.View style={[styles.sheet, sheetAnimatedStyle]}>
-              <GestureDetector gesture={sheetPan}>
-                <NativeView style={styles.sheetGrabArea}>
-                  <NativeView style={styles.sheetHandle} />
-                  <NativeView style={styles.titleBlock}>
-                    <Text style={styles.title} numberOfLines={2}>
-                      {animal.name}
-                    </Text>
-                    <Text style={styles.kind} numberOfLines={1}>
-                      {kindName}
-                    </Text>
-                  </NativeView>
-                </NativeView>
-              </GestureDetector>
-
-              <ScrollView
-                style={styles.sheetScroll}
-                contentContainerStyle={[
-                  styles.sheetScrollContent,
-                  {
-                    paddingBottom: insets.bottom + 126,
-                  },
-                ]}
-                showsVerticalScrollIndicator={false}
-                nestedScrollEnabled
-              >
-                <AudioGuideButton
-                  disabled={!primaryGuide || guideIsBusy}
-                  loading={guideIsBusy}
-                  playing={guideIsPlaying}
-                  onPress={handleGuidePress}
-                />
-
-                {guideIsCurrent && error ? (
-                  <Text style={styles.errorText}>{error}</Text>
-                ) : null}
-
-                <NativeView style={styles.descriptionBlock}>
-                  {descriptionLoading ? (
-                    <Text style={styles.description}>{UI_TEXT.descriptionLoading}</Text>
-                  ) : descriptionText ? (
-                    <Text style={styles.description}>{descriptionText}</Text>
-                  ) : null}
-                </NativeView>
-
-                {characteristicsLoading || characteristics.length > 0 ? (
-                  <NativeView style={styles.characteristicsBlock}>
-                    <Text style={styles.sectionTitle}>{UI_TEXT.characteristics}</Text>
-                    {characteristicsLoading ? (
-                      <Text style={styles.helperText}>{UI_TEXT.characteristicsLoading}</Text>
-                    ) : (
-                      <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.characteristicsList}
-                      >
-                        {characteristics.map((item) => (
-                          <CharacteristicCard key={item.id} item={item} />
-                        ))}
-                      </ScrollView>
-                    )}
-                  </NativeView>
-                ) : null}
-              </ScrollView>
-            </Reanimated.View>
-
-            {photoViewerVisible ? (
-              <NativeView
-                style={[
-                  styles.viewerOverlayHost,
-                  photoViewerClosing && styles.viewerOverlayHostClosing,
-                ]}
-              >
-                <Reanimated.View
-                  pointerEvents="none"
-                  style={[styles.viewerOverlayBackdrop, viewerBackdropAnimatedStyle]}
-                />
-                <Reanimated.View
-                  pointerEvents={photoViewerInteractive ? 'auto' : 'none'}
-                  style={[
-                    styles.viewerContent,
-                    !photoViewerInteractive && styles.viewerContentHidden,
-                  ]}
-                >
-                  <PhotoViewerOverlay
-                    visible={visible && photoViewerVisible}
-                    items={viewerItems}
-                    initialIndex={photoViewerInitialIndex}
-                    onClose={closePhotoViewer}
-                    controlsVisible={photoViewerInteractive}
-                    onIndexChange={handlePhotoViewerIndexChange}
-                  />
-                </Reanimated.View>
-                {!photoViewerInteractive && transitionPhotoUri ? (
-                  <Reanimated.Image
-                    source={{ uri: transitionPhotoUri }}
-                    resizeMode="cover"
-                    style={[styles.viewerTransitionPhoto, viewerTransitionPhotoAnimatedStyle]}
-                  />
-                ) : null}
+            {characteristicsLoading || characteristics.length > 0 ? (
+              <NativeView style={styles.characteristicsBlock}>
+                <Text style={styles.sectionTitle}>{UI_TEXT.characteristics}</Text>
+                {characteristicsLoading ? (
+                  <Text style={styles.helperText}>{UI_TEXT.characteristicsLoading}</Text>
+                ) : (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.characteristicsList}
+                  >
+                    {characteristics.map((item) => (
+                      <CharacteristicCard key={item.id} item={item} />
+                    ))}
+                  </ScrollView>
+                )}
               </NativeView>
             ) : null}
+          </ScrollView>
+        </Reanimated.View>
+
+        {photoViewerVisible ? (
+          <NativeView
+            style={[
+              styles.viewerOverlayHost,
+              photoViewerClosing && styles.viewerOverlayHostClosing,
+            ]}
+          >
+            <Reanimated.View
+              pointerEvents="none"
+              style={[styles.viewerOverlayBackdrop, viewerBackdropAnimatedStyle]}
+            />
+            <Reanimated.View
+              pointerEvents={photoViewerInteractive ? 'auto' : 'none'}
+              style={[
+                styles.viewerContent,
+                !photoViewerInteractive && styles.viewerContentHidden,
+              ]}
+            >
+              <PhotoViewerOverlay
+                visible={photoViewerVisible}
+                items={viewerItems}
+                initialIndex={photoViewerInitialIndex}
+                onClose={closePhotoViewer}
+                controlsVisible={photoViewerInteractive}
+                onIndexChange={handlePhotoViewerIndexChange}
+              />
+            </Reanimated.View>
+            {!photoViewerInteractive && transitionPhotoUri ? (
+              <Reanimated.Image
+                source={{ uri: transitionPhotoUri }}
+                resizeMode="cover"
+                style={[styles.viewerTransitionPhoto, viewerTransitionPhotoAnimatedStyle]}
+              />
+            ) : null}
           </NativeView>
-        </GestureDetector>
-      </Modal>
+        ) : null}
+      </NativeView>
     </>
   );
 };

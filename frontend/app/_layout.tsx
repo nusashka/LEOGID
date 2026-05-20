@@ -192,6 +192,13 @@ function RootLayoutNav() {
                 gestureEnabled: false,
               }}
             />
+            <Stack.Screen
+              name="animal/[id]"
+              options={{
+                headerShown: false,
+                gestureEnabled: true,
+              }}
+            />
             <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
           </Stack>
         </ThemeProvider>

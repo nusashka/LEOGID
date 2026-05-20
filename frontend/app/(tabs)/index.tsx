@@ -26,7 +26,6 @@ import Colors from '@/constants/Colors';
 import { useLoading } from '@/context/LoadingContext';
 import { useZooSelection } from '@/context/ZooSelectionContext';
 
-import { AnimalDetailModal } from '@/components/AnimalDetailModal';
 import { TabAppBar } from '@/components/TabAppBar';
 import { Animal } from '@/types/animal';
 import { getEnterNavigationProps } from '@/utils/inputNavigation';
@@ -44,7 +43,6 @@ export default function AnimalsScreen() {
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const searchInputRef = useRef<TextInput>(null);
@@ -175,7 +173,15 @@ export default function AnimalsScreen() {
     return `${API_URL}/uploads/animal_icons/${filename}`;
   };
 
-  
+  const openAnimalDetails = (animal: Animal) => {
+    router.push({
+      pathname: '/animal/[id]',
+      params: {
+        id: animal.id.toString(),
+        animalData: JSON.stringify(animal),
+      },
+    });
+  };
 
   const renderAnimalItem = ({ item }: { item: Animal }) => {
     const isFav = isFavorite(item.id);
@@ -196,7 +202,7 @@ export default function AnimalsScreen() {
     };
 
     return (
-      <TouchableOpacity onPress={() => setSelectedAnimal(item)} activeOpacity={0.7}>
+      <TouchableOpacity onPress={() => openAnimalDetails(item)} activeOpacity={0.7}>
         <View style={styles.card}>
           <View style={styles.cardRow}>
             {item.icon_filepath ? (
@@ -325,12 +331,6 @@ export default function AnimalsScreen() {
         />
       )}
 
-      {/* Detail Modal */}
-      <AnimalDetailModal
-        animal={selectedAnimal}
-        visible={selectedAnimal !== null}
-        onClose={() => setSelectedAnimal(null)}
-      />
     </View>
   );
 }

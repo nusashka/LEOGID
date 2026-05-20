@@ -40,6 +40,65 @@ interface ZooPickerProps {
 
 const ZOOS_CACHE_KEY = 'zoos_cache';
 const MAX_DESCRIPTION_LENGTH = 100;
+const EARTH_RADIUS_KM = 6371;
+
+type Coordinates = {
+  latitude: number;
+  longitude: number;
+};
+
+function parseCoordinate(value: number | string | null | undefined): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const parsedValue = Number(value);
+    return Number.isFinite(parsedValue) ? parsedValue : null;
+  }
+
+  return null;
+}
+
+function getCoordinates(
+  latitude: number | string | null | undefined,
+  longitude: number | string | null | undefined
+): Coordinates | null {
+  const parsedLatitude = parseCoordinate(latitude);
+  const parsedLongitude = parseCoordinate(longitude);
+
+  if (
+    parsedLatitude === null
+    || parsedLongitude === null
+    || parsedLatitude < -90
+    || parsedLatitude > 90
+    || parsedLongitude < -180
+    || parsedLongitude > 180
+  ) {
+    return null;
+  }
+
+  return {
+    latitude: parsedLatitude,
+    longitude: parsedLongitude,
+  };
+}
+
+function degreesToRadians(degrees: number): number {
+  return (degrees * Math.PI) / 180;
+}
+
+function calculateDistanceKm(from: Coordinates, to: Coordinates): number {
+  const latitudeDelta = degreesToRadians(to.latitude - from.latitude);
+  const longitudeDelta = degreesToRadians(to.longitude - from.longitude);
+  const fromLatitude = degreesToRadians(from.latitude);
+  const toLatitude = degreesToRadians(to.latitude);
+
+  const haversine = Math.sin(latitudeDelta / 2) ** 2
+    + Math.cos(fromLatitude) * Math.cos(toLatitude) * Math.sin(longitudeDelta / 2) ** 2;
+
+  return 2 * EARTH_RADIUS_KM * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+}
 
 function normalizeText(value: string | null | undefined): string {
   return (value ?? '').toLocaleLowerCase('ru-RU').replace(/ё/g, 'е').trim();
@@ -49,6 +108,17 @@ function sameCity(a: string | null | undefined, b: string | null | undefined): b
   const left = normalizeText(a);
   const right = normalizeText(b);
   return left.length > 0 && left === right;
+}
+
+function compareZoosByCityAndName(a: Zoo, b: Zoo, detectedCity: string | null): number {
+  const aCityScore = sameCity(a.city?.name, detectedCity) ? 0 : 1;
+  const bCityScore = sameCity(b.city?.name, detectedCity) ? 0 : 1;
+
+  if (aCityScore !== bCityScore) {
+    return aCityScore - bCityScore;
+  }
+
+  return a.name.localeCompare(b.name, 'ru');
 }
 
 function truncateDescription(text: string | null | undefined): string {
@@ -104,13 +174,13 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
   }, [activeSelectedZoo?.id, mode]);
 
   useEffect(() => {
-    if (mode !== 'select' || requestedLocationRef.current) {
+    if (requestedLocationRef.current) {
       return;
     }
 
     requestedLocationRef.current = true;
     requestUserLocation().catch(() => undefined);
-  }, [mode, requestUserLocation]);
+  }, [requestUserLocation]);
 
   const fetchZoos = useCallback(async () => {
     let hasCachedData = false;
@@ -164,6 +234,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
   const filteredZoos = useMemo(() => {
     const normalizedQuery = normalizeText(searchQuery);
     const detectedCity = userLocation?.city ?? null;
+    const userCoordinates = getCoordinates(userLocation?.latitude, userLocation?.longitude);
 
     return zoos
       .filter((zoo) => {
@@ -176,16 +247,34 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
         return matchesCity && matchesQuery;
       })
       .sort((a, b) => {
-        const aCityScore = sameCity(a.city?.name, detectedCity) ? 0 : 1;
-        const bCityScore = sameCity(b.city?.name, detectedCity) ? 0 : 1;
+        if (userCoordinates) {
+          const aCoordinates = getCoordinates(a.latitude, a.longitude);
+          const bCoordinates = getCoordinates(b.latitude, b.longitude);
 
-        if (aCityScore !== bCityScore) {
-          return aCityScore - bCityScore;
+          if (aCoordinates && bCoordinates) {
+            const distanceDifference = calculateDistanceKm(userCoordinates, aCoordinates)
+              - calculateDistanceKm(userCoordinates, bCoordinates);
+
+            if (Math.abs(distanceDifference) > 0.001) {
+              return distanceDifference;
+            }
+          }
+
+          if (aCoordinates || bCoordinates) {
+            return aCoordinates ? -1 : 1;
+          }
         }
 
-        return a.name.localeCompare(b.name);
+        return compareZoosByCityAndName(a, b, detectedCity);
       });
-  }, [searchQuery, selectedCityId, userLocation?.city, zoos]);
+  }, [
+    searchQuery,
+    selectedCityId,
+    userLocation?.city,
+    userLocation?.latitude,
+    userLocation?.longitude,
+    zoos,
+  ]);
 
   const detectedCityOption = useMemo(() => {
     if (!userLocation?.city) {
@@ -317,6 +406,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
         data={cities}
         keyExtractor={(item) => item.id.toString()}
         showsHorizontalScrollIndicator={false}
+        style={styles.filterList}
         contentContainerStyle={styles.filterScroll}
         ListHeaderComponent={(
           <TouchableOpacity
@@ -507,6 +597,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
                     accessibilityRole="button"
                     accessibilityLabel={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
                     activeOpacity={0.75}
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                     onPress={() => handleToggleFavoriteZoo(item)}
                     style={[styles.zooFavoriteButton, favorite && styles.zooFavoriteButtonActive]}
                   >
@@ -516,9 +607,6 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
                       color={favorite ? '#e74c3c' : '#C9CDD2'}
                     />
                   </TouchableOpacity>
-                ) : null}
-                {!isSelected ? (
-                  <FontAwesome name="angle-right" size={24} color="#C9CDD2" style={styles.chevron} />
                 ) : null}
               </View>
             )}
@@ -763,9 +851,13 @@ const styles = StyleSheet.create({
   clearButton: {
     padding: 4,
   },
+  filterList: {
+    marginHorizontal: -16,
+  },
   filterScroll: {
     paddingTop: 12,
-    paddingRight: 4,
+    paddingLeft: 16,
+    paddingRight: 16,
   },
   filterChip: {
     paddingHorizontal: 16,
@@ -913,9 +1005,6 @@ const styles = StyleSheet.create({
     color: Colors.light.tint,
     fontFamily: 'SNPro-SemiBold',
     fontSize: 12,
-  },
-  chevron: {
-    marginLeft: 10,
   },
   loader: {
     marginTop: 44,

@@ -5,13 +5,14 @@ import {
     TouchableOpacity,
     ScrollView,
     ActivityIndicator,
-    Modal,
+    Platform,
     Pressable,
     Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, Stack, useFocusEffect } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { Ionicons } from '@expo/vector-icons';
 import { Text, View } from '@/components/Themed';
 import { apiRequest } from '@/api/apiClient';
 import { fetchObjectPhotos, ObjectPhoto } from '@/api/photos';
@@ -21,10 +22,11 @@ import { useFavorites } from '@/context/FavoritesContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { Animal, Zoo, Classifier } from '@/types/animal';
-import { AnimalDetailModal } from '@/components/AnimalDetailModal';
 
 
 const MAX_DESCRIPTION_LENGTH = 100;
+const HEADER_ACTION_SIZE = 44;
+const HEADER_ACTION_ICON_SIZE = 31;
 
 function truncateDescription(text: string | null): string {
     if (!text) return '';
@@ -35,6 +37,7 @@ function truncateDescription(text: string | null): string {
 export default function ZooDetailsScreen() {
     const { id, zooData } = useLocalSearchParams<{ id: string; zooData?: string }>();
     const router = useRouter();
+    const insets = useSafeAreaInsets();
     const {
         isFavorite,
         addFavorite,
@@ -54,8 +57,6 @@ export default function ZooDetailsScreen() {
     const [animalsLoading, setAnimalsLoading] = useState(false);
     const [animalsError, setAnimalsError] = useState<string | null>(null);
     const [zooPhotos, setZooPhotos] = useState<ObjectPhoto[]>([]);
-
-    const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
 
     useEffect(() => {
         if (zooData) {
@@ -171,6 +172,16 @@ export default function ZooDetailsScreen() {
         }
     };
 
+    const handleOpenAnimal = (animal: Animal) => {
+        router.push({
+            pathname: '/animal/[id]',
+            params: {
+                id: animal.id.toString(),
+                animalData: JSON.stringify(animal),
+            },
+        });
+    };
+
     const renderAnimalItem = (animal: Animal) => {
         const isFav = isFavorite(animal.id);
         const kindName = typeof animal.kind === 'object' ? animal.kind.name : animal.kind;
@@ -190,7 +201,11 @@ export default function ZooDetailsScreen() {
         };
 
         return (
-            <TouchableOpacity key={animal.id} onPress={() => setSelectedAnimal(animal)} activeOpacity={0.7}>
+            <TouchableOpacity
+                key={animal.id}
+                onPress={() => handleOpenAnimal(animal)}
+                activeOpacity={0.7}
+            >
                 <View style={styles.animalCard}>
                     <View style={styles.cardRow}>
                         {animal.icon_filepath ? (
@@ -244,29 +259,37 @@ export default function ZooDetailsScreen() {
         <SafeAreaView style={styles.container} edges={['left', 'right']}>
             <Stack.Screen
                 options={{
-                    headerShown: true,
-                    title: zoo?.name || 'Зоопарк',
-                    headerBackButtonDisplayMode: 'minimal',
-                    headerRight: () => !isGuest ? (
-                        <TouchableOpacity
-                            accessibilityRole="button"
-                            accessibilityLabel={zooFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
-                            activeOpacity={0.75}
-                            onPress={handleToggleZooFavorite}
-                            style={[
-                                styles.headerFavoriteButton,
-                                zooFavorite && styles.headerFavoriteButtonActive,
-                            ]}
-                        >
-                            <FontAwesome
-                                name={zooFavorite ? 'heart' : 'heart-o'}
-                                size={22}
-                                color={zooFavorite ? '#e74c3c' : '#C9CDD2'}
-                            />
-                        </TouchableOpacity>
-                    ) : null,
+                    headerShown: false,
                 }}
             />
+
+            <View style={[styles.header, { paddingTop: insets.top }]}>
+                <View style={styles.headerContent}>
+                    <View style={styles.headerLeftSlot}>
+                        <HeaderIconButton
+                            accessibilityLabel="Назад"
+                            iconName="chevron-back"
+                            iconColor="#111"
+                            onPress={() => router.back()}
+                        />
+                    </View>
+
+                    <Text style={styles.headerTitle} numberOfLines={1}>
+                        {zoo?.name || 'Зоопарк'}
+                    </Text>
+
+                    {!isGuest ? (
+                        <View style={styles.headerRightSlot}>
+                            <HeaderIconButton
+                                accessibilityLabel={zooFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+                                iconName={zooFavorite ? 'heart' : 'heart-outline'}
+                                iconColor={zooFavorite ? '#e74c3c' : '#C9CDD2'}
+                                onPress={handleToggleZooFavorite}
+                            />
+                        </View>
+                    ) : null}
+                </View>
+            </View>
 
             <ScrollView
                 style={styles.scroll}
@@ -330,16 +353,37 @@ export default function ZooDetailsScreen() {
                 </View>
             </ScrollView>
 
-            {/* Animal Detail Modal */}
-            <AnimalDetailModal
-                animal={selectedAnimal}
-                visible={selectedAnimal !== null}
-                onClose={() => setSelectedAnimal(null)}
-            />
-
         </SafeAreaView>
     );
 }
+
+interface HeaderIconButtonProps {
+    accessibilityLabel: string;
+    iconName: React.ComponentProps<typeof Ionicons>['name'];
+    iconColor: string;
+    onPress: () => void;
+}
+
+const HeaderIconButton: React.FC<HeaderIconButtonProps> = ({
+    accessibilityLabel,
+    iconName,
+    iconColor,
+    onPress,
+}) => (
+    <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        android_ripple={{ color: 'rgba(255,255,255,0.2)', borderless: true }}
+        onPress={onPress}
+        style={({ pressed }) => [
+            styles.headerGlassButton,
+            Platform.OS === 'ios' && styles.headerGlassButtonIos,
+            pressed && styles.headerGlassButtonPressed,
+        ]}
+    >
+        <Ionicons name={iconName} size={HEADER_ACTION_ICON_SIZE} color={iconColor} />
+    </Pressable>
+);
 
 const styles = StyleSheet.create({
     container: {
@@ -358,25 +402,56 @@ const styles = StyleSheet.create({
     scrollContent: {
         paddingBottom: 40,
     },
-    backButton: {
-        paddingLeft: 10,
+    header: {
+        backgroundColor: '#fff',
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: 'rgba(0,0,0,0.16)',
     },
-    backButtonText: {
-        fontSize: 24,
-        color: '#2f95dc',
-        fontWeight: 'bold',
-    },
-    headerFavoriteButton: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+    headerContent: {
+        height: 64,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: 'transparent',
-        marginRight: 4,
+        backgroundColor: '#fff',
+        paddingHorizontal: 76,
     },
-    headerFavoriteButtonActive: {
+    headerLeftSlot: {
+        position: 'absolute',
+        left: 14,
+        top: 10,
         backgroundColor: 'transparent',
+    },
+    headerRightSlot: {
+        position: 'absolute',
+        right: 14,
+        top: 10,
+        backgroundColor: 'transparent',
+    },
+    headerTitle: {
+        color: '#111',
+        fontSize: 21,
+        lineHeight: 26,
+        fontFamily: 'SNPro-SemiBold',
+        textAlign: 'center',
+    },
+    headerGlassButton: {
+        width: HEADER_ACTION_SIZE,
+        height: HEADER_ACTION_SIZE,
+        borderRadius: HEADER_ACTION_SIZE / 2,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'rgba(255,255,255,0.92)',
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: 'rgba(255,255,255,0.58)',
+    },
+    headerGlassButtonIos: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.08,
+        shadowRadius: 16,
+    },
+    headerGlassButtonPressed: {
+        opacity: 0.78,
+        transform: [{ scale: 0.97 }],
     },
     zooInfoSection: {
         padding: 20,

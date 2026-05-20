@@ -13,7 +13,6 @@ import { Text, View } from '@/components/Themed';
 import { useFavorites } from '@/context/FavoritesContext';
 import { API_URL } from '@/constants/Config';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { AnimalDetailModal } from '@/components/AnimalDetailModal';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { TabAppBar } from '@/components/TabAppBar';
 import { Animal, Zoo } from '@/types/animal';
@@ -168,7 +167,6 @@ export default function FavoritesScreen() {
     refreshFavorites,
     isGuest,
   } = useFavorites();
-  const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
   const [animalToRemove, setAnimalToRemove] = useState<Animal | null>(null);
   const [zooToRemove, setZooToRemove] = useState<Zoo | null>(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -255,17 +253,27 @@ export default function FavoritesScreen() {
     }
   };
 
+  const handleOpenAnimal = (animal: Animal) => {
+    router.push({
+      pathname: '/animal/[id]',
+      params: {
+        id: animal.id.toString(),
+        animalData: JSON.stringify(animal),
+      },
+    });
+  };
+
   const renderFavoriteItem = ({ item }: { item: Animal }) => (
     <SwipeableFavoriteItem
       animal={item}
-      onOpen={setSelectedAnimal}
+      onOpen={handleOpenAnimal}
       onRequestRemove={handleRequestRemove}
     />
   );
 
   const handleOpenZoo = (zoo: Zoo) => {
     router.push({
-      pathname: '/zoos/[id]',
+      pathname: '/favorites/zoos/[id]',
       params: { id: zoo.id.toString(), zooData: JSON.stringify(zoo) },
     });
   };
@@ -363,12 +371,6 @@ export default function FavoritesScreen() {
           )}
         </>
       )}
-
-      <AnimalDetailModal
-        animal={selectedAnimal}
-        visible={selectedAnimal !== null}
-        onClose={() => setSelectedAnimal(null)}
-      />
 
       <ConfirmModal
         visible={isModalVisible}

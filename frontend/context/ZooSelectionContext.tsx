@@ -28,6 +28,7 @@ interface ZooSelectionContextType {
 const ZooSelectionContext = createContext<ZooSelectionContextType | undefined>(undefined);
 
 const LOCATION_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+const LAST_KNOWN_LOCATION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 function isFreshLocation(location: StoredUserLocation | null): boolean {
   if (!location?.updatedAt) {
@@ -44,6 +45,24 @@ function getCityFromAddress(address: Location.LocationGeocodedAddress | undefine
   }
 
   return address.city || address.subregion || address.district || address.region || null;
+}
+
+async function createStoredUserLocation(latitude: number, longitude: number): Promise<StoredUserLocation> {
+  const addresses = await Location.reverseGeocodeAsync({
+    latitude,
+    longitude,
+  }).catch(() => []);
+
+  const address = addresses[0];
+
+  return {
+    latitude,
+    longitude,
+    city: getCityFromAddress(address),
+    region: address?.region ?? null,
+    country: address?.country ?? null,
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 export const ZooSelectionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -146,29 +165,43 @@ export const ZooSelectionProvider: React.FC<{ children: React.ReactNode }> = ({ 
           return null;
         }
 
-        const position = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
+        const persistPosition = async (
+          position: Location.LocationObject
+        ): Promise<StoredUserLocation> => {
+          const nextLocation = await createStoredUserLocation(
+            position.coords.latitude,
+            position.coords.longitude
+          );
 
-        const addresses = await Location.reverseGeocodeAsync({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        }).catch(() => []);
-
-        const address = addresses[0];
-        const nextLocation: StoredUserLocation = {
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          city: getCityFromAddress(address),
-          region: address?.region ?? null,
-          country: address?.country ?? null,
-          updatedAt: new Date().toISOString(),
+          await saveUserLocation(nextLocation);
+          setUserLocation(nextLocation);
+          setLocationStatus('granted');
+          return nextLocation;
         };
 
-        await saveUserLocation(nextLocation);
-        setUserLocation(nextLocation);
-        setLocationStatus('granted');
-        return nextLocation;
+        let approximateLocation: StoredUserLocation | null = null;
+
+        const lastKnownPosition = await Location.getLastKnownPositionAsync({
+          maxAge: LAST_KNOWN_LOCATION_MAX_AGE_MS,
+        }).catch(() => null);
+
+        if (lastKnownPosition) {
+          approximateLocation = await persistPosition(lastKnownPosition);
+        }
+
+        try {
+          const position = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Low,
+          });
+
+          return persistPosition(position);
+        } catch (error) {
+          if (approximateLocation) {
+            return approximateLocation;
+          }
+
+          throw error;
+        }
       } catch (error) {
         setLocationStatus('error');
         setLocationError(error instanceof Error ? error.message : 'Не удалось получить геопозицию');

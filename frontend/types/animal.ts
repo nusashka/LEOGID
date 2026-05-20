@@ -11,6 +11,8 @@ export interface Zoo {
   phone_num?: string;
   contact_info?: Record<string, any> | null;
   description?: string | null;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
   city: Classifier;
   street?: Classifier;
   house?: Classifier;
