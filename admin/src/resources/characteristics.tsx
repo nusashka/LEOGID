@@ -1,5 +1,4 @@
 import {
-  Create,
   Datagrid,
   DateField,
   Edit,
@@ -14,7 +13,7 @@ import {
   TextInput,
   required,
 } from 'react-admin';
-import { IconUploadInput, ZooInput } from './common';
+import { CreateWithUndo, IconUploadInput, ImagePreviewField, ZooInput } from './common';
 
 const filters = [
   <TextInput key="q" source="q" label="Поиск" alwaysOn />,
@@ -29,7 +28,7 @@ export function CharacteristicList() {
         <TextField source="name" label="Название" />
         <TextField source="unit" label="Ед. изм." />
         <ReferenceField source="zoo_id" reference="zoo" label="Зоопарк" emptyText="Глобальная" />
-        <TextField source="icon_filepath" label="Иконка" />
+        <ImagePreviewField source="icon_filepath" label="Иконка" uploadFolder="characteristic_icons" />
         <EditButton />
       </Datagrid>
     </List>
@@ -44,7 +43,7 @@ export function CharacteristicShow() {
         <TextField source="name" label="Название" />
         <TextField source="unit" label="Ед. изм." />
         <ReferenceField source="zoo_id" reference="zoo" label="Зоопарк" emptyText="Глобальная" />
-        <TextField source="icon_filepath" label="Иконка" />
+        <ImagePreviewField source="icon_filepath" label="Иконка" uploadFolder="characteristic_icons" size="large" />
         <DateField source="created_at" label="Создано" showTime />
       </SimpleShowLayout>
     </Show>
@@ -53,20 +52,20 @@ export function CharacteristicShow() {
 
 export function CharacteristicCreate() {
   return (
-    <Create>
+    <CreateWithUndo>
       <SimpleForm>
         <TextInput source="name" label="Название" validate={required()} fullWidth />
         <TextInput source="unit" label="Ед. изм." />
         <ZooInput />
         <IconUploadInput />
       </SimpleForm>
-    </Create>
+    </CreateWithUndo>
   );
 }
 
 export function CharacteristicEdit() {
   return (
-    <Edit mutationMode="pessimistic">
+    <Edit mutationMode="undoable">
       <SimpleForm>
         <TextInput source="name" label="Название" validate={required()} fullWidth />
         <TextInput source="unit" label="Ед. изм." />

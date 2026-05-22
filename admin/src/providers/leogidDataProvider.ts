@@ -28,6 +28,7 @@ interface ResourceConfig {
   openApiPaths?: Partial<Record<Operation, string>>;
   methods?: Partial<Record<Operation, Method>>;
   body?: WriteBody;
+  autoCode?: boolean;
   writableFields?: string[];
   createOmitFields?: string[];
   updateOmitFields?: string[];
@@ -58,6 +59,7 @@ const classifierResource = (classifier: string): ResourceConfig => ({
     delete: 'POST',
   },
   body: 'json',
+  autoCode: true,
   writableFields: ['code', 'name', 'description'],
   refetchAfterUpdate: true,
 });
@@ -80,6 +82,8 @@ const resources: ResourceMap = {
       'city_id',
       'street_id',
       'house_id',
+      'latitude',
+      'longitude',
     ],
     fileFields: {
       icon: { create: 'file', update: 'icon' },
@@ -329,7 +333,9 @@ function buildJsonBody(
 
   (config.writableFields || []).forEach((field) => {
     if (!omitFields.has(field) && hasValue(data[field])) {
-      body[field] = data[field];
+      body[field] = config.autoCode && field === 'code'
+        ? String(data[field])
+        : data[field];
     }
   });
 
@@ -344,6 +350,32 @@ function buildBody(
   return config.body === 'form'
     ? buildFormData(data, config, operation)
     : buildJsonBody(data, config, operation);
+}
+
+async function getNextClassifierCode(config: ResourceConfig): Promise<string> {
+  const path = operationPath(config, 'list');
+  const records = normalizeMany(await apiRequest<unknown>(path), config);
+
+  const nextCode = records.reduce((maxCode, record) => {
+    const code = Number((record as Record<string, unknown>).code);
+    return Number.isFinite(code) ? Math.max(maxCode, code) : maxCode;
+  }, 0) + 1;
+
+  return String(nextCode);
+}
+
+async function withGeneratedCode(
+  data: Record<string, unknown>,
+  config: ResourceConfig,
+): Promise<Record<string, unknown>> {
+  if (!config.autoCode || hasValue(data.code)) {
+    return data;
+  }
+
+  return {
+    ...data,
+    code: await getNextClassifierCode(config),
+  };
 }
 
 function nestedId(value: unknown): Identifier | undefined {
@@ -562,7 +594,7 @@ async function create(resource: string, params: CreateParams) {
   const config = getConfig(resource);
   await ensureOperation(config, 'create');
 
-  const data = params.data as Record<string, unknown>;
+  const data = await withGeneratedCode(params.data as Record<string, unknown>, config);
   const path = interpolatePath(operationPath(config, 'create'), data);
   const method = config.methods?.create || defaultMethods.create;
   const response = normalizeOne(

@@ -1,6 +1,5 @@
 import {
   BooleanField,
-  Create,
   Datagrid,
   DateField,
   Edit,
@@ -15,7 +14,14 @@ import {
   TextInput,
   required,
 } from 'react-admin';
-import { ActiveInput, AgeCategoryInput, AnimalInput, IconUploadInput } from './common';
+import {
+  ActiveInput,
+  AgeCategoryInput,
+  AnimalInput,
+  CreateWithUndo,
+  IconUploadInput,
+  ImagePreviewField,
+} from './common';
 
 const filters = [
   <TextInput key="q" source="q" label="Поиск" alwaysOn />,
@@ -49,7 +55,7 @@ export function QuizShow() {
         <ReferenceField source="age_category_id" reference="ageCategories" label="Возраст" />
         <NumberField source="total_questions" label="Вопросов" />
         <BooleanField source="is_active" label="Активно" />
-        <TextField source="icon_filepath" label="Иконка" />
+        <ImagePreviewField source="icon_filepath" label="Иконка" uploadFolder="quiz_icons" size="large" />
         <DateField source="created_at" label="Создано" showTime />
         <DateField source="updated_at" label="Обновлено" showTime />
       </SimpleShowLayout>
@@ -59,7 +65,7 @@ export function QuizShow() {
 
 export function QuizCreate() {
   return (
-    <Create>
+    <CreateWithUndo>
       <SimpleForm>
         <TextInput source="title" label="Название" validate={required()} fullWidth />
         <TextInput source="description" label="Описание" multiline fullWidth />
@@ -68,13 +74,13 @@ export function QuizCreate() {
         <ActiveInput />
         <IconUploadInput />
       </SimpleForm>
-    </Create>
+    </CreateWithUndo>
   );
 }
 
 export function QuizEdit() {
   return (
-    <Edit mutationMode="pessimistic">
+    <Edit mutationMode="undoable">
       <SimpleForm>
         <TextInput source="title" label="Название" validate={required()} fullWidth />
         <TextInput source="description" label="Описание" multiline fullWidth />

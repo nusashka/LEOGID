@@ -1,5 +1,4 @@
 import {
-  Create,
   Datagrid,
   Edit,
   EditButton,
@@ -13,6 +12,7 @@ import {
   TextInput,
   required,
 } from 'react-admin';
+import { CreateWithUndo } from './common';
 
 const filters = [<TextInput key="q" source="q" label="Поиск" alwaysOn />];
 
@@ -45,19 +45,18 @@ export function ClassifierShow() {
 
 export function ClassifierCreate() {
   return (
-    <Create>
+    <CreateWithUndo>
       <SimpleForm>
-        <NumberInput source="code" label="Код" validate={required()} />
         <TextInput source="name" label="Название" validate={required()} fullWidth />
         <TextInput source="description" label="Описание" multiline fullWidth />
       </SimpleForm>
-    </Create>
+    </CreateWithUndo>
   );
 }
 
 export function ClassifierEdit() {
   return (
-    <Edit mutationMode="pessimistic">
+    <Edit mutationMode="undoable">
       <SimpleForm>
         <NumberInput source="code" label="Код" validate={required()} />
         <TextInput source="name" label="Название" validate={required()} fullWidth />

@@ -1,7 +1,5 @@
 import {
-  Create,
   Datagrid,
-  FileField,
   FileInput,
   List,
   NumberField,
@@ -13,6 +11,7 @@ import {
   TextInput,
   required,
 } from 'react-admin';
+import { CreateWithUndo, ImageFilePreview, ImagePreviewField } from './common';
 
 const filters = [
   <TextInput key="q" source="q" label="Поиск" alwaysOn />,
@@ -28,7 +27,7 @@ export function PhotoList() {
         <TextField source="content_type" label="Тип" />
         <NumberField source="object_id" label="ID объекта" />
         <TextField source="description" label="Описание" />
-        <TextField source="file_path" label="Путь" />
+        <ImagePreviewField source="file_path" label="Фото" uploadFolder="photos" />
       </Datagrid>
     </List>
   );
@@ -39,6 +38,7 @@ export function PhotoShow() {
     <Show>
       <SimpleShowLayout>
         <NumberField source="id" label="ID" />
+        <ImagePreviewField source="file_path" label="Фото" uploadFolder="photos" size="large" />
         <TextField source="filename" label="Файл" />
         <TextField source="file_path" label="Путь" />
         <TextField source="content_type" label="Тип объекта" />
@@ -51,15 +51,15 @@ export function PhotoShow() {
 
 export function PhotoCreate() {
   return (
-    <Create>
+    <CreateWithUndo>
       <SimpleForm>
         <TextInput source="content_type" label="Тип объекта" validate={required()} />
         <NumberInput source="object_id" label="ID объекта" validate={required()} min={1} />
         <TextInput source="description" label="Описание" multiline fullWidth />
         <FileInput source="file" label="Фото" validate={required()} accept={{ 'image/*': ['.png', '.jpg', '.jpeg', '.webp'] }}>
-          <FileField source="src" title="title" />
+          <ImageFilePreview />
         </FileInput>
       </SimpleForm>
-    </Create>
+    </CreateWithUndo>
   );
 }

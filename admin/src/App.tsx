@@ -10,7 +10,7 @@ import StorefrontIcon from '@mui/icons-material/Storefront';
 import TagIcon from '@mui/icons-material/Tag';
 import { OpenApiAdmin, openApiDataProvider } from '@api-platform/admin';
 import type { ThemeOptions } from '@mui/material/styles';
-import { Resource } from 'react-admin';
+import { Notification, Resource } from 'react-admin';
 import { API_URL, OPENAPI_URL } from './config';
 import { Dashboard } from './components/Dashboard';
 import { AppLayout } from './components/Layout';
@@ -106,6 +106,10 @@ const dataProvider = openApiDataProvider({
   dataProvider: leogidDataProvider,
 });
 
+function AdminNotification() {
+  return <Notification autoHideDuration={10000} />;
+}
+
 export default function App() {
   return (
     <OpenApiAdmin
@@ -117,6 +121,7 @@ export default function App() {
       dashboard={Dashboard}
       loginPage={LoginPage}
       layout={AppLayout}
+      notification={AdminNotification}
       theme={theme}
       title="LEOGID Admin"
       requireAuth

@@ -1,5 +1,4 @@
 import {
-  Create,
   Datagrid,
   DateField,
   Edit,
@@ -14,7 +13,14 @@ import {
   TextInput,
   required,
 } from 'react-admin';
-import { AgeCategoryInput, AnimalInput, AudioUploadInput, OrderInput } from './common';
+import {
+  AgeCategoryInput,
+  AnimalInput,
+  AudioPreviewField,
+  AudioUploadInput,
+  CreateWithUndo,
+  OrderInput,
+} from './common';
 
 const filters = [
   <TextInput key="q" source="q" label="Поиск" alwaysOn />,
@@ -30,7 +36,7 @@ export function AudioList() {
         <ReferenceField source="animal_id" reference="animals" label="Животное" />
         <ReferenceField source="age_category_id" reference="ageCategories" label="Возраст" />
         <NumberField source="order" label="Порядок" />
-        <TextField source="audio_filepath" label="Файл" />
+        <AudioPreviewField source="audio_filepath" label="Файл" />
         <EditButton />
       </Datagrid>
     </List>
@@ -47,7 +53,7 @@ export function AudioShow() {
         <ReferenceField source="age_category_id" reference="ageCategories" label="Возраст" />
         <TextField source="description" label="Описание" />
         <NumberField source="order" label="Порядок" />
-        <TextField source="audio_filepath" label="Файл" />
+        <AudioPreviewField source="audio_filepath" label="Файл" />
         <DateField source="created_at" label="Создано" showTime />
       </SimpleShowLayout>
     </Show>
@@ -56,7 +62,7 @@ export function AudioShow() {
 
 export function AudioCreate() {
   return (
-    <Create>
+    <CreateWithUndo>
       <SimpleForm>
         <TextInput source="name" label="Название" validate={required()} fullWidth />
         <AnimalInput required />
@@ -65,13 +71,13 @@ export function AudioCreate() {
         <OrderInput />
         <AudioUploadInput />
       </SimpleForm>
-    </Create>
+    </CreateWithUndo>
   );
 }
 
 export function AudioEdit() {
   return (
-    <Edit mutationMode="pessimistic">
+    <Edit mutationMode="undoable">
       <SimpleForm>
         <TextInput source="name" label="Название" validate={required()} fullWidth />
         <AgeCategoryInput required />

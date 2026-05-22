@@ -1,5 +1,4 @@
 import {
-  Create,
   Datagrid,
   DateField,
   Edit,
@@ -14,7 +13,7 @@ import {
   TextInput,
   required,
 } from 'react-admin';
-import { AgeCategoryInput, AnimalInput, KindInput, LockedOnEdit } from './common';
+import { AgeCategoryInput, AnimalInput, CreateWithUndo, KindInput, LockedOnEdit } from './common';
 
 const filters = [
   <TextInput key="q" source="q" label="Поиск" alwaysOn />,
@@ -54,7 +53,7 @@ export function DescriptionShow() {
 
 export function DescriptionCreate() {
   return (
-    <Create>
+    <CreateWithUndo>
       <SimpleForm>
         <TextInput source="name" label="Название" validate={required()} fullWidth />
         <AnimalInput />
@@ -62,13 +61,13 @@ export function DescriptionCreate() {
         <AgeCategoryInput required />
         <TextInput source="text" label="Текст" validate={required()} multiline minRows={8} fullWidth />
       </SimpleForm>
-    </Create>
+    </CreateWithUndo>
   );
 }
 
 export function DescriptionEdit() {
   return (
-    <Edit mutationMode="pessimistic">
+    <Edit mutationMode="undoable">
       <SimpleForm>
         <TextInput source="name" label="Название" validate={required()} fullWidth />
         <LockedOnEdit>

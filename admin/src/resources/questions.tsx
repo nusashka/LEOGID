@@ -1,6 +1,5 @@
 import {
   BooleanField,
-  Create,
   Datagrid,
   DateField,
   Edit,
@@ -18,6 +17,7 @@ import {
 } from 'react-admin';
 import {
   ActiveInput,
+  CreateWithUndo,
   OrderInput,
   QuestionTypeInput,
   QuizInput,
@@ -70,7 +70,7 @@ export function QuestionShow() {
 
 export function QuestionCreate() {
   return (
-    <Create>
+    <CreateWithUndo>
       <SimpleForm>
         <QuizInput />
         <TextInput source="text" label="Вопрос" validate={required()} multiline minRows={3} fullWidth />
@@ -83,13 +83,13 @@ export function QuestionCreate() {
         <OrderInput />
         <ActiveInput />
       </SimpleForm>
-    </Create>
+    </CreateWithUndo>
   );
 }
 
 export function QuestionEdit() {
   return (
-    <Edit mutationMode="pessimistic">
+    <Edit mutationMode="undoable">
       <SimpleForm>
         <TextInput source="text" label="Вопрос" validate={required()} multiline minRows={3} fullWidth />
         <QuestionTypeInput required />
