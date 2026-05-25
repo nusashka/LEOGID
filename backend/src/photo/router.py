@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, Path, Query, UploadFile, HTTPException, status
+from fastapi import APIRouter, Body, Depends, File, Path, Query, UploadFile, HTTPException, status
 from typing import List
 from fastapi.responses import FileResponse
 from src.user.dependencies import get_current_user, get_current_admin, get_guest_or_user
@@ -89,6 +89,16 @@ async def update_photo(
         pass
     
     return photo
+
+@router.delete("/list", summary="Удалить список фото")
+async def delete_photos(ids: list[int] = Body(...), user: str = Depends(get_current_admin)):
+    """Удалить список фото (только для администратора)"""
+    return await PhotoLogic.delete_photos(ids=ids)
+
+@router.delete("/all", summary="Удалить все фото")
+async def delete_all_photos(user: str = Depends(get_current_admin)):
+    """Удалить все фото (только для администратора)"""
+    return await PhotoLogic.delete_all_photos()
 
 
 @router.delete("/{photo_id}", summary="Удалить фото", response_model=DeletePhotoResponse)

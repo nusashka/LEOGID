@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, Path, Query, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Path, Query, UploadFile
 from src.user.dependencies import get_guest_or_user, get_current_admin
 from src.animal.logic import AnimalLogic
 from src.animal.schemas import GetAnimal, AddAnimal, UpdateAnimal, AnimalList, UploadAnimalIconResponse
@@ -34,6 +34,14 @@ async def update_animal(
     user: str = Depends(get_current_admin)
 ):
     return await AnimalLogic.update_animal(id=id, update_data=form_data, icon=icon)
+
+@router.delete("/list", summary="Удалить список животных")
+async def delete_animals(ids: list[int] = Body(...), user: str = Depends(get_current_admin)):
+    return await AnimalLogic.delete_animals(ids=ids)
+
+@router.delete("/all", summary="Удалить всех животных")
+async def delete_all_animals(user: str = Depends(get_current_admin)):
+    return await AnimalLogic.delete_all_animals()
 
 @router.delete("/{id}", summary="Удалить животное")
 async def delete_animal(id: int = Path(..., gt=0), user: str = Depends(get_current_admin)):

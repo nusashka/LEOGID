@@ -49,3 +49,17 @@ class ClassifierLogic(ClassifierDAO):
         if not user.role == 'admin':
             raise ForbiddenException
         return await cls.delete(id=id)
+
+    @classmethod
+    async def delete_classifiers(cls, user: str, ids: list[int]):
+        if not user.role == 'admin':
+            raise ForbiddenException
+        deleted_count = await cls.delete_many(ids=ids)
+        return {"message": f"Удалено записей классификатора: {deleted_count}", "deleted_count": deleted_count}
+
+    @classmethod
+    async def delete_all_classifiers(cls, user: str):
+        if not user.role == 'admin':
+            raise ForbiddenException
+        deleted_count = await cls.delete_all()
+        return {"message": f"Удалено записей классификатора: {deleted_count}", "deleted_count": deleted_count}

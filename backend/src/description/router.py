@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Path, status
 from src.user.dependencies import get_guest_or_user, get_current_admin
 from src.description.logic import DescriptionLogic
 from src.description.schemas import GetDescription, AddDescription, UpdateDescription
@@ -52,6 +52,21 @@ async def update_description(
 ):
     """Обновить описание (только для администратора)"""
     return await DescriptionLogic.update(id=id, **form_data.model_dump(exclude_unset=True))
+
+@router.delete("/list", summary="Удалить список описаний")
+async def delete_descriptions(
+    ids: list[int] = Body(...),
+    user: str = Depends(get_current_admin)
+):
+    """Удалить список описаний (только для администратора)"""
+    deleted_count = await DescriptionLogic.delete_many(ids=ids)
+    return {"message": f"Удалено описаний: {deleted_count}", "deleted_count": deleted_count}
+
+@router.delete("/all", summary="Удалить все описания")
+async def delete_all_descriptions(user: str = Depends(get_current_admin)):
+    """Удалить все описания (только для администратора)"""
+    deleted_count = await DescriptionLogic.delete_all()
+    return {"message": f"Удалено описаний: {deleted_count}", "deleted_count": deleted_count}
 
 @router.delete("/{id}", summary="Удалить описание")
 async def delete_description(

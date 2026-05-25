@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, Path, Query, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Path, Query, UploadFile
 
 from src.characteristic.logic import AnimalCharacteristicLogic, CharacteristicLogic
 from src.characteristic.rb import RBCharacteristic
@@ -38,6 +38,16 @@ async def update_characteristic(
     user=Depends(get_current_admin),
 ):
     return await CharacteristicLogic.update_characteristic(id=id, data=form_data, icon=icon)
+
+
+@router.delete("/list", summary="Удалить список типов характеристик")
+async def delete_characteristics(ids: list[int] = Body(...), user=Depends(get_current_admin)):
+    return await CharacteristicLogic.delete_characteristics(ids=ids)
+
+
+@router.delete("/all", summary="Удалить все типы характеристик")
+async def delete_all_characteristics(user=Depends(get_current_admin)):
+    return await CharacteristicLogic.delete_all_characteristics()
 
 
 @router.delete("/{id}", summary="Удалить тип характеристики")

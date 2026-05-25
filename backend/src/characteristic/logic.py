@@ -179,6 +179,26 @@ class CharacteristicLogic(CharacteristicDAO):
         return {"message": "Тип характеристики удален"}
 
     @classmethod
+    async def delete_characteristics(cls, ids: list[int]):
+        characteristics = await cls.get_many_by_ids(ids)
+        for characteristic in characteristics:
+            if characteristic.icon_filepath:
+                await cls._delete_icon_file(characteristic.icon_filepath)
+
+        deleted_count = await cls.delete_many(ids=ids)
+        return {"message": f"Удалено типов характеристик: {deleted_count}", "deleted_count": deleted_count}
+
+    @classmethod
+    async def delete_all_characteristics(cls):
+        characteristics = await cls.get_all()
+        for characteristic in characteristics:
+            if characteristic.icon_filepath:
+                await cls._delete_icon_file(characteristic.icon_filepath)
+
+        deleted_count = await cls.delete_all()
+        return {"message": f"Удалено типов характеристик: {deleted_count}", "deleted_count": deleted_count}
+
+    @classmethod
     async def upload_icon(cls, id: int, icon: UploadFile):
         characteristic = await cls.get_one_or_none_by_id(id=id)
         if not characteristic:

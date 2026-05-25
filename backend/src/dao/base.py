@@ -56,6 +56,31 @@ class BaseDAO:
             await session.rollback()
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST)
         return check.rowcount
+
+    @classmethod
+    @with_session
+    async def delete_many(cls, session, ids: list[int]):
+        if not ids:
+            return 0
+
+        result = await session.execute(delete(cls.model).where(cls.model.id.in_(ids)))
+        try:
+            await session.commit()
+        except SQLAlchemyError:
+            await session.rollback()
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST)
+        return result.rowcount
+
+    @classmethod
+    @with_session
+    async def delete_all(cls, session):
+        result = await session.execute(delete(cls.model))
+        try:
+            await session.commit()
+        except SQLAlchemyError:
+            await session.rollback()
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST)
+        return result.rowcount
     
     @classmethod
     @with_session
@@ -96,6 +121,18 @@ class BaseDAO:
 
         result = await session.scalars(query)
         return result.one_or_none()
+
+    @classmethod
+    @with_session
+    async def get_many_by_ids(cls, ids: list[int], *relations, session=None):
+        if not ids:
+            return []
+
+        query = select(cls.model).where(cls.model.id.in_(ids))
+        query = cls._with_related(query, *relations)
+
+        result = await session.scalars(query)
+        return result.all()
     
     @classmethod
     @with_session

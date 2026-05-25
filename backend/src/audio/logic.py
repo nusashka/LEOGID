@@ -129,6 +129,26 @@ class AudioLogic(AudioDAO):
         await cls.delete(id=audio_id)
         
         return {"message": "Audio deleted successfully"}
+
+    @classmethod
+    async def delete_audios(cls, ids: list[int]):
+        audioes = await cls.get_many_by_ids(ids)
+        for audio in audioes:
+            if audio.audio_filepath:
+                await cls._delete_audio_file(audio.audio_filepath)
+
+        deleted_count = await cls.delete_many(ids=ids)
+        return {"message": f"Удалено аудио: {deleted_count}", "deleted_count": deleted_count}
+
+    @classmethod
+    async def delete_all_audios(cls):
+        audioes = await cls.get_all()
+        for audio in audioes:
+            if audio.audio_filepath:
+                await cls._delete_audio_file(audio.audio_filepath)
+
+        deleted_count = await cls.delete_all()
+        return {"message": f"Удалено аудио: {deleted_count}", "deleted_count": deleted_count}
     
     @classmethod
     async def get_audio_file_path(cls, audio_id: int) -> str:
