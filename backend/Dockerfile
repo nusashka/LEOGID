@@ -12,4 +12,5 @@ RUN pip install --no-cache-dir --upgrade pip \
 
 COPY . .
 
+ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]
 CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "9000"]

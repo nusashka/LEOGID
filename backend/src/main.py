@@ -1,8 +1,13 @@
-from fastapi import FastAPI, Request
+import secrets
 from pathlib import Path 
-from fastapi.responses import JSONResponse
+
+from fastapi import Depends, FastAPI, Request, status
 from fastapi.exceptions import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.openapi.utils import get_openapi
+from fastapi.responses import JSONResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 from src.config import settings
@@ -20,7 +25,8 @@ from src.description.router import router as description_router
 from src.characteristic.router import router as characteristic_router
 
 
-app = FastAPI(title='LEOGID')
+app = FastAPI(title='LEOGID', docs_url=None, redoc_url=None, openapi_url=None)
+docs_security = HTTPBasic()
 PORT = 9000
 HOST = "0.0.0.0"
 
@@ -49,6 +55,35 @@ app.include_router(quiz_router)
 app.include_router(audio_router)
 app.include_router(description_router)
 app.include_router(characteristic_router)
+
+
+def require_docs_auth(credentials: HTTPBasicCredentials = Depends(docs_security)):
+    username_ok = secrets.compare_digest(credentials.username, "admin")
+    password_ok = secrets.compare_digest(credentials.password, settings.ADMIN_PASSWORD)
+
+    if not (username_ok and password_ok):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid docs credentials",
+            headers={"WWW-Authenticate": "Basic"},
+        )
+
+
+@app.get("/docs", include_in_schema=False)
+async def protected_docs(_: None = Depends(require_docs_auth)):
+    return get_swagger_ui_html(
+        openapi_url="/openapi.json",
+        title=f"{app.title} - Swagger UI",
+    )
+
+
+@app.get("/openapi.json", include_in_schema=False)
+async def protected_openapi(_: None = Depends(require_docs_auth)):
+    return get_openapi(
+        title=app.title,
+        version=app.version,
+        routes=app.routes,
+    )
 
 
 @app.exception_handler(TokenExpiredException)
