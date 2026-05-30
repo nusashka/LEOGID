@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { StyleSheet } from 'react-native';
-import { createVideoPlayer, VideoView } from 'expo-video';
+import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 
 import { getToken } from '@/api/auth';
 import { AudioGuide, getAudioGuideStreamUrl } from '@/api/audio';
@@ -44,7 +44,6 @@ interface AudioPlayerContextValue {
   isCurrentGuide: (guideId: number) => boolean;
 }
 
-const audioPlayer = createVideoPlayer(null);
 const AudioPlayerContext = createContext<AudioPlayerContextValue | null>(null);
 
 const wait = (milliseconds: number) =>
@@ -52,10 +51,10 @@ const wait = (milliseconds: number) =>
     setTimeout(resolve, milliseconds);
   });
 
-function HiddenAudioSurface() {
+function HiddenAudioSurface({ player }: { player: VideoPlayer }) {
   return (
     <VideoView
-      player={audioPlayer}
+      player={player}
       nativeControls={false}
       contentFit="contain"
       style={styles.hiddenVideo}
@@ -68,6 +67,7 @@ export function AudioPlayerProvider({
 }: {
   children: React.ReactNode;
 }) {
+  const audioPlayer = useVideoPlayer(null);
   const [currentGuide, setCurrentGuide] = useState<AudioGuide | null>(null);
   const [currentAnimal, setCurrentAnimal] = useState<AudioGuideAnimalMeta | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -106,7 +106,7 @@ export function AudioPlayerProvider({
     return () => {
       clearInterval(interval);
     };
-  }, []);
+  }, [audioPlayer]);
 
   const startPlayback = async (requestId: number) => {
     const startedAt = Date.now();
@@ -274,7 +274,7 @@ export function AudioPlayerProvider({
     setCurrentAnimal(null);
     setIsLoading(false);
     setError(null);
-  }, []);
+  }, [audioPlayer]);
 
   const seekBy = (seconds: number) => {
     if (!currentGuide) {
@@ -313,7 +313,7 @@ export function AudioPlayerProvider({
   return (
     <AudioPlayerContext.Provider value={value}>
       {children}
-      <HiddenAudioSurface />
+      <HiddenAudioSurface player={audioPlayer} />
     </AudioPlayerContext.Provider>
   );
 }

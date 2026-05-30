@@ -8,10 +8,6 @@
     "scheme": "leogid",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "hostType": "lan",
-    "devClient": {
-      "launchMode": "prompt"
-    },
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
@@ -59,7 +55,9 @@
         {
           "supportsBackgroundPlayback": true
         }
-      ]
+      ],
+      "expo-font",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true

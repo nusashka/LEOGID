@@ -36,4 +36,4 @@ jobs:
         run: npm ci
 
       - name: Build iOS
-        run: eas build --platform ios --profile production --non-interactive --auto-submit --no-wait
+        run: eas build --platform ios --profile production --non-interactive --no-wait
