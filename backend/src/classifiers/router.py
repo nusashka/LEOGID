@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Body, Depends, HTTPException, Path
 from .schemas import (
     ClassifierCreate,
     ClassifierRead,
@@ -62,6 +62,16 @@ async def update(classifier: str, id: int = Path(..., gt=0), data: ClassifierUpd
     values = data.model_dump(exclude_unset=True)
     await ClassifierLogic.update_classifier(user=user, id=id, **values)
     return values
+
+@router.delete("/{classifier}/list")
+async def delete_list(classifier: str, ids: list[int] = Body(...), user: str = Depends(get_current_user)):
+    ClassifierLogic.model = MODEL_MAP[classifier]
+    return await ClassifierLogic.delete_classifiers(user=user, ids=ids)
+
+@router.delete("/{classifier}/all")
+async def delete_all(classifier: str, user: str = Depends(get_current_user)):
+    ClassifierLogic.model = MODEL_MAP[classifier]
+    return await ClassifierLogic.delete_all_classifiers(user=user)
 
 @router.post("/{classifier}/{id}")
 async def delete(classifier: str, id: int = Path(..., gt=0), user: str = Depends(get_current_user)):

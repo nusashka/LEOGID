@@ -47,6 +47,36 @@ class FavoritesDAO:
             await session.rollback()
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
         return {'message': 'ok', "deleted": result.rowcount > 0}
+
+    @with_session
+    async def del_animals_from_fav(user_id: int, animal_ids: list[int], session):
+        if not animal_ids:
+            return {'message': 'ok', "deleted_count": 0}
+
+        stmt = delete(user_favorite_animals).where(
+            user_favorite_animals.c.user_id == user_id,
+            user_favorite_animals.c.animal_id.in_(animal_ids)
+        )
+        result = await session.execute(stmt)
+        try:
+            await session.commit()
+        except SQLAlchemyError as e:
+            await session.rollback()
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+        return {'message': 'ok', "deleted_count": result.rowcount}
+
+    @with_session
+    async def del_all_animals_from_fav(user_id: int, session):
+        stmt = delete(user_favorite_animals).where(
+            user_favorite_animals.c.user_id == user_id
+        )
+        result = await session.execute(stmt)
+        try:
+            await session.commit()
+        except SQLAlchemyError as e:
+            await session.rollback()
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+        return {'message': 'ok', "deleted_count": result.rowcount}
         
     @with_session
     async def get_fav(user_id: int, session):
@@ -116,6 +146,36 @@ class FavoritesDAO:
             await session.rollback()
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
         return {'message': 'ok', "deleted": result.rowcount > 0}
+
+    @with_session
+    async def del_zooes_from_fav(user_id: int, zoo_ids: list[int], session):
+        if not zoo_ids:
+            return {'message': 'ok', "deleted_count": 0}
+
+        stmt = delete(user_favorite_zooes).where(
+            user_favorite_zooes.c.user_id == user_id,
+            user_favorite_zooes.c.zoo_id.in_(zoo_ids)
+        )
+        result = await session.execute(stmt)
+        try:
+            await session.commit()
+        except SQLAlchemyError as e:
+            await session.rollback()
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+        return {'message': 'ok', "deleted_count": result.rowcount}
+
+    @with_session
+    async def del_all_zooes_from_fav(user_id: int, session):
+        stmt = delete(user_favorite_zooes).where(
+            user_favorite_zooes.c.user_id == user_id
+        )
+        result = await session.execute(stmt)
+        try:
+            await session.commit()
+        except SQLAlchemyError as e:
+            await session.rollback()
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+        return {'message': 'ok', "deleted_count": result.rowcount}
 
     @with_session
     async def get_fav_zooes(user_id: int, session):

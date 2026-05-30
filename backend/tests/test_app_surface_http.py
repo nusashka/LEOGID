@@ -1,5 +1,7 @@
 import pytest
 
+from src.config import settings
+
 
 @pytest.mark.asyncio
 async def test_sessions_router_is_not_mounted(client):
@@ -10,7 +12,10 @@ async def test_sessions_router_is_not_mounted(client):
 
 @pytest.mark.asyncio
 async def test_quiz_attempts_results_route_is_exposed_in_openapi(client):
-    response = await client.get("/openapi.json")
+    unauthorized_response = await client.get("/openapi.json")
+    assert unauthorized_response.status_code == 401
+
+    response = await client.get("/openapi.json", auth=("admin", settings.ADMIN_PASSWORD))
 
     assert response.status_code == 200
     schema = response.json()

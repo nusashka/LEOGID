@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile, status
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Path, UploadFile, status
 from fastapi.responses import FileResponse
 from src.user.dependencies import get_guest_or_user, get_current_admin
 from src.audio.logic import AudioLogic
@@ -83,6 +83,16 @@ async def upload_audio_file(
         audio_filepath=filepath,
         message="Audio file uploaded successfully"
     )
+
+@router.delete("/list", summary="Удалить список аудио")
+async def delete_audios(ids: list[int] = Body(...), user: str = Depends(get_current_admin)):
+    """Удалить список аудио (только для администратора)"""
+    return await AudioLogic.delete_audios(ids=ids)
+
+@router.delete("/all", summary="Удалить все аудио")
+async def delete_all_audios(user: str = Depends(get_current_admin)):
+    """Удалить все аудио (только для администратора)"""
+    return await AudioLogic.delete_all_audios()
 
 @router.delete("/{id}/file", summary="Удалить аудиофайл")
 async def delete_audio_file(

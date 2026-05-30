@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, Path, Response, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Path, Response, UploadFile
 from src.user.dependencies import get_guest_or_user, get_current_admin, get_current_user
 from src.zoo.logic import ZooLogic
 from src.zoo.schemas import GetZoo, AddZoo, UpdateZoo, UserLocation, NearestZoo
@@ -35,14 +35,17 @@ async def add_zoo(form_data: AddZoo = Depends(AddZoo.as_form),
                 ):
     return await ZooLogic.add_zoo(zoo_data = form_data, icon=file, gallery_photos=gallery)
 
+@router.delete("/list", summary="Удалить список зоопарков")
+async def delete_zoos(ids: list[int] = Body(...), user: str = Depends(get_current_admin)):
+    return await ZooLogic.delete_zoos(ids=ids)
+
+@router.delete("/all", summary="Удалить все зоопарки")
+async def delete_all_zoos(user: str = Depends(get_current_admin)):
+    return await ZooLogic.delete_all_zoos()
+
 @router.delete("/{id}", summary="Удалить зоопарк")
 async def delete_zoo(id: int = Path(..., gt=0), user: str = Depends(get_current_admin)):
-    zoo = await ZooLogic.get_one_by_id(id=id)
-    if zoo and zoo.icon_filepath:
-        await ZooLogic.delete_icon(id=id)
-    
-    await ZooLogic.delete(id=id)
-    return {"message": f"Зоопарк с id={id} удален"}
+    return await ZooLogic.delete_zoo(id=id)
 
 @router.put("/{id}", summary="Обновить зоопарк с иконкой", response_model=GetZoo)
 async def update_zoo(

@@ -270,6 +270,45 @@ class ZooLogic(ZooDAO):
         await cls.update(id=id, icon_filepath=None)
         
         return True
+
+    @classmethod
+    async def _delete_zoo_files(cls, zoo):
+        if zoo.icon_filepath:
+            await cls._delete_icon_file(zoo.icon_filepath)
+        if zoo.gallery:
+            for path in zoo.gallery:
+                await cls._delete_icon_file(path)
+
+    @classmethod
+    async def delete_zoo(cls, id: int):
+        zoo = await cls.get_one_by_id(id=id)
+        if not zoo:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Зоопарк не найден")
+
+        await cls._delete_zoo_files(zoo)
+        deleted_count = await cls.delete(id=id)
+        if not deleted_count:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Зоопарк не найден")
+
+        return {"message": f"Зоопарк с id={id} удален"}
+
+    @classmethod
+    async def delete_zoos(cls, ids: list[int]):
+        zoos = await cls.get_many_by_ids(ids)
+        for zoo in zoos:
+            await cls._delete_zoo_files(zoo)
+
+        deleted_count = await cls.delete_many(ids=ids)
+        return {"message": f"Удалено зоопарков: {deleted_count}", "deleted_count": deleted_count}
+
+    @classmethod
+    async def delete_all_zoos(cls):
+        zoos = await cls.get_all()
+        for zoo in zoos:
+            await cls._delete_zoo_files(zoo)
+
+        deleted_count = await cls.delete_all()
+        return {"message": f"Удалено зоопарков: {deleted_count}", "deleted_count": deleted_count}
     
     @classmethod
     async def get_nearest_zoo(

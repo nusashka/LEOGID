@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Path, HTTPException, status
+from fastapi import APIRouter, Body, Depends, Path, HTTPException, status
 from src.user.dependencies import get_current_user 
 from src.favorites.logic import FavoritesLogic
 from src.favorites.schemas import (
@@ -24,6 +24,17 @@ async def add_animal_to_favorites(
     if result.get('message') == 'already_exists':
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Уже в избранном")
     return result
+
+@router.delete("/animals/list", summary="Удалить список животных из избранного")
+async def remove_animals_from_favorites(
+    animal_ids: list[int] = Body(...),
+    user=Depends(get_current_user)
+):
+    return await FavoritesLogic.del_animals_from_fav(user_id=user.id, animal_ids=animal_ids)
+
+@router.delete("/animals/all", summary="Удалить всех животных из избранного")
+async def remove_all_animals_from_favorites(user=Depends(get_current_user)):
+    return await FavoritesLogic.del_all_animals_from_fav(user_id=user.id)
 
 @router.delete("/animals/{animal_id}", summary="Удалить животное из избранного")
 async def remove_animal_from_favorites(
@@ -52,6 +63,17 @@ async def add_zoo_to_favorites(
     if result.get('message') == 'already_exists':
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Уже в избранном")
     return result
+
+@router.delete("/zooes/list", summary="Удалить список зоопарков из избранного")
+async def remove_zooes_from_favorites(
+    zoo_ids: list[int] = Body(...),
+    user=Depends(get_current_user)
+):
+    return await FavoritesLogic.del_zooes_from_fav(user_id=user.id, zoo_ids=zoo_ids)
+
+@router.delete("/zooes/all", summary="Удалить все зоопарки из избранного")
+async def remove_all_zooes_from_favorites(user=Depends(get_current_user)):
+    return await FavoritesLogic.del_all_zooes_from_fav(user_id=user.id)
 
 @router.delete("/zooes/{zoo_id}", summary="Удалить зоопарк из избранного")
 async def remove_zoo_from_favorites(

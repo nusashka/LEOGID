@@ -17,10 +17,11 @@ from src.user.models import User, UserDevice
 from src.userSessions.model import UserSession
 from src.verification.model import Verification
 from src.zoo.model import Zoo
+from src.config import settings
 
 async def create_admin():
     email = "admin@mail.ru"
-    password = "admin1234"
+    password = settings.ADMIN_PASSWORD
     username = "admin"
     role = "admin"
     
@@ -33,11 +34,25 @@ async def create_admin():
                 (User.email == email) | (User.username == username)
             )
             result = await session.execute(query)
-            existing_user = result.scalar_one_or_none()
+            existing_users = result.scalars().all()
             
-            if existing_user:
-                print("❌ Пользователь с таким email или username уже существует!")
-                print(f"Найден: {existing_user.email} / {existing_user.username}")
+            if len(existing_users) > 1:
+                raise RuntimeError(
+                    "Найдены разные пользователи с admin email и admin username. "
+                    "Исправьте конфликт вручную."
+                )
+            
+            if existing_users:
+                existing_user = existing_users[0]
+                existing_user.email = email
+                existing_user.username = username
+                existing_user.password = hashed_password
+                existing_user.role = role
+                await session.commit()
+                print("✅ Админ уже существует, данные обновлены!")
+                print(f"📧 Email: {email}")
+                print(f"👤 Username: {username}")
+                print(f"👑 Role: {role}")
                 return
             
             new_admin = User(

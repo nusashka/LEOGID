@@ -166,6 +166,24 @@ class PhotoLogic(PhotoDAO):
             )
             
         return {"message": "Фото удалено", "id": photo_id}
+
+    @classmethod
+    async def delete_photos(cls, ids: list[int]):
+        photos = await cls.get_many_by_ids(ids)
+        for photo in photos:
+            await cls._delete_file(photo.file_path)
+
+        deleted_count = await cls.delete_many(ids=ids)
+        return {"message": f"Удалено фото: {deleted_count}", "deleted_count": deleted_count}
+
+    @classmethod
+    async def delete_all_photos(cls):
+        photos = await cls.get_all()
+        for photo in photos:
+            await cls._delete_file(photo.file_path)
+
+        deleted_count = await cls.delete_all()
+        return {"message": f"Удалено фото: {deleted_count}", "deleted_count": deleted_count}
     
     @classmethod
     async def get_photos(

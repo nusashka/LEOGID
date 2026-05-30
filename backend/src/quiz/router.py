@@ -54,6 +54,16 @@ async def update_quiz(
     return await QuizLogic.update_quiz(id=id, update_data=form_data, icon=icon)
 
 
+@router.delete("/list", summary="Удалить список викторин")
+async def delete_quizzes(ids: list[int] = Body(...), user: str = Depends(get_current_admin)):
+    return await QuizLogic.delete_quizzes(ids=ids)
+
+
+@router.delete("/all", summary="Удалить все викторины")
+async def delete_all_quizzes(user: str = Depends(get_current_admin)):
+    return await QuizLogic.delete_all_quizzes()
+
+
 @router.delete("/{id}", summary="Удалить викторину")
 async def delete_quiz(id: int = Path(..., gt=0), user: str = Depends(get_current_admin)):
     return await QuizLogic.delete_quiz(id=id)
@@ -110,6 +120,16 @@ async def add_question(
     user: str = Depends(get_current_admin)
 ):
     return await QuizLogic.create_question(quiz_id=quiz_id, question_data=question_data)
+
+
+@router.delete("/questions/list", summary="Удалить список вопросов")
+async def delete_questions(ids: list[int] = Body(...), user: str = Depends(get_current_admin)):
+    return await QuizLogic.delete_questions(ids=ids)
+
+
+@router.delete("/questions/all", summary="Удалить все вопросы")
+async def delete_all_questions(user: str = Depends(get_current_admin)):
+    return await QuizLogic.delete_all_questions()
 
 
 @router.get("/questions/{id}", summary="Получить вопрос по id", response_model=QuestionResponse)

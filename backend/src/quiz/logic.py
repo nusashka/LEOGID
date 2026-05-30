@@ -191,6 +191,26 @@ class QuizLogic(QuizDAO):
 
         return {"message": "Викторина успешно удалена"}
 
+    @classmethod
+    async def delete_quizzes(cls, ids: list[int]):
+        quizzes = await cls.get_many_by_ids(ids)
+        for quiz in quizzes:
+            if quiz.icon_filepath:
+                await cls._delete_icon_file(icon_filepath=quiz.icon_filepath)
+
+        deleted_count = await cls.delete_many(ids=ids)
+        return {"message": f"Удалено викторин: {deleted_count}", "deleted_count": deleted_count}
+
+    @classmethod
+    async def delete_all_quizzes(cls):
+        quizzes = await cls.get_all()
+        for quiz in quizzes:
+            if quiz.icon_filepath:
+                await cls._delete_icon_file(icon_filepath=quiz.icon_filepath)
+
+        deleted_count = await cls.delete_all()
+        return {"message": f"Удалено викторин: {deleted_count}", "deleted_count": deleted_count}
+
     # ==================== CRUD для вопросов ====================
 
     @classmethod
@@ -288,6 +308,28 @@ class QuizLogic(QuizDAO):
             await cls.update_total_questions(quiz_id=quiz_id)
 
         return {"message": "Вопрос успешно удален"}
+
+    @classmethod
+    async def delete_questions(cls, ids: list[int]):
+        questions = await QuestionDAO.get_many_by_ids(ids)
+        quiz_ids = {question.quiz_id for question in questions}
+
+        deleted_count = await QuestionDAO.delete_many(ids=ids)
+        for quiz_id in quiz_ids:
+            await cls.update_total_questions(quiz_id=quiz_id)
+
+        return {"message": f"Удалено вопросов: {deleted_count}", "deleted_count": deleted_count}
+
+    @classmethod
+    async def delete_all_questions(cls):
+        questions = await QuestionDAO.get_all()
+        quiz_ids = {question.quiz_id for question in questions}
+
+        deleted_count = await QuestionDAO.delete_all()
+        for quiz_id in quiz_ids:
+            await cls.update_total_questions(quiz_id=quiz_id)
+
+        return {"message": f"Удалено вопросов: {deleted_count}", "deleted_count": deleted_count}
 
     # ==================== Логика прохождения викторины ====================
 

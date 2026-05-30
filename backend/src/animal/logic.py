@@ -223,6 +223,26 @@ class AnimalLogic(AnimalDAO):
             )
         
         return {"message": "Животное успешно удалено"}
+
+    @classmethod
+    async def delete_animals(cls, ids: list[int]):
+        animals = await cls.get_many_by_ids(ids)
+        for animal in animals:
+            if animal.icon_filepath:
+                await cls._delete_icon_file(animal.icon_filepath)
+
+        deleted_count = await cls.delete_many(ids=ids)
+        return {"message": f"Удалено животных: {deleted_count}", "deleted_count": deleted_count}
+
+    @classmethod
+    async def delete_all_animals(cls):
+        animals = await cls.get_all()
+        for animal in animals:
+            if animal.icon_filepath:
+                await cls._delete_icon_file(animal.icon_filepath)
+
+        deleted_count = await cls.delete_all()
+        return {"message": f"Удалено животных: {deleted_count}", "deleted_count": deleted_count}
     
     @classmethod
     async def search_animals(cls, query: str, limit: int = 20):
