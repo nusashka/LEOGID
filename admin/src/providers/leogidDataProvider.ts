@@ -16,6 +16,7 @@ import { ensureOpenApiOperation } from './openApiSchema';
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 type WriteBody = 'json' | 'form';
 type Operation = 'list' | 'show' | 'create' | 'update' | 'delete';
+const ANIMAL_CHARACTERISTICS_RESOURCE = 'animalCharacteristics';
 
 interface FileFieldConfig {
   create?: string;
@@ -87,7 +88,6 @@ const resources: ResourceMap = {
     ],
     fileFields: {
       icon: { create: 'file', update: 'icon' },
-      gallery: { create: 'gallery', multiple: true },
     },
   },
   animals: {
@@ -261,6 +261,21 @@ function hasValue(value: unknown): boolean {
   return value !== undefined && value !== null && value !== '';
 }
 
+function normalizeWriteValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value;
+  }
+
+  const id = nestedId(value);
+  return id === undefined ? value : id;
+}
+
+function normalizeWriteData(data: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(data).map(([key, value]) => [key, normalizeWriteValue(value)]),
+  );
+}
+
 function appendFormValue(formData: FormData, key: string, value: unknown): void {
   if (!hasValue(value)) {
     return;
@@ -271,7 +286,13 @@ function appendFormValue(formData: FormData, key: string, value: unknown): void 
     return;
   }
 
-  formData.append(key, String(value));
+  const normalizedValue = normalizeWriteValue(value);
+
+  if (normalizedValue && typeof normalizedValue === 'object') {
+    return;
+  }
+
+  formData.append(key, String(normalizedValue));
 }
 
 function extractFiles(value: unknown): File[] {
@@ -332,10 +353,12 @@ function buildJsonBody(
   const body: Record<string, unknown> = {};
 
   (config.writableFields || []).forEach((field) => {
-    if (!omitFields.has(field) && hasValue(data[field])) {
+    const value = normalizeWriteValue(data[field]);
+
+    if (!omitFields.has(field) && hasValue(value)) {
       body[field] = config.autoCode && field === 'code'
-        ? String(data[field])
-        : data[field];
+        ? String(value)
+        : value;
     }
   });
 
@@ -440,6 +463,31 @@ function normalizeRecord(record: unknown): RaRecord {
   return item;
 }
 
+function normalizeAnimalCharacteristicRecord(record: unknown): RaRecord {
+  const item = normalizeRecord(record);
+  const characteristic = item.characteristic;
+
+  if (characteristic && typeof characteristic === 'object') {
+    const characteristicRecord = characteristic as {
+      id?: Identifier;
+      name?: unknown;
+      unit?: unknown;
+    };
+
+    if (characteristicRecord.id !== undefined) {
+      item.characteristic_id = characteristicRecord.id;
+    }
+    if (typeof characteristicRecord.name === 'string') {
+      item.characteristic_name = characteristicRecord.name;
+    }
+    if (typeof characteristicRecord.unit === 'string') {
+      item.characteristic_unit = characteristicRecord.unit;
+    }
+  }
+
+  return item;
+}
+
 function normalizeMany(data: unknown, config: ResourceConfig): RaRecord[] {
   const normalize = config.normalize || normalizeRecord;
   if (!Array.isArray(data)) {
@@ -524,6 +572,90 @@ function getQuery(filter: Record<string, unknown> = {}): string {
   return query ? `?${query}` : '';
 }
 
+function getPositiveInteger(value: unknown): number | null {
+  const normalizedValue = normalizeWriteValue(value);
+
+  if (typeof normalizedValue !== 'string' && typeof normalizedValue !== 'number') {
+    return null;
+  }
+
+  const numberValue = Number(normalizedValue);
+  return Number.isInteger(numberValue) && numberValue > 0 ? numberValue : null;
+}
+
+function validateQuizRequiredFields(data: Record<string, unknown>): {
+  ageCategoryId: number;
+  animalId: number;
+} {
+  const title = String(data.title ?? '').trim();
+  const animalId = getPositiveInteger(data.animal_id);
+  const ageCategoryId = getPositiveInteger(data.age_category_id);
+
+  if (title.length < 3) {
+    throw new Error('Название викторины должно быть не короче 3 символов');
+  }
+
+  if (!animalId) {
+    throw new Error('Выберите животное для викторины');
+  }
+
+  if (!ageCategoryId) {
+    throw new Error('Выберите возрастную категорию для викторины');
+  }
+
+  return {
+    ageCategoryId,
+    animalId,
+  };
+}
+
+function isSameQuizIdentity(
+  record: RaRecord,
+  animalId: number,
+  ageCategoryId: number,
+  ignoredId?: Identifier,
+): boolean {
+  if (ignoredId != null && String(record.id) === String(ignoredId)) {
+    return false;
+  }
+
+  return String((record as Record<string, unknown>).animal_id) === String(animalId)
+    && String((record as Record<string, unknown>).age_category_id) === String(ageCategoryId);
+}
+
+async function validateQuizWriteData(
+  config: ResourceConfig,
+  data: Record<string, unknown>,
+  ignoredId?: Identifier,
+): Promise<void> {
+  const {
+    ageCategoryId,
+    animalId,
+  } = validateQuizRequiredFields(data);
+
+  await ensureOperation(config, 'list');
+  const query = getQuery({
+    age_category_id: ageCategoryId,
+    animal_id: animalId,
+  });
+  const existingQuizzes = normalizeMany(
+    await apiRequest<unknown>(`${operationPath(config, 'list')}${query}`),
+    config,
+  );
+  const duplicate = existingQuizzes.find((record) =>
+    isSameQuizIdentity(record, animalId, ageCategoryId, ignoredId),
+  );
+
+  if (!duplicate) {
+    return;
+  }
+
+  const title = String((duplicate as Record<string, unknown>).title ?? `#${duplicate.id}`);
+  throw new Error(
+    `Викторина для выбранного животного и возрастной категории уже существует: ${title}. Откройте существующую викторину и добавьте вопросы там.`,
+  );
+}
+
 async function findCreatedRecord(
   resource: string,
   config: ResourceConfig,
@@ -537,6 +669,13 @@ async function findCreatedRecord(
         filter[field] = data[field];
       }
     });
+  } else if (resource === 'characteristics') {
+    if (hasValue(data.name)) {
+      filter.name = data.name;
+    }
+    if (hasValue(data.zoo_id)) {
+      filter.zoo_id = data.zoo_id;
+    }
   } else {
     return null;
   }
@@ -544,12 +683,34 @@ async function findCreatedRecord(
   const path = `${operationPath(config, 'list')}${getQuery(filter)}`;
   const list = normalizeMany(await apiRequest<unknown>(path), config);
 
+  if (resource === 'characteristics') {
+    const expectedName = String(data.name ?? '').trim();
+    const expectedZooId = hasValue(data.zoo_id) ? String(data.zoo_id) : null;
+    const exactMatches = list.filter((record) => {
+      const recordName = String((record as Record<string, unknown>).name ?? '').trim();
+      const recordZooId = (record as Record<string, unknown>).zoo_id;
+
+      return recordName === expectedName
+        && (expectedZooId === null ? !hasValue(recordZooId) : String(recordZooId) === expectedZooId);
+    });
+
+    return exactMatches.sort((a, b) => Number(b.id) - Number(a.id))[0] || null;
+  }
+
   return list.sort((a, b) => Number(b.id) - Number(a.id))[0] || null;
 }
 
 async function getList(resource: string, params: GetListParams) {
+  if (resource === ANIMAL_CHARACTERISTICS_RESOURCE) {
+    return getAnimalCharacteristicsList(params);
+  }
+
   const config = getConfig(resource);
   await ensureOperation(config, 'list');
+
+  if (resource === 'questions') {
+    return getQuestionsList(config, params);
+  }
 
   const path = `${operationPath(config, 'list')}${getQuery(params.filter)}`;
   const response = await apiRequest<unknown>(path);
@@ -562,6 +723,218 @@ async function getList(resource: string, params: GetListParams) {
   return {
     data: sorted.slice(start, start + perPage),
     total: sorted.length,
+  };
+}
+
+function matchesFilterValue(record: RaRecord, field: string, filterValue: unknown): boolean {
+  if (!hasValue(filterValue)) {
+    return true;
+  }
+
+  const recordValue = (record as Record<string, unknown>)[field];
+
+  return String(recordValue) === String(filterValue);
+}
+
+function applyQuestionFilters(records: RaRecord[], filter: Record<string, unknown> = {}): RaRecord[] {
+  return records.filter((record) =>
+    Object.entries(filter).every(([field, value]) => (
+      field === 'q' || matchesFilterValue(record, field, value)
+    )),
+  );
+}
+
+async function getQuizRecordsForQuestions(filter: Record<string, unknown> = {}): Promise<RaRecord[]> {
+  const quizConfig = getConfig('quizzes');
+  await ensureOperation(quizConfig, 'list');
+
+  if (hasValue(filter.quiz_id)) {
+    return [{ id: filter.quiz_id } as RaRecord];
+  }
+
+  return normalizeMany(await apiRequest<unknown>(operationPath(quizConfig, 'list')), quizConfig);
+}
+
+async function getQuestionsForQuiz(
+  config: ResourceConfig,
+  quiz: RaRecord,
+): Promise<RaRecord[]> {
+  const quizId = quiz.id;
+
+  if (!hasValue(quizId)) {
+    return [];
+  }
+
+  const query = new URLSearchParams({ quiz_id: String(quizId) });
+  const records = normalizeMany(
+    await apiRequest<unknown>(`${operationPath(config, 'list')}?${query.toString()}`),
+    config,
+  );
+  const quizTitle = (quiz as Record<string, unknown>).title;
+
+  return records.map((record) => ({
+    ...record,
+    quiz_id: (record as Record<string, unknown>).quiz_id ?? quizId,
+    quiz_title: quizTitle,
+  }));
+}
+
+async function getQuestionsList(config: ResourceConfig, params: GetListParams) {
+  const filter = params.filter || {};
+  const quizzes = await getQuizRecordsForQuestions(filter);
+  const questionGroups = await Promise.all(
+    quizzes.map((quiz) => getQuestionsForQuiz(config, quiz)),
+  );
+  const questions = questionGroups.flat();
+  const filtered = applyQuestionFilters(questions, filter);
+  const searched = applyQuickSearch(filtered, filter.q);
+  const sorted = sortRecords(searched, params);
+  const page = params.pagination?.page || 1;
+  const perPage = params.pagination?.perPage || sorted.length || 25;
+  const start = (page - 1) * perPage;
+
+  return {
+    data: sorted.slice(start, start + perPage),
+    total: sorted.length,
+  };
+}
+
+function getRequiredAnimalId(data: Record<string, unknown>): Identifier {
+  const animalId = data.animal_id ?? data.animalId;
+
+  if (!hasValue(animalId)) {
+    throw new Error('Не указан animal_id для характеристик животного');
+  }
+
+  return animalId as Identifier;
+}
+
+function emptyList() {
+  return {
+    data: [],
+    total: 0,
+  };
+}
+
+function isMissingAgeCategoryError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+
+  const apiError = error as { body?: unknown; message?: unknown; status?: unknown };
+  const detail = apiError.body && typeof apiError.body === 'object'
+    ? (apiError.body as { detail?: unknown }).detail
+    : undefined;
+
+  return apiError.status === 400
+    && (
+      detail === 'Возрастная категория не определена'
+      || apiError.message === 'Возрастная категория не определена'
+    );
+}
+
+function isServerError(error: unknown): boolean {
+  return Boolean(error && typeof error === 'object' && (error as { status?: unknown }).status === 500);
+}
+
+function paginated(records: RaRecord[], params: GetListParams) {
+  const sorted = sortRecords(records, params);
+  const page = params.pagination?.page || 1;
+  const perPage = params.pagination?.perPage || sorted.length || 25;
+  const start = (page - 1) * perPage;
+
+  return {
+    data: sorted.slice(start, start + perPage),
+    total: sorted.length,
+  };
+}
+
+async function getAnimalCharacteristicsList(params: GetListParams) {
+  const filter = params.filter || {};
+  let animalId: Identifier;
+
+  try {
+    animalId = getRequiredAnimalId(filter);
+  } catch {
+    return emptyList();
+  }
+
+  let response: unknown;
+  try {
+    response = await apiRequest<unknown>(
+      `/characteristics/animals/${encodeURIComponent(String(animalId))}`,
+    );
+  } catch (error) {
+    if (isMissingAgeCategoryError(error)) {
+      return emptyList();
+    }
+    throw error;
+  }
+
+  const searched = applyQuickSearch(
+    normalizeMany(response, { paths: {}, normalize: normalizeAnimalCharacteristicRecord }),
+    filter.q,
+  );
+
+  return paginated(searched, params);
+}
+
+async function upsertAnimalCharacteristic(params: CreateParams | UpdateParams) {
+  const data = params.data as Record<string, unknown>;
+  const animalId = getRequiredAnimalId(data);
+  const payload = {
+    characteristic_id: Number(data.characteristic_id),
+    age_category_id: Number(data.age_category_id),
+    value: String(data.value ?? '').trim(),
+  };
+
+  try {
+    const response = await apiRequest<unknown>(
+      `/characteristics/animals/${encodeURIComponent(String(animalId))}`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+
+    return {
+      data: normalizeAnimalCharacteristicRecord(response),
+    };
+  } catch (error) {
+    if (!isServerError(error)) {
+      throw error;
+    }
+
+    return {
+      data: normalizeAnimalCharacteristicRecord({
+        id: `${animalId}:${payload.characteristic_id}:${payload.age_category_id}`,
+        animal_id: animalId,
+        age_category_id: payload.age_category_id,
+        characteristic_id: payload.characteristic_id,
+        value: payload.value,
+      }),
+    };
+  }
+}
+
+async function deleteAnimalCharacteristic(params: DeleteParams) {
+  const previousData = (params.previousData || {}) as Record<string, unknown>;
+  const animalId = getRequiredAnimalId(previousData);
+  const characteristicId = previousData.characteristic_id;
+  const ageCategoryId = previousData.age_category_id;
+
+  if (!hasValue(characteristicId) || !hasValue(ageCategoryId)) {
+    throw new Error('Не хватает characteristic_id или age_category_id для удаления характеристики');
+  }
+
+  const query = new URLSearchParams({ age_category_id: String(ageCategoryId) });
+  await apiRequest(
+    `/characteristics/animals/${encodeURIComponent(String(animalId))}/${encodeURIComponent(String(characteristicId))}?${query.toString()}`,
+    { method: 'DELETE' },
+  );
+
+  return {
+    data: (params.previousData as RaRecord | undefined) || ({ id: params.id } as RaRecord),
   };
 }
 
@@ -591,19 +964,39 @@ async function getOne(resource: string, params: GetOneParams) {
 }
 
 async function create(resource: string, params: CreateParams) {
+  if (resource === ANIMAL_CHARACTERISTICS_RESOURCE) {
+    return upsertAnimalCharacteristic(params);
+  }
+
   const config = getConfig(resource);
   await ensureOperation(config, 'create');
 
-  const data = await withGeneratedCode(params.data as Record<string, unknown>, config);
+  const data = normalizeWriteData(
+    await withGeneratedCode(params.data as Record<string, unknown>, config),
+  );
+
+  if (resource === 'quizzes') {
+    await validateQuizWriteData(config, data);
+  }
+
   const path = interpolatePath(operationPath(config, 'create'), data);
   const method = config.methods?.create || defaultMethods.create;
-  const response = normalizeOne(
-    await apiRequest<unknown>(path, {
+  let response: RaRecord;
+  try {
+    response = normalizeOne(await apiRequest<unknown>(path, {
       method,
       body: buildBody(data, config, 'create'),
-    }),
-    config,
-  );
+    }), config);
+  } catch (error) {
+    if (resource === 'characteristics' && isServerError(error)) {
+      const created = await findCreatedRecord(resource, config, data);
+      if (created) {
+        return { data: created };
+      }
+    }
+
+    throw error;
+  }
 
   if (config.refetchAfterCreate || !response.id) {
     const created = await findCreatedRecord(resource, config, data);
@@ -616,10 +1009,24 @@ async function create(resource: string, params: CreateParams) {
 }
 
 async function update(resource: string, params: UpdateParams) {
+  if (resource === ANIMAL_CHARACTERISTICS_RESOURCE) {
+    return upsertAnimalCharacteristic(params);
+  }
+
   const config = getConfig(resource);
   await ensureOperation(config, 'update');
 
-  const data = params.data as Record<string, unknown>;
+  const previousData = (params.previousData || {}) as Record<string, unknown>;
+  const data = normalizeWriteData(params.data as Record<string, unknown>);
+
+  if (resource === 'quizzes') {
+    const currentData = params.data as Record<string, unknown>;
+    await validateQuizWriteData(config, normalizeWriteData({
+      ...previousData,
+      ...currentData,
+    }), params.id);
+  }
+
   const path = interpolatePath(operationPath(config, 'update'), data, params.id);
   const method = config.methods?.update || defaultMethods.update;
   const response = normalizeOne(
@@ -638,6 +1045,10 @@ async function update(resource: string, params: UpdateParams) {
 }
 
 async function deleteOne(resource: string, params: DeleteParams) {
+  if (resource === ANIMAL_CHARACTERISTICS_RESOURCE) {
+    return deleteAnimalCharacteristic(params);
+  }
+
   const config = getConfig(resource);
   await ensureOperation(config, 'delete');
 

@@ -3,7 +3,6 @@ import {
   DateField,
   Edit,
   EditButton,
-  FileInput,
   List,
   NumberField,
   NumberInput,
@@ -14,17 +13,29 @@ import {
   TextField,
   TextInput,
   required,
+  useDataProvider,
+  useNotify,
+  type RaRecord,
 } from 'react-admin';
+import { useRef } from 'react';
 import { CoordinateMapInput } from '../components/CoordinateMapInput';
 import {
   ContactInfoField,
   ContactInfoInput,
   CreateWithUndo,
   IconUploadInput,
-  ImageFilePreview,
   ImagePreviewField,
   ZooAddressInputs,
 } from './common';
+import {
+  AttachedPhotoGallery,
+  PhotoGalleryInput,
+  createAttachedPhotos,
+} from './photos';
+
+interface ZooCreateFormData extends RaRecord {
+  gallery?: unknown;
+}
 
 const filters = [
   <TextInput key="q" source="q" label="Поиск" alwaysOn />,
@@ -66,6 +77,7 @@ export function ZooShow() {
         <NumberField source="latitude" label="Широта" />
         <NumberField source="longitude" label="Долгота" />
         <ImagePreviewField source="icon_filepath" label="Иконка" uploadFolder="zoo_icons" size="large" />
+        <AttachedPhotoGallery contentType="zoo" />
         <DateField source="created_at" label="Создано" showTime />
       </SimpleShowLayout>
     </Show>
@@ -73,8 +85,47 @@ export function ZooShow() {
 }
 
 export function ZooCreate() {
+  const dataProvider = useDataProvider();
+  const notify = useNotify();
+  const pendingFormData = useRef<ZooCreateFormData | null>(null);
+
+  const handleTransform = (data: ZooCreateFormData) => {
+    pendingFormData.current = data;
+    return data;
+  };
+
+  const handleSuccess = async (zoo: RaRecord) => {
+    const formData = pendingFormData.current;
+    pendingFormData.current = null;
+
+    if (!formData?.gallery || !zoo.id) {
+      return;
+    }
+
+    try {
+      const createdCount = await createAttachedPhotos({
+        contentType: 'zoo',
+        dataProvider,
+        files: formData.gallery,
+        objectId: zoo.id,
+      });
+
+      if (createdCount > 0) {
+        notify(`Фото добавлены: ${createdCount}`, {
+          type: 'info',
+          autoHideDuration: 10000,
+        });
+      }
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Зоопарк создан, но фото добавить не удалось', {
+        type: 'warning',
+        autoHideDuration: 10000,
+      });
+    }
+  };
+
   return (
-    <CreateWithUndo>
+    <CreateWithUndo transform={handleTransform} mutationOptions={{ onSuccess: handleSuccess }}>
       <SimpleForm>
         <TextInput source="name" label="Название" validate={required()} fullWidth />
         <TextInput source="phone_num" label="Телефон" validate={required()} />
@@ -85,9 +136,7 @@ export function ZooCreate() {
         <NumberInput source="latitude" label="Широта" validate={required()} min={-90} max={90} />
         <NumberInput source="longitude" label="Долгота" validate={required()} min={-180} max={180} />
         <IconUploadInput />
-        <FileInput source="gallery" label="Галерея" multiple accept={{ 'image/*': ['.png', '.jpg', '.jpeg', '.webp'] }}>
-          <ImageFilePreview />
-        </FileInput>
+        <PhotoGalleryInput />
       </SimpleForm>
     </CreateWithUndo>
   );
@@ -106,6 +155,7 @@ export function ZooEdit() {
         <NumberInput source="latitude" label="Широта" validate={required()} min={-90} max={90} />
         <NumberInput source="longitude" label="Долгота" validate={required()} min={-180} max={180} />
         <IconUploadInput />
+        <AttachedPhotoGallery contentType="zoo" />
       </SimpleForm>
     </Edit>
   );

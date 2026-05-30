@@ -40,6 +40,7 @@ import {
   NumberInput,
   ReferenceInput,
   SaveButton,
+  SelectInput,
   SimpleForm,
   TextInput,
   Toolbar,
@@ -49,6 +50,7 @@ import {
   useCloseNotification,
   useCreateSuggestionContext,
   useDataProvider,
+  useGetList,
   useRecordContext,
   useNotify,
   useRedirect,
@@ -67,6 +69,7 @@ interface ImagePreviewFieldProps {
   label?: string;
   uploadFolder?: string;
   size?: MediaPreviewSize;
+  fullScreenPreview?: boolean;
 }
 
 interface AudioPreviewFieldProps {
@@ -133,7 +136,7 @@ function withApiPrefix(path: string): string {
   return `${apiBase}${encodedPath}`;
 }
 
-function resolveUploadUrl(value: unknown, uploadFolder?: string): string | null {
+export function resolveUploadUrl(value: unknown, uploadFolder?: string): string | null {
   const rawValue = stringifyMediaValue(value);
 
   if (!rawValue) {
@@ -173,7 +176,7 @@ function resolveUploadUrl(value: unknown, uploadFolder?: string): string | null 
   return withApiPrefix(`/uploads/${normalizedPath}`);
 }
 
-function getMediaName(value: unknown): string {
+export function getMediaName(value: unknown): string {
   const rawValue = stringifyMediaValue(value);
 
   if (!rawValue) {
@@ -196,6 +199,7 @@ function mediaSizeSx(size: MediaPreviewSize) {
 }
 
 export function ImagePreviewField({
+  fullScreenPreview = false,
   source,
   uploadFolder,
   size = 'compact',
@@ -270,19 +274,35 @@ export function ImagePreviewField({
           {mediaName}
         </Typography>
       ) : null}
-      <Dialog fullWidth maxWidth="md" onClose={() => setOpen(false)} open={open}>
+      <Dialog
+        fullScreen={fullScreenPreview}
+        fullWidth={!fullScreenPreview}
+        maxWidth={fullScreenPreview ? false : 'md'}
+        onClose={() => setOpen(false)}
+        open={open}
+      >
         <DialogTitle>{mediaName}</DialogTitle>
-        <DialogContent>
+        <DialogContent
+          sx={fullScreenPreview
+            ? {
+              alignItems: 'center',
+              bgcolor: 'common.black',
+              display: 'flex',
+              justifyContent: 'center',
+              p: 0,
+            }
+            : undefined}
+        >
           <Box
             alt={mediaName}
             component="img"
             src={url}
             sx={{
               display: 'block',
-              maxHeight: '70vh',
+              maxHeight: fullScreenPreview ? 'calc(100vh - 128px)' : '70vh',
               maxWidth: '100%',
               objectFit: 'contain',
-              width: '100%',
+              width: fullScreenPreview ? 'auto' : '100%',
             }}
           />
         </DialogContent>
@@ -1744,12 +1764,43 @@ export function AnimalInput({ required: isRequired = false, disabled = false } =
   );
 }
 
+function questionTypeChoiceName(record: RaRecord): string {
+  const name = (record as Record<string, unknown>).name;
+
+  if (name != null) {
+    return String(name);
+  }
+
+  return `Тип #${record.id}`;
+}
+
 export function QuestionTypeInput({ required: isRequired = false } = {}) {
+  const {
+    data: questionTypes = [],
+    error,
+    isPending,
+  } = useGetList('questionTypes', {
+    pagination: { page: 1, perPage: 100 },
+    sort: { field: 'code', order: 'ASC' },
+    filter: {},
+  });
+  const choices = useMemo(
+    () => questionTypes.map((questionType) => ({
+      id: questionType.id,
+      name: questionTypeChoiceName(questionType),
+    })),
+    [questionTypes],
+  );
+
   return (
-    <ClassifierReferenceInput
+    <SelectInput
       source="question_type_id"
-      reference="questionTypes"
       label="Тип вопроса"
+      choices={choices}
+      disabled={isPending}
+      emptyText="Выберите тип вопроса"
+      fullWidth
+      helperText={error ? 'Не удалось загрузить типы вопросов' : undefined}
       validate={isRequired ? required() : undefined}
     />
   );
