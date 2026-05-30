@@ -87,6 +87,7 @@ coverage
 # qwen
 .qwenignore
 package-lock.json
+!frontend/package-lock.json
 QWEN.md
 
 /docs
