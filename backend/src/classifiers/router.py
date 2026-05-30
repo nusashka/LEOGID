@@ -21,7 +21,7 @@ MODEL_MAP = {
 
 @router.post("/{classifier}", summary="Добавить запись в классификатор", response_model=ClassifierRead)
 async def create_classifier_item(classifier: str, data: ClassifierCreate, user: str = Depends(get_current_user)):
-    model = MODEL_MAP[classifier]
+    model = MODEL_MAP.get(classifier)
     if not model:
         raise HTTPException(status_code=404, detail="Классификатор не найден")
     ClassifierLogic.model = model
@@ -39,7 +39,7 @@ async def get_classifiers():
 
 @router.get("/{classifier}", response_model=list[ClassifierRead])
 async def get_all(classifier: str):
-    model = MODEL_MAP[classifier]
+    model = MODEL_MAP.get(classifier)
     if not model:
         raise HTTPException(status_code=404, detail="Классификатор не найден")
     ClassifierLogic.model = model
@@ -47,12 +47,18 @@ async def get_all(classifier: str):
 
 @router.get("/{classifier}/{id}", response_model=ClassifierRead)
 async def get_one(classifier: str, id: int = Path(..., gt=0)):
-    ClassifierLogic.model = MODEL_MAP[classifier]
+    model = MODEL_MAP.get(classifier)
+    if not model:
+        raise HTTPException(status_code=404, detail="Классификатор не найден")
+    ClassifierLogic.model = model
     return await ClassifierLogic.get_one_or_none_by_id(id=id)
 
 @router.put("/{classifier}/{id}", response_model=ClassifierUpdate)
 async def update(classifier: str, id: int = Path(..., gt=0), data: ClassifierUpdate = ..., user: str = Depends(get_current_user)):
-    ClassifierLogic.model = MODEL_MAP[classifier]
+    model = MODEL_MAP.get(classifier)
+    if not model:
+        raise HTTPException(status_code=404, detail="Классификатор не найден")
+    ClassifierLogic.model = model
     values = data.model_dump(exclude_unset=True)
     await ClassifierLogic.update_classifier(user=user, id=id, **values)
     return values
@@ -69,5 +75,8 @@ async def delete_all(classifier: str, user: str = Depends(get_current_user)):
 
 @router.post("/{classifier}/{id}")
 async def delete(classifier: str, id: int = Path(..., gt=0), user: str = Depends(get_current_user)):
-    ClassifierLogic.model = MODEL_MAP[classifier]
+    model = MODEL_MAP.get(classifier)
+    if not model:
+        raise HTTPException(status_code=404, detail="Классификатор не найден")
+    ClassifierLogic.model = model
     return await ClassifierLogic.delete_classifier(user=user, id=id)

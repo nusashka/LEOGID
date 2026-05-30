@@ -1,6 +1,6 @@
-import { getToken, getRefreshToken, getSessionId, saveAuthData, removeToken } from '@/api/auth';
-
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
+import { getToken, getRefreshToken, getSessionId, saveAuthData, logoutOnUnauthorized } from '@/api/auth';
+import { API_URL } from '@/constants/Config';
+import { logApiRequest, logApiResponse } from '@/api/requestLogger';
 
 let isRefreshing = false;
 let failedQueue: Array<{
@@ -20,6 +20,33 @@ const processQueue = (error: Error | null, token: string | null = null) => {
   failedQueue = [];
 };
 
+const formatApiError = (error: any, fallback: string): string => {
+  const detail = error?.detail;
+
+  if (typeof detail === 'string') {
+    return detail;
+  }
+
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (typeof item === 'string') {
+          return item;
+        }
+
+        if (item?.msg) {
+          const location = Array.isArray(item.loc) ? item.loc.join('.') : item.loc;
+          return location ? `${location}: ${item.msg}` : item.msg;
+        }
+
+        return JSON.stringify(item);
+      })
+      .join('\n');
+  }
+
+  return error?.message || fallback;
+};
+
 async function refreshAccessToken(): Promise<string> {
   const refreshToken = await getRefreshToken();
   const sessionId = await getSessionId();
@@ -28,7 +55,9 @@ async function refreshAccessToken(): Promise<string> {
     throw new Error('No refresh token or session ID available');
   }
 
-  const response = await fetch(`${API_URL}/sessions/${sessionId}`, {
+  const endpoint = `/sessions/${sessionId}`;
+  logApiRequest('PUT', endpoint);
+  const response = await fetch(`${API_URL}${endpoint}`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -38,14 +67,15 @@ async function refreshAccessToken(): Promise<string> {
       refresh_token: refreshToken,
     }),
   });
+  logApiResponse('PUT', endpoint, response.status);
 
   if (!response.ok) {
     if (response.status === 401) {
-      await removeToken();
+      await logoutOnUnauthorized();
       throw new Error('Session expired. Please login again.');
     }
     const error = await response.json();
-    throw new Error(error.detail || 'Failed to refresh token');
+    throw new Error(formatApiError(error, 'Failed to refresh token'));
   }
 
   const result = await response.json();
@@ -62,16 +92,19 @@ export async function apiRequest<T = any>(
   let token = !skipAuth ? await getToken() : null;
 
   const makeRequest = async (authToken: string | null): Promise<T> => {
+    const method = fetchOptions.method || 'GET';
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
       ...(authToken && { 'Authorization': `Bearer ${authToken}` }),
       ...fetchOptions.headers,
     };
 
+    logApiRequest(method, endpoint);
     const response = await fetch(`${API_URL}${endpoint}`, {
       ...fetchOptions,
       headers,
     });
+    logApiResponse(method, endpoint, response.status);
 
     if (response.status === 401 && !skipAuth) {
       if (isRefreshing) {
@@ -90,20 +123,22 @@ export async function apiRequest<T = any>(
           ...fetchOptions.headers,
         };
 
+        logApiRequest(method, `${endpoint} (retry)`);
         const retryResponse = await fetch(`${API_URL}${endpoint}`, {
           ...fetchOptions,
           headers: retryHeaders,
         });
+        logApiResponse(method, `${endpoint} (retry)`, retryResponse.status);
 
         if (!retryResponse.ok) {
           const error = await retryResponse.json();
-          throw new Error(error.detail || 'Request failed after token refresh');
+          throw new Error(formatApiError(error, 'Request failed after token refresh'));
         }
 
         return retryResponse.json();
       } catch (refreshError) {
         processQueue(refreshError as Error, null);
-        await removeToken();
+        await logoutOnUnauthorized();
         throw refreshError;
       } finally {
         isRefreshing = false;
@@ -112,7 +147,7 @@ export async function apiRequest<T = any>(
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || 'Request failed');
+      throw new Error(formatApiError(error, 'Request failed'));
     }
 
     return response.json();

@@ -88,3 +88,6 @@ coverage
 .qwenignore
 package-lock.json
 QWEN.md
+
+/docs
+frontend/leogid-7758505b5b98.json:Zone.Identifier

@@ -66,10 +66,8 @@ async def test_classifiers_crud_over_http(client, db):
         "/classifiers/City",
         json={"code": 101, "name": "Tomsk", "description": "Tomsk"},
     )
-    assert create_response.status_code == 500
-
-    city = await db.add(City, code="101", name="Tomsk", description="Tomsk")
-    city_id = city.id
+    assert create_response.status_code == 200
+    city_id = create_response.json()["id"]
 
     get_all_response = await client.get("/classifiers/City")
     assert get_all_response.status_code == 200

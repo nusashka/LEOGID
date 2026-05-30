@@ -1,89 +1,209 @@
+import 'react-native-gesture-handler';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
+
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/components/useColorScheme';
-import { isAuthenticated, getToken, getRefreshToken } from '@/api/auth';
+import { clearExpiredGuestSession, isAuthenticated, getRefreshToken, subscribeToUnauthorized } from '@/api/auth';
+import { LoadingOverlay } from '@/components/LoadingOverlay';
+import { AudioPlayerProvider } from '@/context/AudioPlayerContext';
+import { FavoritesProvider } from '@/context/FavoritesContext';
+import { LoadingProvider, useLoading } from '@/context/LoadingContext';
+import { ZooSelectionProvider } from '@/context/ZooSelectionContext';
+import { StatusBar } from 'expo-status-bar';
+import { AppState } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { getSelectedZoo } from '@/utils/zooSelection';
 
 export {
-  // Catch any errors thrown by the Layout component.
   ErrorBoundary,
 } from 'expo-router';
 
 export const unstable_settings = {
-  initialRouteName: 'login',
+  initialRouteName: 'welcome',
 };
 
-SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
+    'SNPro-Regular': require('../assets/fonts/SNPro-Regular.ttf'),
+    'SNPro-Medium': require('../assets/fonts/SNPro-Medium.ttf'),
+    'SNPro-SemiBold': require('../assets/fonts/SNPro-SemiBold.ttf'),
+    'SNPro-Bold': require('../assets/fonts/SNPro-Bold.ttf'),
     ...FontAwesome.font,
   });
 
   useEffect(() => {
-    if (error) throw error;
-  }, [error]);
-
-  useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
+    if (error) {
+      throw error;
     }
-  }, [loaded]);
+  }, [error]);
 
   if (!loaded) {
     return null;
   }
 
-  return <RootLayoutNav />;
+  return (
+    <SafeAreaProvider>
+      <LoadingProvider>
+        <ZooSelectionProvider>
+          <AudioPlayerProvider>
+            <RootLayoutNav />
+          </AudioPlayerProvider>
+        </ZooSelectionProvider>
+      </LoadingProvider>
+    </SafeAreaProvider>
+  );
 }
 
 function RootLayoutNav() {
-  const colorScheme = useColorScheme();
-  const [isAuth, setIsAuth] = useState<boolean | null>(null);
+  const router = useRouter();
+  const { hideLoading } = useLoading();
+  const [, setIsReady] = useState(false);
 
   useEffect(() => {
-    checkAuth();
+    checkAuthAndNavigate();
   }, []);
 
-  const checkAuth = async () => {
-    const auth = await isAuthenticated();
-    if (!auth) {
-      const refreshToken = await getRefreshToken();
-      setIsAuth(!!refreshToken);
-    } else {
-      setIsAuth(auth);
+  useEffect(() => {
+    const unsubscribe = subscribeToUnauthorized(() => {
+      router.replace('/welcome');
+    });
+
+    return unsubscribe;
+  }, [router]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        clearExpiredGuestAndNavigate();
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
+  const clearExpiredGuestAndNavigate = async () => {
+    const clearedExpiredGuest = await clearExpiredGuestSession();
+    if (clearedExpiredGuest) {
+      router.replace('/welcome');
+    }
+
+    return clearedExpiredGuest;
+  };
+
+  const checkAuthAndNavigate = async () => {
+    try {
+      const clearedExpiredGuest = await clearExpiredGuestAndNavigate();
+      if (clearedExpiredGuest) {
+        return;
+      }
+
+      const auth = await isAuthenticated();
+      let hasAuth = auth;
+
+      if (!auth) {
+        const refreshToken = await getRefreshToken();
+        hasAuth = !!refreshToken;
+      }
+
+      if (hasAuth) {
+        const selectedZoo = await getSelectedZoo();
+        router.replace(selectedZoo ? '/(tabs)' : '/select-zoo');
+      } else {
+        router.replace('/welcome');
+      }
+    } catch {
+    } finally {
+      setIsReady(true);
+      await SplashScreen.hideAsync().catch(() => undefined);
+      hideLoading();
     }
   };
 
-  if (isAuth === null) {
-    return null;
-  }
-
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen 
-          name="login" 
-          options={{ 
-            title: 'Вход',
-            headerShown: false,
-          }} 
-        />
-        <Stack.Screen 
-          name="(tabs)" 
-          options={{ 
-            headerShown: false,
-            gestureEnabled: false,
-          }} 
-        />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-      </Stack>
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <StatusBar style="dark" />
+      <FavoritesProvider>
+        <ThemeProvider value={DefaultTheme}>
+          <Stack>
+            <Stack.Screen
+              name="welcome"
+              options={{
+                headerShown: false,
+                gestureEnabled: false,
+              }}
+            />
+            <Stack.Screen
+              name="login"
+              options={{
+                headerShown: false,
+              }}
+            />
+            <Stack.Screen
+              name="register"
+              options={{
+                headerShown: false,
+              }}
+            />
+            <Stack.Screen
+              name="verify-email"
+              options={{
+                headerShown: false,
+              }}
+            />
+            <Stack.Screen
+              name="forgot-password"
+              options={{
+                headerShown: false,
+              }}
+            />
+            <Stack.Screen
+              name="forgot-password-code"
+              options={{
+                headerShown: false,
+              }}
+            />
+            <Stack.Screen
+              name="reset-password"
+              options={{
+                headerShown: false,
+              }}
+            />
+            <Stack.Screen
+              name="select-zoo"
+              options={{
+                headerShown: false,
+                gestureEnabled: false,
+              }}
+            />
+            <Stack.Screen
+              name="(tabs)"
+              options={{
+                headerShown: false,
+                gestureEnabled: false,
+              }}
+            />
+            <Stack.Screen
+              name="animal/[id]"
+              options={{
+                headerShown: false,
+                gestureEnabled: true,
+              }}
+            />
+            <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+          </Stack>
+        </ThemeProvider>
+      </FavoritesProvider>
+      <LoadingOverlay />
+    </GestureHandlerRootView>
   );
 }

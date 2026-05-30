@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "frontend",
-    "slug": "frontend",
+    "name": "LeoGid",
+    "slug": "leogid",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "frontend",
-    "userInterfaceStyle": "automatic",
+    "scheme": "leogid",
+    "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "hostType": "lan",
     "devClient": {
@@ -18,15 +18,27 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "ЛЕОГИД использует геопозицию, чтобы предложить актуальные зоопарки рядом с вами.",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "bundleIdentifier": "pro.qeep.leogid"
     },
     "android": {
+      "package": "pro.qeep.leogid",
+      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -35,10 +47,29 @@
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "ЛЕОГИД использует геопозицию, чтобы предложить актуальные зоопарки рядом с вами."
+        }
+      ],
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "bb1f1a0e-7ad2-4a35-8bb6-eca63cfb64e2"
+      }
+    },
+    "owner": "nusashka"
   }
 }

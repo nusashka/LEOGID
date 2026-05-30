@@ -11,6 +11,7 @@ class ClassifierLogic(ClassifierDAO):
     async def create(cls, session, user: str, **values):
         if not user.role == 'admin':
             raise ForbiddenException
+        values["code"] = str(values["code"])
         stmt = select(exists().where(cls.model.code == values["code"]))
         exists_code = await session.scalar(stmt)
 
@@ -41,6 +42,9 @@ class ClassifierLogic(ClassifierDAO):
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Запись не найдена"
             )
+
+        if "code" in values and values["code"] is not None:
+            values["code"] = str(values["code"])
 
         return await cls.update(id=id, **values)
     
