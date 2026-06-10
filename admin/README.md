@@ -14,6 +14,16 @@ npm run dev
 
 Если backend запущен не на `http://127.0.0.1:9000`, создай `.env` по образцу `.env.example` и поменяй `VITE_BACKEND_URL`.
 
+## Docker
+
+Из корня проекта:
+
+```bash
+docker compose up
+```
+
+Docker Compose сам соберет отсутствующие образы, применит backend-миграции через entrypoint и поднимет все сервисы. Админка будет доступна на `http://localhost:5174`. В Docker nginx отдает собранный frontend и проксирует `/api/*` и `/uploads/*` в сервис `backend`.
+
 ## Что подключено
 
 - `react-admin` для CRUD-интерфейса.

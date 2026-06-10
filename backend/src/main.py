@@ -57,6 +57,11 @@ app.include_router(description_router)
 app.include_router(characteristic_router)
 
 
+@app.get("/health", include_in_schema=False)
+async def health():
+    return {"status": "ok"}
+
+
 def require_docs_auth(credentials: HTTPBasicCredentials = Depends(docs_security)):
     username_ok = secrets.compare_digest(credentials.username, "admin")
     password_ok = secrets.compare_digest(credentials.password, settings.ADMIN_PASSWORD)

@@ -39,7 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
-
+.agents
+.github/
 .venv
 uploads
 .codex
@@ -92,3 +93,11 @@ QWEN.md
 
 /docs
 frontend/leogid-7758505b5b98.json:Zone.Identifier
+
+#vite
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
+!package-lock.json
+node_modules
+dist
