@@ -28,7 +28,7 @@ async def get_audio_by_id(
     user: str = Depends(get_guest_or_user)
 ):
     """Получить аудио по ID"""
-    audio = await AudioLogic.get_audio(id=id)
+    audio = await AudioLogic.get_audio(audio_id=id)
     if not audio:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -42,7 +42,7 @@ async def stream_audio(
     user: str = Depends(get_guest_or_user)
 ):
     """Получить аудиофайл для прослушивания"""
-    file_path = await AudioLogic.get_audio_file_path(id=id)
+    file_path = await AudioLogic.get_audio_file_path(audio_id=id)
     return FileResponse(file_path, media_type="audio/mpeg")
 
 @router.post("/", summary="Добавить аудио", response_model=GetAudio)

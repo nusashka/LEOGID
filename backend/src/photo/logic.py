@@ -212,3 +212,29 @@ class PhotoLogic(PhotoDAO):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Фото с таким id не существует')
         
         return photo
+
+    @classmethod
+    async def update_photo(cls, photo_id: int, description: str | None = None):
+        if not photo_id or photo_id <= 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="ID фото должен быть положительным числом"
+            )
+
+        photo = await cls.get_one_or_none_by_id(id=photo_id)
+        if not photo:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Фото не найдено"
+            )
+
+        if description is not None and len(description) > 500:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Описание не должно превышать 500 символов"
+            )
+
+        if description is not None:
+            return await cls.update(id=photo_id, description=description)
+
+        return photo

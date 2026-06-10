@@ -4,6 +4,25 @@ from src.animal.logic import AnimalLogic
 
 class DescriptionLogic(DescriptionDAO):
     @classmethod
+    async def create_description(cls, **values):
+        description = await cls.add(**values)
+        return await cls.get_one_with_relations(id=description.id)
+
+    @classmethod
+    async def update_description(cls, id: int, **values):
+        description = await cls.get_one_with_relations(id=id)
+        if not description:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Description not found"
+            )
+
+        if values:
+            await cls.update(id=id, **values)
+
+        return await cls.get_one_with_relations(id=id)
+
+    @classmethod
     async def get_suitable_description(cls, age_category_id: int, animal_id: int):
         if not age_category_id:
             raise HTTPException(

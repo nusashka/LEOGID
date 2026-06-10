@@ -326,7 +326,8 @@ async def test_animal_description_audio_photo_and_favorites_over_http(client, db
         f"/description/{description_id}",
         data={"text": "Updated description"},
     )
-    assert description_update_response.status_code == 500
+    assert description_update_response.status_code == 200
+    assert description_update_response.json()["text"] == "Updated description"
 
     audio_create_response = await client.post(
         "/audio/",
@@ -338,7 +339,7 @@ async def test_animal_description_audio_photo_and_favorites_over_http(client, db
             "order": "0",
         },
     )
-    assert audio_create_response.status_code == 500
+    assert audio_create_response.status_code == 200
 
     audios_response = await client.get("/audio/")
     assert audios_response.status_code == 200
@@ -353,13 +354,14 @@ async def test_animal_description_audio_photo_and_favorites_over_http(client, db
     assert suitable_audio_response.json()["id"] == audio_id
 
     audio_by_id_response = await client.get(f"/audio/{audio_id}")
-    assert audio_by_id_response.status_code == 500
+    assert audio_by_id_response.status_code == 200
 
     audio_update_response = await client.put(
         f"/audio/{audio_id}",
         data={"name": "Leo audio updated"},
     )
-    assert audio_update_response.status_code == 500
+    assert audio_update_response.status_code == 200
+    assert audio_update_response.json()["name"] == "Leo audio updated"
 
     audio_upload_response = await client.post(
         f"/audio/{audio_id}/upload",
@@ -368,7 +370,7 @@ async def test_animal_description_audio_photo_and_favorites_over_http(client, db
     assert audio_upload_response.status_code == 200
 
     stream_audio_response = await client.get(f"/audio/{audio_id}/stream")
-    assert stream_audio_response.status_code == 500
+    assert stream_audio_response.status_code == 200
 
     photo_create_response = await client.post(
         "/photos/",
@@ -401,7 +403,8 @@ async def test_animal_description_audio_photo_and_favorites_over_http(client, db
         f"/photos/{photo_id}",
         data={"description": "Updated photo"},
     )
-    assert photo_update_response.status_code == 400
+    assert photo_update_response.status_code == 200
+    assert photo_update_response.json()["description"] == "Updated photo"
 
     user = await login_user(client, db)
     add_favorite_zoo_response = await client.post(f"/favorites/zooes/{zoo_id}")
@@ -449,7 +452,7 @@ async def test_animal_description_audio_photo_and_favorites_over_http(client, db
     )
 
     photo_delete_response = await client.delete(f"/photos/{photo_id}")
-    assert photo_delete_response.status_code == 500
+    assert photo_delete_response.status_code == 200
 
     description_delete_response = await client.delete(f"/description/{description_id}")
     assert description_delete_response.status_code == 200

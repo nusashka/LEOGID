@@ -20,5 +20,8 @@ async def test_quiz_attempts_results_route_is_exposed_in_openapi(client):
     assert response.status_code == 200
     schema = response.json()
     assert "/sessions/" not in schema["paths"]
-    get_operation = schema["paths"]["/quiz/attempts"]["get"]
+    attempts_operation = schema["paths"]["/quiz/attempts"]["get"]
+    assert "Получить историю прохождения" in attempts_operation["summary"]
+
+    get_operation = schema["paths"]["/quiz/attempts/results"]["get"]
     assert "Получить результаты всех викторин" in get_operation["summary"]

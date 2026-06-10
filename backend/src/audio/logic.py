@@ -13,7 +13,7 @@ class AudioLogic(AudioDAO):
     @classmethod
     async def get_audio(cls, audio_id: int) -> None | GetAudio:
         """Получить аудио по ID"""
-        audio = await cls.get_one_by_id(id=audio_id)
+        audio = await cls.get_one_with_relations(id=audio_id)
         if not audio:
             return None
         
@@ -40,7 +40,7 @@ class AudioLogic(AudioDAO):
                 audio_filepath=filepath
             )
         
-        return audio
+        return await cls.get_one_with_relations(id=audio.id)
     
     @classmethod
     async def update_audio(
@@ -59,7 +59,7 @@ class AudioLogic(AudioDAO):
         
         update_data = audio_data.model_dump(exclude_none=True)
         if update_data:
-            audio = await cls.update(
+            await cls.update(
                 id=audio_id,
                 **update_data
             )
@@ -74,7 +74,7 @@ class AudioLogic(AudioDAO):
                 audio_filepath=filepath
             )
         
-        return existing_audio
+        return await cls.get_one_with_relations(id=audio_id)
     
     @classmethod
     async def upload_audio_file(

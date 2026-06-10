@@ -36,13 +36,13 @@ async def get_description_by_id(
         )
     return description
 
-@router.post("/", summary="Добавить описание", response_model=AddDescription)
+@router.post("/", summary="Добавить описание", response_model=GetDescription)
 async def add_description(
     form_data: AddDescription = Depends(AddDescription.as_form),
     user: str = Depends(get_current_admin)
 ):
     """Добавить новое описание (только для администратора)"""
-    return await DescriptionLogic.add(**form_data.model_dump())
+    return await DescriptionLogic.create_description(**form_data.model_dump())
 
 @router.put("/{id}", summary="Обновить описание", response_model=GetDescription)
 async def update_description(
@@ -51,7 +51,7 @@ async def update_description(
     user: str = Depends(get_current_admin)
 ):
     """Обновить описание (только для администратора)"""
-    return await DescriptionLogic.update(id=id, **form_data.model_dump(exclude_unset=True))
+    return await DescriptionLogic.update_description(id=id, **form_data.model_dump(exclude_unset=True))
 
 @router.delete("/list", summary="Удалить список описаний")
 async def delete_descriptions(

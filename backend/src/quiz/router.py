@@ -200,6 +200,6 @@ async def get_quiz_results(
     return await QuizLogic.get_quiz_results(attempt_id=attempt_id)
 
 
-@router.get("/attempts", summary="Получить результаты всех викторин", response_model=list[QuizResultResponse])
+@router.get("/attempts/results", summary="Получить результаты всех викторин", response_model=list[QuizResultResponse])
 async def get_quizes_resultes(user: str = Depends(get_current_user)):
-    return await QuizLogic.get(user_id=user.id)
+    return await QuizLogic.get_user_quiz_results(user_id=user.id)

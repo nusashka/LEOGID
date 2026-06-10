@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Body, Depends, File, Path, Query, UploadFile, HTTPException, status
+from fastapi import APIRouter, Body, Depends, File, Path, Query, UploadFile
 from typing import List
 from fastapi.responses import FileResponse
 from src.user.dependencies import get_current_user, get_current_admin, get_guest_or_user
@@ -74,21 +74,10 @@ async def update_photo(
     user: str = Depends(get_current_admin)
 ):
     """Обновить описание фото (только для администратора)"""
-    # Получаем текущее фото
-    photos = await PhotoLogic.get_photos(content_type="", object_id=0)
-    photo = next((p for p in photos if p.id == photo_id), None)
-    if not photo:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Фото не найдено"
-        )
-    
-    # Обновляем описание (нужно добавить метод update_photo в PhotoLogic)
-    if form_data.description is not None:
-        # TODO: вызвать метод обновления
-        pass
-    
-    return photo
+    return await PhotoLogic.update_photo(
+        photo_id=photo_id,
+        description=form_data.description,
+    )
 
 @router.delete("/list", summary="Удалить список фото")
 async def delete_photos(ids: list[int] = Body(...), user: str = Depends(get_current_admin)):
@@ -107,7 +96,7 @@ async def delete_photo(
     user: str = Depends(get_current_admin)
 ):
     """Удалить фото (только для администратора)"""
-    result = await PhotoLogic.delete_photo(photo_id)
+    result = await PhotoLogic.delete_photo(photo_id=photo_id)
     return DeletePhotoResponse(
         id=result["id"],
         message="Фото успешно удалено"

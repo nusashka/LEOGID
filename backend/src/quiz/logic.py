@@ -556,6 +556,17 @@ class QuizLogic(QuizDAO):
             "answers": answers_detail
         }
 
+    @classmethod
+    async def get_user_quiz_results(cls, user_id: int):
+        attempts = await QuizAttemptDAO.get_user_attempts(
+            user_id=user_id,
+            is_completed=True,
+        )
+        return [
+            await cls.get_quiz_results(attempt_id=attempt.id)
+            for attempt in attempts
+        ]
+
 
 class QuestionLogic(QuestionDAO):
     @classmethod
