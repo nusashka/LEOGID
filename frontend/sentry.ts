@@ -8,7 +8,7 @@ const sentryDebug = process.env.EXPO_PUBLIC_SENTRY_DEBUG;
 const apiUrl = process.env.EXPO_PUBLIC_API_URL;
 
 const isDevelopment = typeof __DEV__ !== 'undefined' && __DEV__;
-const isSentryConfigured = Boolean(sentryDsn);
+export const isSentryConfigured = Boolean(sentryDsn);
 
 const readSampleRate = (value: string | undefined, fallback: number) => {
   if (!value) {

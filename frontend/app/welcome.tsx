@@ -115,6 +115,7 @@ export default function WelcomeScreen() {
 
             <View style={styles.videoContainer} />
 
+
             <View style={styles.bottomSection}>
                 <TouchableOpacity
                     style={styles.loginButton}

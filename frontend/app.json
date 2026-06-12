@@ -65,6 +65,14 @@
         {
           "url": "https://sentry.io/"
         }
+      ],
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "project": "react-native",
+          "organization": "leogid"
+        }
       ]
     ],
     "experiments": {
