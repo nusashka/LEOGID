@@ -1,0 +1,27 @@
+name: Android EAS Build and Submit
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-submit-android:
+    name: Build and submit Android app
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Expo and EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Android and submit
+        run: eas build --platform android --profile production --non-interactive --auto-submit
