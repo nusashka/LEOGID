@@ -5,6 +5,9 @@
   },
   "build": {
     "production": {
+      "env": {
+        "SENTRY_ALLOW_FAILURE": "true"
+      },
       "ios": {
         "distribution": "store",
         "autoIncrement": "buildNumber"

@@ -61,12 +61,6 @@
       "expo-font",
       "expo-web-browser",
       [
-        "@sentry/react-native",
-        {
-          "url": "https://sentry.io/"
-        }
-      ],
-      [
         "@sentry/react-native/expo",
         {
           "url": "https://sentry.io/",
