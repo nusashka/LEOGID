@@ -1,6 +1,7 @@
 import 'react-native-gesture-handler';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import * as Sentry from '@sentry/react-native';
 
 import { useFonts } from 'expo-font';
 import { Stack, useRouter } from 'expo-router';
@@ -30,7 +31,7 @@ export const unstable_settings = {
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-export default function RootLayout() {
+function RootLayout() {
   const [loaded, error] = useFonts({
     'SNPro-Regular': require('../assets/fonts/SNPro-Regular.ttf'),
     'SNPro-Medium': require('../assets/fonts/SNPro-Medium.ttf'),
@@ -121,7 +122,12 @@ function RootLayoutNav() {
       } else {
         router.replace('/welcome');
       }
-    } catch {
+    } catch (error) {
+      Sentry.captureException(error, {
+        tags: {
+          startup_step: 'auth_navigation',
+        },
+      });
     } finally {
       setIsReady(true);
       await SplashScreen.hideAsync().catch(() => undefined);
@@ -207,3 +213,5 @@ function RootLayoutNav() {
     </GestureHandlerRootView>
   );
 }
+
+export default Sentry.wrap(RootLayout);

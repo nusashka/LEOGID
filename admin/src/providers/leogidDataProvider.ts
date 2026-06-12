@@ -11,7 +11,6 @@ import type {
   UpdateParams,
 } from 'react-admin';
 import { apiRequest } from './http';
-import { ensureOpenApiOperation } from './openApiSchema';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 type WriteBody = 'json' | 'form';
@@ -238,9 +237,7 @@ function operationPath(config: ResourceConfig, operation: Operation): string {
 }
 
 async function ensureOperation(config: ResourceConfig, operation: Operation): Promise<void> {
-  const method = config.methods?.[operation] || defaultMethods[operation];
-  const openApiPath = config.openApiPaths?.[operation] || operationPath(config, operation);
-  await ensureOpenApiOperation(openApiPath, method);
+  operationPath(config, operation);
 }
 
 function interpolatePath(path: string, data: Record<string, unknown> = {}, id?: Identifier): string {

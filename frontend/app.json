@@ -14,6 +14,8 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
+      "supportsTablet": false,
+      "requireFullScreen": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "ЛЕОГИД использует геопозицию, чтобы предложить актуальные зоопарки рядом с вами.",
         "ITSAppUsesNonExemptEncryption": false
@@ -57,7 +59,13 @@
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "@sentry/react-native",
+        {
+          "url": "https://sentry.io/"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

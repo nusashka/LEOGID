@@ -8,10 +8,8 @@ import PhotoLibraryIcon from '@mui/icons-material/PhotoLibrary';
 import QuizIcon from '@mui/icons-material/Quiz';
 import StorefrontIcon from '@mui/icons-material/Storefront';
 import TagIcon from '@mui/icons-material/Tag';
-import { OpenApiAdmin, openApiDataProvider } from '@api-platform/admin';
 import type { ThemeOptions } from '@mui/material/styles';
-import { Notification, Resource } from 'react-admin';
-import { API_URL, OPENAPI_URL } from './config';
+import { Admin, Notification, Resource } from 'react-admin';
 import { Dashboard } from './components/Dashboard';
 import { AppLayout } from './components/Layout';
 import { LoginPage } from './components/LoginPage';
@@ -100,22 +98,14 @@ const theme: ThemeOptions = {
   },
 };
 
-const dataProvider = openApiDataProvider({
-  entrypoint: API_URL,
-  docEntrypoint: OPENAPI_URL,
-  dataProvider: leogidDataProvider,
-});
-
 function AdminNotification() {
   return <Notification autoHideDuration={10000} />;
 }
 
 export default function App() {
   return (
-    <OpenApiAdmin
-      entrypoint={API_URL}
-      docEntrypoint={OPENAPI_URL}
-      dataProvider={dataProvider}
+    <Admin
+      dataProvider={leogidDataProvider}
       authProvider={authProvider}
       i18nProvider={i18nProvider}
       dashboard={Dashboard}
@@ -265,6 +255,6 @@ export default function App() {
         recordRepresentation="name"
         options={{ label: 'Дома' }}
       />
-    </OpenApiAdmin>
+    </Admin>
   );
 }

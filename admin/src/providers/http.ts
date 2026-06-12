@@ -376,13 +376,3 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw error;
   }
 }
-
-export async function fetchPublicJson<T>(url: string): Promise<T> {
-  const { response, body } = await fetchWithLog(url);
-
-  if (!response.ok) {
-    throw createError(response.status, body);
-  }
-
-  return body as T;
-}
