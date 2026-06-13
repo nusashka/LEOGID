@@ -58,7 +58,7 @@ export default function WelcomeScreen() {
         loadAgeCategories();
     }, [loadAgeCategories]);
 
-    const player = useVideoPlayer(require('../assets/video/welcome.mov'), p => {
+    const player = useVideoPlayer(require('../assets/video/welcome.mp4'), p => {
         p.loop = true;
         p.muted = true;
         p.play();
