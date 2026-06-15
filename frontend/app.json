@@ -18,6 +18,12 @@
       "requireFullScreen": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "ЛЕОГИД использует геопозицию, чтобы предложить актуальные зоопарки рядом с вами.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        },
+        "UIDeviceFamily": [
+          1
+        ],
         "ITSAppUsesNonExemptEncryption": false
       },
       "bundleIdentifier": "pro.qeep.leogid"
