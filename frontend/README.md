@@ -27,6 +27,24 @@ npm run start
 - установить приложение Expo Go
 - отсканировать QR-код, который появится после запуска dev-сервера
 
+## Подключение к backend
+
+Приложение читает адрес API из `EXPO_PUBLIC_API_URL`.
+
+Для локальной разработки создай `frontend/.env` или `frontend/.env.local`:
+
+```env
+EXPO_PUBLIC_API_URL=...
+```
+
+Для EAS Build локальные `.env` не являются надежным источником конфигурации: если файл не отправляется в удаленную сборку, переменных там не будет. Production-профиль в `eas.json` привязан к EAS environment `production`, поэтому значение нужно добавить в EAS:
+
+```bash
+npx eas env:create --name EXPO_PUBLIC_API_URL --value https://api.example.com --environment production --visibility plaintext
+```
+
+`EXPO_PUBLIC_*` значения попадают в клиентский bundle, поэтому не клади туда секреты, приватные токены или пароли. Для backend нужен публично доступный HTTPS-адрес, локальный `192.168.*` подойдет только для запуска на устройствах в той же сети.
+
 ## Структура проекта
 - `app/` — маршруты/экраны (Expo Router)
 - `components/` — переиспользуемые компоненты UI
