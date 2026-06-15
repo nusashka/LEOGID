@@ -1,6 +1,6 @@
 import { getToken, getRefreshToken, getSessionId, saveAuthData, logoutOnUnauthorized } from '@/api/auth';
 import { API_URL } from '@/constants/Config';
-import { logApiRequest, logApiResponse } from '@/api/requestLogger';
+import { logApiError, logApiRequest, logApiResponse } from '@/api/requestLogger';
 
 let isRefreshing = false;
 let failedQueue: Array<{
@@ -57,16 +57,22 @@ async function refreshAccessToken(): Promise<string> {
 
   const endpoint = `/sessions/${sessionId}`;
   logApiRequest('PUT', endpoint);
-  const response = await fetch(`${API_URL}${endpoint}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${refreshToken}`,
-    },
-    body: JSON.stringify({
-      refresh_token: refreshToken,
-    }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${endpoint}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${refreshToken}`,
+      },
+      body: JSON.stringify({
+        refresh_token: refreshToken,
+      }),
+    });
+  } catch (error) {
+    logApiError('PUT', endpoint, error);
+    throw error;
+  }
   logApiResponse('PUT', endpoint, response.status);
 
   if (!response.ok) {
@@ -100,10 +106,16 @@ export async function apiRequest<T = any>(
     };
 
     logApiRequest(method, endpoint);
-    const response = await fetch(`${API_URL}${endpoint}`, {
-      ...fetchOptions,
-      headers,
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}${endpoint}`, {
+        ...fetchOptions,
+        headers,
+      });
+    } catch (error) {
+      logApiError(method, endpoint, error);
+      throw error;
+    }
     logApiResponse(method, endpoint, response.status);
 
     if (response.status === 401 && !skipAuth) {
@@ -124,10 +136,16 @@ export async function apiRequest<T = any>(
         };
 
         logApiRequest(method, `${endpoint} (retry)`);
-        const retryResponse = await fetch(`${API_URL}${endpoint}`, {
-          ...fetchOptions,
-          headers: retryHeaders,
-        });
+        let retryResponse: Response;
+        try {
+          retryResponse = await fetch(`${API_URL}${endpoint}`, {
+            ...fetchOptions,
+            headers: retryHeaders,
+          });
+        } catch (error) {
+          logApiError(method, `${endpoint} (retry)`, error);
+          throw error;
+        }
         logApiResponse(method, `${endpoint} (retry)`, retryResponse.status);
 
         if (!retryResponse.ok) {

@@ -13,3 +13,9 @@ export function logApiResponse(method: string, endpoint: string, status: number)
   const path = endpoint.startsWith(API_URL) ? endpoint.slice(API_URL.length) : endpoint;
   console.log(`[API] ${method.toUpperCase()} ${maskSensitiveQuery(path)} -> ${status}`);
 }
+
+export function logApiError(method: string, endpoint: string, error: unknown) {
+  const path = endpoint.startsWith(API_URL) ? endpoint.slice(API_URL.length) : endpoint;
+  const message = error instanceof Error ? error.message : String(error);
+  console.log(`[API] ${method.toUpperCase()} ${maskSensitiveQuery(path)} -> NETWORK_ERROR: ${message}`);
+}
