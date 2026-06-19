@@ -1,6 +1,7 @@
 name: Android EAS Build and Submit
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
