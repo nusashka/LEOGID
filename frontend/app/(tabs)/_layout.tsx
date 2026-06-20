@@ -1,7 +1,8 @@
 import React from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
-import { Platform } from 'react-native';
+import { Platform, Text } from 'react-native';
 import type { NativeTabOptions } from 'expo-router/unstable-native-tabs';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
@@ -20,7 +21,38 @@ interface TabIconProps {
 
 const TAB_ICON_COLOR = '#3e4852';
 const TAB_ICON_SIZE = 24;
+const ANDROID_TAB_LABEL_MARGIN_TOP = -4;
 const tabIconSourceCache = new Map<string, ReturnType<typeof Ionicons.getImageSource>>();
+
+const TAB_ITEMS: TabIconProps[] = [
+  {
+    title: 'Животные',
+    sf: 'pawprint',
+    name: 'paw-outline',
+  },
+  {
+    title: 'Зоопарки',
+    sf: 'map',
+    name: 'map-outline',
+  },
+  {
+    title: 'Профиль',
+    sf: 'person.crop.circle',
+    name: 'person-circle-outline',
+  },
+  {
+    title: 'Избранное',
+    sf: 'heart',
+    name: 'heart-outline',
+  },
+  {
+    title: 'Викторины',
+    sf: 'questionmark.circle',
+    name: 'help-circle-outline',
+  },
+];
+
+const TAB_ROUTES = ['index', 'zoos', 'two', 'favorites', 'quiz'] as const;
 
 function getTabIconSource(
   name: React.ComponentProps<typeof Ionicons>['name'],
@@ -55,6 +87,21 @@ function getTabOptions({ title, sf, name, selectedName = name }: TabIconProps): 
   };
 }
 
+function renderAndroidTabLabel(title: string) {
+  return ({ focused, color }: { focused: boolean; color: string }) => (
+    <Text
+      style={{
+        color,
+        fontFamily: focused ? 'SNPro-SemiBold' : 'SNPro-Medium',
+        fontSize: 11,
+        marginTop: ANDROID_TAB_LABEL_MARGIN_TOP,
+      }}
+    >
+      {title}
+    </Text>
+  );
+}
+
 export default function TabLayout() {
   const { hideLoading } = useLoading();
   const { stop: stopAudioPlayer } = useAudioPlayer();
@@ -72,6 +119,47 @@ export default function TabLayout() {
       stopAudioPlayer();
     };
   }, [stopAudioPlayer]);
+
+  if (Platform.OS === 'android') {
+    return (
+      <>
+        <Tabs
+          screenOptions={{
+            headerShown: false,
+            tabBarActiveTintColor: Colors.light.tint,
+            tabBarInactiveTintColor: TAB_ICON_COLOR,
+            tabBarLabelPosition: 'below-icon',
+            tabBarStyle: {
+              backgroundColor: '#ffffff',
+            },
+          }}
+        >
+          {TAB_ROUTES.map((routeName, index) => {
+            const item = TAB_ITEMS[index];
+
+            return (
+              <Tabs.Screen
+                key={routeName}
+                name={routeName}
+                options={{
+                  title: item.title,
+                  tabBarLabel: renderAndroidTabLabel(item.title),
+                  tabBarIcon: ({ color, focused, size }) => (
+                    <Ionicons
+                      name={focused ? item.selectedName ?? item.name : item.name}
+                      size={size}
+                      color={color}
+                    />
+                  ),
+                }}
+              />
+            );
+          })}
+        </Tabs>
+        <GlobalAudioPlayer />
+      </>
+    );
+  }
 
   return (
     <>
@@ -95,48 +183,27 @@ export default function TabLayout() {
         shadowColor={Platform.OS === 'ios' ? 'rgba(0,0,0,0.08)' : undefined}
         minimizeBehavior={Platform.OS === 'ios' ? 'never' : undefined}
         disableTransparentOnScrollEdge
-        disableIndicator={Platform.OS === 'android'}
         labelVisibilityMode="labeled"
       >
         <NativeTabs.Trigger
           name="index"
-          options={getTabOptions({
-            title: 'Животные',
-            sf: 'pawprint',
-            name: 'paw-outline',
-          })}
+          options={getTabOptions(TAB_ITEMS[0])}
         />
         <NativeTabs.Trigger
           name="zoos"
-          options={getTabOptions({
-            title: 'Зоопарки',
-            sf: 'map',
-            name: 'map-outline',
-          })}
+          options={getTabOptions(TAB_ITEMS[1])}
         />
         <NativeTabs.Trigger
           name="two"
-          options={getTabOptions({
-            title: 'Профиль',
-            sf: 'person.crop.circle',
-            name: 'person-circle-outline',
-          })}
+          options={getTabOptions(TAB_ITEMS[2])}
         />
         <NativeTabs.Trigger
           name="favorites"
-          options={getTabOptions({
-            title: 'Избранное',
-            sf: 'heart',
-            name: 'heart-outline',
-          })}
+          options={getTabOptions(TAB_ITEMS[3])}
         />
         <NativeTabs.Trigger
           name="quiz"
-          options={getTabOptions({
-            title: 'Викторины',
-            sf: 'questionmark.circle',
-            name: 'help-circle-outline',
-          })}
+          options={getTabOptions(TAB_ITEMS[4])}
         />
       </NativeTabs>
       <GlobalAudioPlayer />
