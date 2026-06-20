@@ -24,15 +24,15 @@ from src.description.router import router as description_router
 from src.characteristic.router import router as characteristic_router
 
 
+API_PREFIX = "/api"
+
 app = FastAPI(
-	title='LEOGID', 
-	root_path='/api', 
-	docs_url=None, 
-	redoc_url=None, 
+	title='LEOGID',
+	docs_url=None,
+	redoc_url=None,
 	openapi_url=None,
-	servers=[{"url": "/api"}],
-	root_path_in_servers=False
-       )
+	servers=[{"url": API_PREFIX}],
+)
 docs_security = HTTPBasic()
 PORT = 9000
 HOST = "0.0.0.0"
@@ -84,7 +84,7 @@ def require_docs_auth(credentials: HTTPBasicCredentials = Depends(docs_security)
 @app.get("/docs", include_in_schema=False)
 async def protected_docs(_: None = Depends(require_docs_auth)):
     return get_swagger_ui_html(
-        openapi_url=f"{app.root_path}/openapi.json",
+        openapi_url=f"{API_PREFIX}/openapi.json",
         title=f"{app.title} - Swagger UI",
     )
 
