@@ -488,8 +488,10 @@ def _quiz_questions(animal: Animal, kind_name: str, age_idx: int, question_type_
 def _audio_filepath(slug: str) -> str:
     mp3_name = f"{slug}_guide.mp3"
     if (settings.AUDIO_FILES_PATH / mp3_name).exists():
-        return mp3_name
-    return f"{slug}_guide.wav"
+        filename = mp3_name
+    else:
+        filename = f"{slug}_guide.wav"
+    return f"uploads/{settings.AUDIO_FILES_DIR}/{filename}"
 
 
 async def seed_entities() -> None:
@@ -576,10 +578,10 @@ async def seed_entities() -> None:
                 "house_id": _pick(house_rows, i),
                 "latitude": spec["lat"],
                 "longitude": spec["lon"],
-                "icon_filepath": f"zoo_{spec['slug']}.png",
+                "icon_filepath": f"uploads/{settings.ZOO_ICONS_DIR}/zoo_{spec['slug']}.png",
                 "gallery": [
-                    f"zoo_{spec['slug']}_gallery_1.png",
-                    f"zoo_{spec['slug']}_gallery_2.png",
+                    f"uploads/{settings.PHOTOS_STORAGE_DIR}/zoo_{spec['slug']}_gallery_1.png",
+                    f"uploads/{settings.PHOTOS_STORAGE_DIR}/zoo_{spec['slug']}_gallery_2.png",
                 ],
             }
 
@@ -670,7 +672,7 @@ async def seed_entities() -> None:
             sample = {
                 "name": name,
                 "unit": unit,
-                "icon_filepath": icon,
+                "icon_filepath": f"uploads/{settings.CHARACTERISTIC_ICONS_DIR}/{icon}",
                 "zoo_id": None,
             }
 
@@ -706,7 +708,7 @@ async def seed_entities() -> None:
                     "kind_id": kind_ids_by_name.get(kind_name, _pick(kind_ids, global_idx)),
                     "description_short": f"{animal_name} - {kind_name.lower()}: {spec['short']}.",
                     "zoo_id": zoo.id,
-                    "icon_filepath": f"animal_{spec['slug']}.png",
+                    "icon_filepath": f"uploads/{settings.ANIMAL_ICONS_DIR}/animal_{spec['slug']}.png",
                 }
 
                 obj, created = await _get_or_create(
@@ -808,7 +810,7 @@ async def seed_entities() -> None:
                         f"Три вопроса про {animal.name}: внешний вид, среда обитания и питание. "
                         f"Уровень: {AGE_COPY.get(age_idx, AGE_COPY[3])['label']}."
                     ),
-                    "icon_filepath": f"quiz_{spec['slug']}.png",
+                    "icon_filepath": f"uploads/{settings.QUIZ_ICONS_DIR}/quiz_{spec['slug']}.png",
                     "age_category_id": age_id,
                     "animal_id": animal.id,
                     "total_questions": 3,

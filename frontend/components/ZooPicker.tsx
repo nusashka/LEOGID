@@ -20,9 +20,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 
 import { apiRequest } from '@/api/apiClient';
+import { getUploadUrl } from '@/api/media';
 import { TabAppBar } from '@/components/TabAppBar';
 import Colors from '@/constants/Colors';
-import { API_URL } from '@/constants/Config';
 import { useFavorites } from '@/context/FavoritesContext';
 import { useZooSelection } from '@/context/ZooSelectionContext';
 import type { Classifier, Zoo } from '@/types/animal';
@@ -293,15 +293,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
   }, [cities, selectedCityId]);
 
   const getZooIconUrl = (zoo: Zoo) => {
-    if (zoo.icon_url) {
-      return zoo.icon_url.startsWith('http') ? zoo.icon_url : `${API_URL}/${zoo.icon_url}`;
-    }
-
-    if (!zoo.icon_filepath) {
-      return null;
-    }
-
-    return `${API_URL}/uploads/zoo_icons/${zoo.icon_filepath}`;
+    return getUploadUrl(zoo.icon_url || zoo.icon_filepath, 'zoo_icons');
   };
 
   const handlePressZoo = (zoo: Zoo) => {

@@ -2,6 +2,7 @@ from sqlalchemy import ForeignKey, Index, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.database import Base, int_pk
 from src.config import settings
+from src.media_paths import stored_upload_path
 from src.classifiers.models import AgeCategory
 
 
@@ -28,7 +29,7 @@ class Characteristic(Base):
     @property
     def icon_url(self):
         if self.icon_filepath:
-            return f"{settings.CHARACTERISTIC_ICONS_PATH}/{self.icon_filepath}"
+            return stored_upload_path(settings.CHARACTERISTIC_ICONS_DIR, self.icon_filepath)
         return None
 
     __table_args__ = (

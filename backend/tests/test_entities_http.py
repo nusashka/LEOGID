@@ -129,7 +129,7 @@ async def test_zoo_endpoints_over_http(client, db):
         files={"icon": image_file("zoo.png")},
     )
     assert upload_icon_response.status_code == 200
-    assert upload_icon_response.json()["icon_filepath"] is not None
+    assert upload_icon_response.json()["icon_filepath"].startswith("uploads/zoo_icons/")
 
     delete_icon_response = await client.delete(f"/zoo/{zoo_id}/icon")
     assert delete_icon_response.status_code == 200
@@ -291,6 +291,7 @@ async def test_animal_description_audio_photo_and_favorites_over_http(client, db
         files={"icon": image_file("animal.png")},
     )
     assert animal_icon_response.status_code == 200
+    assert animal_icon_response.json()["icon_filepath"].startswith("uploads/animal_icons/")
 
     animal_delete_icon_response = await client.delete(f"/animals/{animal_id}/icon")
     assert animal_delete_icon_response.status_code == 200
@@ -368,9 +369,15 @@ async def test_animal_description_audio_photo_and_favorites_over_http(client, db
         files={"audio_file": audio_file()},
     )
     assert audio_upload_response.status_code == 200
+    audio_filepath = audio_upload_response.json()["audio_filepath"]
+    assert audio_filepath.startswith("uploads/audio/audio_")
+    assert audio_filepath.endswith(".mp3")
 
     stream_audio_response = await client.get(f"/audio/{audio_id}/stream")
     assert stream_audio_response.status_code == 200
+
+    uploaded_audio_response = await client.get(f"/audio/{audio_id}")
+    assert uploaded_audio_response.json()["audio_filepath"] == audio_filepath
 
     photo_create_response = await client.post(
         "/photos/",
@@ -382,6 +389,7 @@ async def test_animal_description_audio_photo_and_favorites_over_http(client, db
         files={"file": image_file("photo.png")},
     )
     assert photo_create_response.status_code == 200
+    assert photo_create_response.json()["file_path"].startswith("uploads/photos/animal/")
     photo_id = photo_create_response.json()["id"]
 
     photo_list_response = await client.get(
@@ -395,7 +403,7 @@ async def test_animal_description_audio_photo_and_favorites_over_http(client, db
     assert photo_by_id_response.status_code == 200
 
     static_photo_response = await client.get(
-        uploads_path("photos", photo_create_response.json()["file_path"])
+        f"/{photo_create_response.json()['file_path']}"
     )
     assert static_photo_response.status_code == 200
 

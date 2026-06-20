@@ -10,11 +10,18 @@ from src.characteristic.schemas import (
     UpdateCharacteristic,
 )
 from src.config import settings
+from src.media_paths import media_disk_path, media_filename, stored_upload_path
 from src.zoo.dao import ZooDAO
 from fastapi import UploadFile
 
 
 class CharacteristicLogic(CharacteristicDAO):
+    MEDIA_DIR = settings.CHARACTERISTIC_ICONS_DIR
+
+    @classmethod
+    def _icon_disk_path(cls, filepath: str):
+        return media_disk_path(settings.CHARACTERISTIC_ICONS_PATH, cls.MEDIA_DIR, filepath)
+
     @classmethod
     async def _save_icon_file(cls, icon: UploadFile, characteristic_id: int = None) -> str:
         if not icon.content_type or not icon.content_type.startswith("image/"):
@@ -29,7 +36,7 @@ class CharacteristicLogic(CharacteristicDAO):
         else:
             icon_filepath = f"temp_{uuid.uuid4().hex}.{ext}"
 
-        file_path = settings.CHARACTERISTIC_ICONS_PATH / icon_filepath
+        file_path = cls._icon_disk_path(icon_filepath)
         try:
             with open(file_path, "wb") as buffer:
                 shutil.copyfileobj(icon.file, buffer)
@@ -41,13 +48,13 @@ class CharacteristicLogic(CharacteristicDAO):
         finally:
             await icon.close()
 
-        return icon_filepath
+        return stored_upload_path(cls.MEDIA_DIR, icon_filepath)
 
     @classmethod
     async def _delete_icon_file(cls, icon_filepath: str | None):
         if not icon_filepath:
             return
-        file_path = settings.CHARACTERISTIC_ICONS_PATH / icon_filepath
+        file_path = cls._icon_disk_path(icon_filepath)
         if file_path.exists():
             try:
                 file_path.unlink()
@@ -97,10 +104,12 @@ class CharacteristicLogic(CharacteristicDAO):
         try:
             new_characteristic = await cls.add(**payload)
 
-            if icon_filepath and icon_filepath.startswith("temp_"):
-                old_path = settings.CHARACTERISTIC_ICONS_PATH / icon_filepath
-                new_filepath = f"characteristic_{new_characteristic.id}_{icon_filepath[5:]}"
-                new_path = settings.CHARACTERISTIC_ICONS_PATH / new_filepath
+            icon_filename = media_filename(icon_filepath, cls.MEDIA_DIR) if icon_filepath else None
+            if icon_filename and icon_filename.startswith("temp_"):
+                old_path = cls._icon_disk_path(icon_filepath)
+                new_filename = f"characteristic_{new_characteristic.id}_{icon_filename[5:]}"
+                new_filepath = stored_upload_path(cls.MEDIA_DIR, new_filename)
+                new_path = cls._icon_disk_path(new_filepath)
 
                 if old_path.exists():
                     old_path.rename(new_path)

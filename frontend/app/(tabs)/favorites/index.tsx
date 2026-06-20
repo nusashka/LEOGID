@@ -11,7 +11,7 @@ import {
 import { Swipeable } from 'react-native-gesture-handler';
 import { Text, View } from '@/components/Themed';
 import { useFavorites } from '@/context/FavoritesContext';
-import { API_URL } from '@/constants/Config';
+import { getUploadUrl } from '@/api/media';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { TabAppBar } from '@/components/TabAppBar';
@@ -34,15 +34,7 @@ const getZooGroup = (animal: Animal) => {
 };
 
 const getZooIconUrl = (zoo: Zoo) => {
-  if (zoo.icon_url) {
-    return zoo.icon_url.startsWith('http') ? zoo.icon_url : `${API_URL}/${zoo.icon_url}`;
-  }
-
-  if (!zoo.icon_filepath) {
-    return null;
-  }
-
-  return `${API_URL}/uploads/zoo_icons/${zoo.icon_filepath}`;
+  return getUploadUrl(zoo.icon_url || zoo.icon_filepath, 'zoo_icons');
 };
 
 const getZooAddress = (zoo: Zoo) => {
@@ -136,7 +128,7 @@ const SwipeableFavoriteItem = ({
             <View style={styles.favoriteRow}>
               {animal.icon_filepath ? (
                 <Image
-                  source={{ uri: `${API_URL}/uploads/animal_icons/${animal.icon_filepath}` }}
+                  source={{ uri: getUploadUrl(animal.icon_filepath, 'animal_icons')! }}
                   style={styles.favoriteIcon}
                 />
               ) : (

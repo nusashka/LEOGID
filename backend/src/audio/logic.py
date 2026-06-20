@@ -1,6 +1,7 @@
 import os
 import uuid
-from typing import Optional, List
+from pathlib import PurePosixPath
+from typing import Optional
 from fastapi import UploadFile, HTTPException, status
 
 from src.audio.dao import AudioDAO
@@ -10,6 +11,24 @@ from src.config import settings
 
 
 class AudioLogic(AudioDAO):
+    @staticmethod
+    def _stored_audio_path(filename: str) -> str:
+        """Публичный относительный путь, который сохраняется в БД."""
+        return f"uploads/{settings.AUDIO_FILES_DIR}/{filename}"
+
+    @staticmethod
+    def _audio_filename(filepath: str) -> str:
+        """Извлечь имя файла из нового или legacy-формата пути."""
+        normalized = filepath.strip().replace("\\", "/").split("?", 1)[0].split("#", 1)[0]
+        filename = PurePosixPath(normalized).name
+        if not filename or filename in {".", ".."}:
+            raise ValueError("Invalid audio filepath")
+        return filename
+
+    @classmethod
+    def _audio_disk_path(cls, filepath: str):
+        return settings.AUDIO_FILES_PATH / cls._audio_filename(filepath)
+
     @classmethod
     async def get_audio(cls, audio_id: int) -> None | GetAudio:
         """Получить аудио по ID"""
@@ -166,15 +185,14 @@ class AudioLogic(AudioDAO):
                 detail="Audio file not found"
             )
         
-        # audio_filepath - это только имя файла, добавляем полный путь
-        file_path = os.path.join(settings.AUDIO_FILES_PATH, audio.audio_filepath)
-        if not os.path.exists(file_path):
+        file_path = cls._audio_disk_path(audio.audio_filepath)
+        if not file_path.exists():
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Audio file not found on disk"
             )
         
-        return file_path
+        return str(file_path)
     
     @staticmethod
     async def _save_audio_file(audio_id: int, file: UploadFile) -> str:
@@ -195,14 +213,14 @@ class AudioLogic(AudioDAO):
                 detail=f"Failed to save file: {str(e)}"
             )
         
-        return unique_filename
+        return AudioLogic._stored_audio_path(unique_filename)
     
     @staticmethod
     async def _delete_audio_file(filepath: str):
         """Удалить аудиофайл"""
-        full_path = os.path.join(settings.AUDIO_FILES_PATH, filepath)
-        if os.path.exists(full_path):
-            os.remove(full_path)
+        full_path = AudioLogic._audio_disk_path(filepath)
+        if full_path.exists():
+            full_path.unlink()
             
     @classmethod
     async def get_suitable_audio(cls, age_category_id: int, animal_id: int):

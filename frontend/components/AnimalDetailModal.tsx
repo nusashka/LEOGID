@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { AudioGuide, fetchAnimalAudioGuides } from '@/api/audio';
+import { getUploadUrl } from '@/api/media';
 import { fetchAnimalCharacteristics, AnimalCharacteristicValue } from '@/api/characteristics';
 import { fetchAnimalDescription } from '@/api/description';
 import { fetchObjectPhotos, getObjectPhotoUrl, ObjectPhoto } from '@/api/photos';
@@ -88,8 +89,7 @@ const getNearestSnapPoint = (value: number, snapPoints: number[]) => {
 };
 
 const getAnimalIconUrl = (filename: string | null) => {
-  if (!filename) return null;
-  return `${API_URL}/uploads/animal_icons/${filename}`;
+  return getUploadUrl(filename, 'animal_icons');
 };
 
 const encodeAssetPath = (path: string) =>

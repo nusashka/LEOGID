@@ -3,6 +3,7 @@ from sqlalchemy.orm import relationship, Mapped, mapped_column
 from src.database import Base, int_pk
 from src.classifiers.models import City, Street, House
 from src.config import settings
+from src.media_paths import stored_upload_path
 from src.favorites.model import user_favorite_zooes
 
 
@@ -37,12 +38,12 @@ class Zoo(Base):
     def icon_url(self):
         # Удобное свойство, которое вернет полный URL до иконки
         if self.icon_filepath:
-            return f"{settings.ZOO_ICONS_PATH}/{self.icon_filepath}"
+            return stored_upload_path(settings.ZOO_ICONS_DIR, self.icon_filepath)
         return None
     
     @property
     def gallery_urls(self):
         # Все URL фото галереи
         if self.gallery:
-            return [f"{settings.PHOTOS_STORAGE_PATH}/{fp}" for fp in self.gallery]
+            return [stored_upload_path(settings.PHOTOS_STORAGE_DIR, fp) for fp in self.gallery]
         return []

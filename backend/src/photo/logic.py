@@ -5,6 +5,7 @@ import shutil
 import uuid
 from src.database import with_session
 from src.config import settings
+from src.media_paths import media_disk_path, stored_upload_path
 from src.photo.dao import PhotoDAO
 
 
@@ -65,14 +66,18 @@ class PhotoLogic(PhotoDAO):
         finally:
             await file.close()
         
-        return f"{content_type}/{filename}"
+        return stored_upload_path(settings.PHOTOS_STORAGE_DIR, f"{content_type}/{filename}")
     
     @classmethod
     async def _delete_file(cls, file_path: str):
         if not file_path:
             return
         
-        full_path = settings.PHOTOS_STORAGE_PATH / file_path
+        full_path = media_disk_path(
+            settings.PHOTOS_STORAGE_PATH,
+            settings.PHOTOS_STORAGE_DIR,
+            file_path,
+        )
         if full_path.exists():
             try:
                 if full_path.is_file():

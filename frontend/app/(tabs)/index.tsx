@@ -15,7 +15,7 @@ import {
 
 import { Text, View } from '@/components/Themed';
 import { apiRequest } from '@/api/apiClient';
-import { API_URL } from '@/constants/Config';
+import { getUploadUrl } from '@/api/media';
 import { useFavorites } from '@/context/FavoritesContext';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { isAuthenticated } from '@/api/auth';
@@ -169,8 +169,7 @@ export default function AnimalsScreen() {
   }, [zooAnimals, selectedKindId]);
 
   const getAnimalIconUrl = (filename: string | null) => {
-    if (!filename) return null;
-    return `${API_URL}/uploads/animal_icons/${filename}`;
+    return getUploadUrl(filename, 'animal_icons');
   };
 
   const openAnimalDetails = (animal: Animal) => {

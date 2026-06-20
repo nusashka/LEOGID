@@ -8,11 +8,27 @@ from src.zoo.dao import ZooDAO
 from src.zoo.schemas import AddZoo, UpdateZoo
 from src.classifiers.models import City, Street, House
 from src.config import settings
+from src.media_paths import media_disk_path, media_filename, stored_upload_path
 from src.user.logic import UserLogic
 from src.user.auth import create_token, set_token
 
 
 class ZooLogic(ZooDAO):
+    MEDIA_DIR = settings.ZOO_ICONS_DIR
+    GALLERY_MEDIA_DIR = settings.PHOTOS_STORAGE_DIR
+
+    @classmethod
+    def _icon_disk_path(cls, filepath: str):
+        return media_disk_path(settings.ZOO_ICONS_PATH, cls.MEDIA_DIR, filepath)
+
+    @classmethod
+    def _gallery_disk_path(cls, filepath: str):
+        return media_disk_path(
+            settings.PHOTOS_STORAGE_PATH,
+            cls.GALLERY_MEDIA_DIR,
+            filepath,
+        )
+
     @classmethod
     async def _save_icon_file(cls, icon: UploadFile, zoo_id: int = None) -> str:
         if not icon.content_type.startswith("image/"):
@@ -27,7 +43,7 @@ class ZooLogic(ZooDAO):
         else:
             icon_filepath = f"temp_{uuid.uuid4().hex}.{ext}"
         
-        file_path = settings.ZOO_ICONS_PATH / icon_filepath
+        file_path = cls._icon_disk_path(icon_filepath)
         try:
             with open(file_path, "wb") as buffer:
                 shutil.copyfileobj(icon.file, buffer)
@@ -39,7 +55,34 @@ class ZooLogic(ZooDAO):
         finally:
             await icon.close()
         
-        return icon_filepath
+        return stored_upload_path(cls.MEDIA_DIR, icon_filepath)
+
+    @classmethod
+    async def _save_gallery_file(cls, photo: UploadFile, zoo_id: int | None = None) -> str:
+        if not photo.content_type or not photo.content_type.startswith("image/"):
+            raise HTTPException(status_code=400, detail="Файл должен быть изображением")
+
+        ext = photo.filename.split(".")[-1] if photo.filename and "." in photo.filename else "png"
+        filename = f"zoo_gallery_{zoo_id or 'temp'}_{uuid.uuid4().hex}.{ext}"
+        file_path = cls._gallery_disk_path(filename)
+        try:
+            with open(file_path, "wb") as buffer:
+                shutil.copyfileobj(photo.file, buffer)
+        finally:
+            await photo.close()
+        return stored_upload_path(cls.GALLERY_MEDIA_DIR, filename)
+
+    @classmethod
+    async def _delete_gallery_file(cls, filepath: str | None):
+        if not filepath:
+            return
+        file_path = (
+            cls._icon_disk_path(filepath)
+            if f"uploads/{cls.MEDIA_DIR}/" in filepath.replace("\\", "/")
+            else cls._gallery_disk_path(filepath)
+        )
+        if file_path.exists():
+            file_path.unlink()
     
     def calculate_distance(
         lat1: float,
@@ -69,7 +112,7 @@ class ZooLogic(ZooDAO):
         if not icon_filepath:
             return
         
-        file_path = settings.ZOO_ICONS_PATH / icon_filepath
+        file_path = cls._icon_disk_path(icon_filepath)
         if file_path.exists():
             try:
                 file_path.unlink()
@@ -101,7 +144,7 @@ class ZooLogic(ZooDAO):
         gallery = []
         if gallery_photos:
             for photo in gallery_photos:
-                path = await cls._save_icon_file(photo)
+                path = await cls._save_gallery_file(photo)
                 gallery.append(path)
             zoo_dict['gallery'] = gallery
             
@@ -116,10 +159,12 @@ class ZooLogic(ZooDAO):
             await session.flush()
             
             # Если иконка была сохранена с временным именем, переименовываем
-            if icon_filepath and icon_filepath.startswith("temp_"):
-                old_path = settings.ZOO_ICONS_PATH / icon_filepath
-                new_filepath = f"zoo_{new_zoo.id}_{icon_filepath[5:]}"
-                new_path = settings.ZOO_ICONS_PATH / new_filepath
+            icon_filename = media_filename(icon_filepath, cls.MEDIA_DIR) if icon_filepath else None
+            if icon_filename and icon_filename.startswith("temp_"):
+                old_path = cls._icon_disk_path(icon_filepath)
+                new_filename = f"zoo_{new_zoo.id}_{icon_filename[5:]}"
+                new_filepath = stored_upload_path(cls.MEDIA_DIR, new_filename)
+                new_path = cls._icon_disk_path(new_filepath)
                 
                 if old_path.exists():
                     old_path.rename(new_path)
@@ -189,16 +234,16 @@ class ZooLogic(ZooDAO):
         if not gallery_photos:
             if current_zoo.gallery:
                 for path in current_zoo.gallery:
-                    await cls._delete_icon_file(path)
+                    await cls._delete_gallery_file(path)
             values['gallery'] = []
         
         else:
             if current_zoo.gallery:
                 for path in current_zoo.gallery:
-                    await cls._delete_icon_file(path)
+                    await cls._delete_gallery_file(path)
             
             # Сохраняем новую
-            new_gallery = [await cls._save_icon_file(p, zoo_id=id) for p in gallery_photos]
+            new_gallery = [await cls._save_gallery_file(p, zoo_id=id) for p in gallery_photos]
             values['gallery'] = new_gallery
         
         # Обновляем
@@ -236,7 +281,7 @@ class ZooLogic(ZooDAO):
         ext = icon.filename.split(".")[-1] if "." in icon.filename else "png"
         icon_filepath = f"zoo_{id}_{uuid.uuid4().hex}.{ext}"
         
-        file_path = settings.ZOO_ICONS_PATH / icon_filepath
+        file_path = cls._icon_disk_path(icon_filepath)
         try:
             with open(file_path, "wb") as buffer:
                 shutil.copyfileobj(icon.file, buffer)
@@ -250,9 +295,10 @@ class ZooLogic(ZooDAO):
             await cls._delete_icon_file(zoo.icon_filepath)
         
         # Обновляем запись в БД
-        await cls.update(id=id, icon_filepath=icon_filepath)
+        stored_filepath = stored_upload_path(cls.MEDIA_DIR, icon_filepath)
+        await cls.update(id=id, icon_filepath=stored_filepath)
         
-        return f"/uploads/icons/{icon_filepath}"
+        return stored_filepath
     
     @classmethod
     async def delete_icon(cls, id: int):
@@ -277,7 +323,7 @@ class ZooLogic(ZooDAO):
             await cls._delete_icon_file(zoo.icon_filepath)
         if zoo.gallery:
             for path in zoo.gallery:
-                await cls._delete_icon_file(path)
+                await cls._delete_gallery_file(path)
 
     @classmethod
     async def delete_zoo(cls, id: int):

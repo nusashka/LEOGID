@@ -3,6 +3,7 @@ from sqlalchemy.orm import relationship, Mapped, mapped_column
 from datetime import datetime
 from src.database import Base, int_pk
 from src.config import settings
+from src.media_paths import stored_upload_path
 
 
 class Quiz(Base):
@@ -38,7 +39,7 @@ class Quiz(Base):
     def icon_url(self):
         """Полный URL до иконки викторины"""
         if self.icon_filepath:
-            return f"{settings.QUIZ_ICONS_PATH}/{self.icon_filepath}"
+            return stored_upload_path(settings.QUIZ_ICONS_DIR, self.icon_filepath)
         return None
     
     __table_args__ = (

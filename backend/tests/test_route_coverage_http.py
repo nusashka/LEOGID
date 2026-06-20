@@ -418,6 +418,7 @@ async def test_characteristic_routes_and_animal_values(client, db):
         files={"icon": image_file("weight-new.png")},
     )
     assert upload_icon.status_code == 200
+    assert upload_icon.json()["icon_filepath"].startswith("uploads/characteristic_icons/")
     delete_icon = await client.delete(f"/characteristics/{characteristic_id}/icon")
     assert delete_icon.status_code == 200
 

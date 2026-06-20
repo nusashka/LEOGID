@@ -5,6 +5,7 @@ from src.zoo.model import Zoo
 from src.classifiers.models import Kind
 from src.audio.model import Audio
 from src.config import settings
+from src.media_paths import stored_upload_path
 from src.favorites.model  import user_favorite_animals
 
 
@@ -35,7 +36,7 @@ class Animal(Base):
     def icon_url(self):
         # Удобное свойство, которое вернет полный URL до иконки
         if self.icon_filepath:
-            return f"{settings.ANIMAL_ICONS_PATH}/{self.icon_filepath}"
+            return stored_upload_path(settings.ANIMAL_ICONS_DIR, self.icon_filepath)
         return None
     
     __table_args__ = (

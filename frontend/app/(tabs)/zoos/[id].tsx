@@ -17,7 +17,7 @@ import { Text, View } from '@/components/Themed';
 import { apiRequest } from '@/api/apiClient';
 import { fetchObjectPhotos, ObjectPhoto } from '@/api/photos';
 import { PhotoGallery } from '@/components/PhotoGallery';
-import { API_URL } from '@/constants/Config';
+import { getUploadUrl } from '@/api/media';
 import { useFavorites } from '@/context/FavoritesContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -149,13 +149,11 @@ export default function ZooDetailsScreen() {
     };
 
     const getZooIconUrl = (filename: string | null) => {
-        if (!filename) return null;
-        return `${API_URL}/uploads/zoo_icons/${filename}`;
+        return getUploadUrl(filename, 'zoo_icons');
     };
 
     const getAnimalIconUrl = (filename: string | null) => {
-        if (!filename) return null;
-        return `${API_URL}/uploads/animal_icons/${filename}`;
+        return getUploadUrl(filename, 'animal_icons');
     };
 
     const zooFavorite = zoo ? isFavoriteZoo(zoo.id) : false;

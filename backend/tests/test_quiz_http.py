@@ -108,6 +108,7 @@ async def test_quiz_endpoints_over_http(client, db):
         files={"icon": image_file()},
     )
     assert upload_icon_response.status_code == 200
+    assert upload_icon_response.json()["icon_filepath"].startswith("uploads/quiz_icons/")
 
     delete_icon_response = await client.delete(f"/quiz/{quiz_id}/icon")
     assert delete_icon_response.status_code == 200

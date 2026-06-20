@@ -32,13 +32,18 @@ function getAudioFileUrl(audioFilepath: string): string {
     return audioFilepath;
   }
 
-  if (audioFilepath.startsWith('/uploads/')) {
-    return `${API_URL}${audioFilepath}`;
+  const filepath = audioFilepath.replace(/^\/+/, '');
+
+  if (filepath.startsWith('uploads/')) {
+    return `${API_URL}/${filepath
+      .split('/')
+      .map((pathPart) => encodeURIComponent(pathPart))
+      .join('/')}`;
   }
 
-  const normalizedPath = audioFilepath.startsWith('audio/')
-    ? audioFilepath
-    : `audio/${audioFilepath}`;
+  const normalizedPath = filepath.startsWith('audio/')
+    ? filepath
+    : `audio/${filepath}`;
 
   return `${API_URL}/uploads/${normalizedPath
     .split('/')
