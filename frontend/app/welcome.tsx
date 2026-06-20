@@ -58,7 +58,7 @@ export default function WelcomeScreen() {
         loadAgeCategories();
     }, [loadAgeCategories]);
 
-    const player = useVideoPlayer(require('../assets/video/welcome.mov'), p => {
+    const player = useVideoPlayer(require('../assets/video/welcome.mp4'), p => {
         p.loop = true;
         p.muted = true;
         p.play();
@@ -114,6 +114,7 @@ export default function WelcomeScreen() {
             </View>
 
             <View style={styles.videoContainer} />
+
 
             <View style={styles.bottomSection}>
                 <TouchableOpacity

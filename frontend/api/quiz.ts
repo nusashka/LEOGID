@@ -56,6 +56,28 @@ export const fetchQuizzes = async (): Promise<Quiz[]> => {
   return apiRequest<Quiz[]>('/quiz/');
 };
 
+export const fetchAnimalQuizzes = async (
+  animalId: number,
+  ageCategoryId?: number | null
+): Promise<Quiz[]> => {
+  const queryParams = [
+    `animal_id=${encodeURIComponent(animalId)}`,
+    'is_active=true',
+  ];
+
+  if (ageCategoryId != null) {
+    queryParams.push(`age_category_id=${encodeURIComponent(ageCategoryId)}`);
+  }
+
+  const quizzes = await apiRequest<Quiz[]>(`/quiz/?${queryParams.join('&')}`);
+
+  return quizzes.filter((quiz) => (
+    quiz.is_active &&
+    quiz.animal_id === animalId &&
+    (ageCategoryId == null || quiz.age_category_id === ageCategoryId)
+  ));
+};
+
 export const fetchSuitableAnimalQuiz = async (
   animalId: number,
   ageCategoryId: number

@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import AudiotrackIcon from '@mui/icons-material/Audiotrack';
 import CategoryIcon from '@mui/icons-material/Category';
 import DescriptionIcon from '@mui/icons-material/Description';
@@ -11,13 +10,11 @@ import {
   Box,
   Card,
   CardContent,
-  Chip,
   Grid,
   Stack,
   Typography,
 } from '@mui/material';
 import { useGetList } from 'react-admin';
-import { loadOpenApiSchema, OpenApiSchema } from '../providers/openApiSchema';
 
 const tiles = [
   { resource: 'animals', label: 'Животные', icon: PetsIcon },
@@ -68,36 +65,17 @@ function ResourceCount({ resource, label, icon: Icon }: (typeof tiles)[number]) 
 }
 
 export function Dashboard() {
-  const [schema, setSchema] = useState<OpenApiSchema | null>(null);
-  const [schemaError, setSchemaError] = useState<string | null>(null);
-
-  useEffect(() => {
-    loadOpenApiSchema()
-      .then(setSchema)
-      .catch((error) => setSchemaError(error instanceof Error ? error.message : 'OpenAPI недоступен'));
-  }, []);
-
   return (
     <Box sx={{ p: 3 }}>
       <Stack spacing={3}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" gap={2}>
-          <Box>
-            <Typography variant="h4" fontWeight={800}>
-              Админ-панель
-            </Typography>
-            <Typography variant="body1" color="text.secondary">
-              Управление контентом LEOGID
-            </Typography>
-          </Box>
-          <Chip
-            color={schema ? 'success' : schemaError ? 'error' : 'default'}
-            label={
-              schema
-                ? `OpenAPI: ${schema.info?.title || 'API'} ${schema.info?.version || ''}`.trim()
-                : schemaError || 'OpenAPI: проверка'
-            }
-          />
-        </Stack>
+        <Box>
+          <Typography variant="h4" fontWeight={800}>
+            Админ-панель
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            Управление контентом LEOGID
+          </Typography>
+        </Box>
 
         <Grid container spacing={2}>
           {tiles.map((tile) => (

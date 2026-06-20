@@ -14,15 +14,22 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
+      "supportsTablet": false,
+      "requireFullScreen": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "ЛЕОГИД использует геопозицию, чтобы предложить актуальные зоопарки рядом с вами.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        },
+        "UIDeviceFamily": [
+          1
+        ],
         "ITSAppUsesNonExemptEncryption": false
       },
       "bundleIdentifier": "pro.qeep.leogid"
     },
     "android": {
       "package": "pro.qeep.leogid",
-      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -44,6 +51,7 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "./plugins/withHttpNetworkAccess",
       [
         "expo-location",
         {
@@ -57,7 +65,15 @@
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "project": "react-native",
+          "organization": "leogid"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

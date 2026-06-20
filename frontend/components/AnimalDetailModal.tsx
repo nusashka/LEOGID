@@ -13,6 +13,7 @@ import {
   View as NativeView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
@@ -29,12 +30,15 @@ import { AudioGuide, fetchAnimalAudioGuides } from '@/api/audio';
 import { fetchAnimalCharacteristics, AnimalCharacteristicValue } from '@/api/characteristics';
 import { fetchAnimalDescription } from '@/api/description';
 import { fetchObjectPhotos, getObjectPhotoUrl, ObjectPhoto } from '@/api/photos';
+import { fetchAnimalQuizzes } from '@/api/quiz';
+import { fetchCurrentAgeCategoryId } from '@/api/user';
 import { PhotoViewerItem, PhotoViewerOverlay } from '@/components/PhotoViewerModal';
 import { Text } from '@/components/Themed';
 import { API_URL } from '@/constants/Config';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { useFavorites } from '@/context/FavoritesContext';
 import { Animal } from '@/types/animal';
+import type { Quiz } from '@/types/quiz';
 
 interface AnimalDetailContentProps {
   animal: Animal;
@@ -48,6 +52,8 @@ const UI_TEXT = {
   listenAudio: 'Слушать аудиогид',
   characteristics: 'Характеристики',
   characteristicsLoading: 'Загружаем характеристики...',
+  quizzes: 'Викторины',
+  quizzesLoading: 'Загружаем викторины...',
   favoritesError: 'Не удалось обновить избранное',
 };
 
@@ -91,6 +97,74 @@ const encodeAssetPath = (path: string) =>
     .split('/')
     .map((pathPart) => encodeURIComponent(pathPart))
     .join('/');
+
+const getQuizIconUrl = (quiz: Pick<Quiz, 'icon_filepath' | 'icon_url'>) => {
+  const rawIconUrl = quiz.icon_url?.trim();
+
+  if (rawIconUrl) {
+    if (/^https?:\/\//i.test(rawIconUrl)) {
+      return rawIconUrl;
+    }
+
+    const normalizedUrl = rawIconUrl.startsWith('/') ? rawIconUrl : `/${rawIconUrl}`;
+    const uploadsIndex = normalizedUrl.indexOf('/uploads/');
+
+    if (uploadsIndex >= 0) {
+      return `${API_URL}${encodeAssetPath(normalizedUrl.slice(uploadsIndex))}`;
+    }
+
+    const iconsIndex = normalizedUrl.indexOf('/quiz_icons/');
+
+    if (iconsIndex >= 0) {
+      return `${API_URL}/uploads${encodeAssetPath(normalizedUrl.slice(iconsIndex))}`;
+    }
+  }
+
+  const rawFilepath = quiz.icon_filepath?.trim();
+
+  if (!rawFilepath) {
+    return null;
+  }
+
+  if (/^https?:\/\//i.test(rawFilepath)) {
+    return rawFilepath;
+  }
+
+  const filepath = rawFilepath.replace(/^\/+/, '');
+
+  if (filepath.startsWith('uploads/')) {
+    return `${API_URL}/${encodeAssetPath(filepath)}`;
+  }
+
+  if (filepath.startsWith('quiz_icons/')) {
+    return `${API_URL}/uploads/${encodeAssetPath(filepath)}`;
+  }
+
+  return `${API_URL}/uploads/quiz_icons/${encodeAssetPath(filepath)}`;
+};
+
+const getQuizQuestionCountText = (count?: number) => {
+  if (!count || count < 1) {
+    return 'Вопросы скоро появятся';
+  }
+
+  const lastTwoDigits = count % 100;
+  const lastDigit = count % 10;
+
+  if (lastTwoDigits >= 11 && lastTwoDigits <= 14) {
+    return `${count} вопросов`;
+  }
+
+  if (lastDigit === 1) {
+    return `${count} вопрос`;
+  }
+
+  if (lastDigit >= 2 && lastDigit <= 4) {
+    return `${count} вопроса`;
+  }
+
+  return `${count} вопросов`;
+};
 
 const getCharacteristicIconUrl = (
   iconUrl: string | null,
@@ -206,6 +280,7 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
   animal,
   onClose,
 }) => {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const heroScrollRef = useRef<ScrollView>(null);
@@ -243,6 +318,8 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
   const [photos, setPhotos] = useState<ObjectPhoto[]>([]);
   const [characteristics, setCharacteristics] = useState<AnimalCharacteristicValue[]>([]);
   const [characteristicsLoading, setCharacteristicsLoading] = useState(false);
+  const [animalQuizzes, setAnimalQuizzes] = useState<Quiz[]>([]);
+  const [animalQuizzesLoading, setAnimalQuizzesLoading] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [photoViewerVisible, setPhotoViewerVisible] = useState(false);
   const [photoViewerInteractive, setPhotoViewerInteractive] = useState(false);
@@ -265,18 +342,29 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
       setDescriptionLoading(true);
       setAudioGuidesLoading(true);
       setCharacteristicsLoading(true);
+      setAnimalQuizzesLoading(true);
       setFullDescription(null);
       setAudioGuides([]);
       setPhotos([]);
       setCharacteristics([]);
+      setAnimalQuizzes([]);
       setPhotoIndex(0);
 
       try {
-        const [description, guides, animalPhotos, animalCharacteristics] = await Promise.all([
+        const [
+          description,
+          guides,
+          animalPhotos,
+          animalCharacteristics,
+          quizzes,
+        ] = await Promise.all([
           fetchAnimalDescription(animal.id).catch(() => null),
           fetchAnimalAudioGuides(animal.id).catch(() => []),
           fetchObjectPhotos('animal', animal.id).catch(() => []),
           fetchAnimalCharacteristics(animal.id).catch(() => []),
+          fetchCurrentAgeCategoryId()
+            .then((ageCategoryId) => fetchAnimalQuizzes(animal.id, ageCategoryId))
+            .catch(() => []),
         ]);
 
         if (isActive) {
@@ -284,6 +372,7 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
           setAudioGuides(guides.filter((guide) => Boolean(guide.audio_filepath)));
           setPhotos(animalPhotos);
           setCharacteristics(animalCharacteristics);
+          setAnimalQuizzes(quizzes);
         }
       } catch {
         if (isActive) {
@@ -291,12 +380,14 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
           setAudioGuides([]);
           setPhotos([]);
           setCharacteristics([]);
+          setAnimalQuizzes([]);
         }
       } finally {
         if (isActive) {
           setDescriptionLoading(false);
           setAudioGuidesLoading(false);
           setCharacteristicsLoading(false);
+          setAnimalQuizzesLoading(false);
         }
       }
     };
@@ -548,6 +639,13 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
     });
   };
 
+  const handleQuizPress = (quizId: number) => {
+    router.push({
+      pathname: '/quiz/[id]',
+      params: { id: quizId.toString() },
+    });
+  };
+
   const sheetPan = Gesture.Pan()
     .averageTouches(true)
     .onBegin(() => {
@@ -769,6 +867,25 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
                 )}
               </NativeView>
             ) : null}
+
+            {animalQuizzesLoading || animalQuizzes.length > 0 ? (
+              <NativeView style={styles.quizzesBlock}>
+                <Text style={styles.sectionTitle}>{UI_TEXT.quizzes}</Text>
+                {animalQuizzesLoading ? (
+                  <Text style={styles.helperText}>{UI_TEXT.quizzesLoading}</Text>
+                ) : (
+                  <NativeView style={styles.quizList}>
+                    {animalQuizzes.map((quiz) => (
+                      <AnimalQuizCard
+                        key={quiz.id}
+                        quiz={quiz}
+                        onPress={() => handleQuizPress(quiz.id)}
+                      />
+                    ))}
+                  </NativeView>
+                )}
+              </NativeView>
+            ) : null}
           </ScrollView>
         </Reanimated.View>
 
@@ -900,6 +1017,49 @@ const CharacteristicCard: React.FC<{ item: AnimalCharacteristicValue }> = ({ ite
         {item.value}{unit}
       </Text>
     </NativeView>
+  );
+};
+
+const AnimalQuizCard: React.FC<{ quiz: Quiz; onPress: () => void }> = ({ quiz, onPress }) => {
+  const iconUri = getQuizIconUrl(quiz);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.quizCard,
+        pressed && styles.quizCardPressed,
+      ]}
+    >
+      <NativeView style={styles.quizIconSlot}>
+        {iconUri ? (
+          <Image
+            source={{ uri: iconUri }}
+            style={styles.quizIcon}
+            resizeMode="cover"
+          />
+        ) : (
+          <Ionicons name="help-circle-outline" size={25} color="#08B94F" />
+        )}
+      </NativeView>
+      <NativeView style={styles.quizContent}>
+        <Text style={styles.quizTitle} numberOfLines={2}>
+          {quiz.title}
+        </Text>
+        {quiz.description ? (
+          <Text style={styles.quizDescription} numberOfLines={2}>
+            {quiz.description}
+          </Text>
+        ) : null}
+        <Text style={styles.quizMeta} numberOfLines={1}>
+          {getQuizQuestionCountText(quiz.total_questions)}
+        </Text>
+      </NativeView>
+      <NativeView style={styles.quizAction}>
+        <Ionicons name="play" size={15} color="#fff" />
+      </NativeView>
+    </Pressable>
   );
 };
 
@@ -1118,6 +1278,9 @@ const styles = StyleSheet.create({
   characteristicsBlock: {
     marginTop: 24,
   },
+  quizzesBlock: {
+    marginTop: 24,
+  },
   sectionTitle: {
     color: '#111',
     fontSize: 18,
@@ -1172,5 +1335,69 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     fontFamily: 'SNPro-Medium',
     includeFontPadding: false,
+  },
+  quizList: {
+    gap: 10,
+  },
+  quizCard: {
+    minHeight: 96,
+    borderRadius: 18,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+  },
+  quizCardPressed: {
+    backgroundColor: '#f8f9fa',
+    transform: [{ scale: 0.992 }],
+  },
+  quizIconSlot: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#e8f7ed',
+    overflow: 'hidden',
+  },
+  quizIcon: {
+    width: '100%',
+    height: '100%',
+  },
+  quizContent: {
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: 'transparent',
+  },
+  quizTitle: {
+    color: '#111',
+    fontSize: 15,
+    lineHeight: 19,
+    fontFamily: 'SNPro-Bold',
+  },
+  quizDescription: {
+    marginTop: 4,
+    color: '#69736d',
+    fontSize: 13,
+    lineHeight: 17,
+    fontFamily: 'SNPro-Regular',
+  },
+  quizMeta: {
+    marginTop: 6,
+    color: '#08A84A',
+    fontSize: 12,
+    lineHeight: 15,
+    fontFamily: 'SNPro-SemiBold',
+  },
+  quizAction: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#08B94F',
   },
 });
