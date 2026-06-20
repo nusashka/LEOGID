@@ -10,7 +10,7 @@ services:
       - "9000:9000"
     volumes:
       - .:/app
-      - uploads:/app/uploads
+      - ./uploads:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,6 +60,4 @@ services:
 
 volumes:
   pgdata:
-    driver: local
-  uploads:
     driver: local
