@@ -20,6 +20,20 @@ const processQueue = (error: Error | null, token: string | null = null) => {
   failedQueue = [];
 };
 
+export class ApiRequestError extends Error {
+  status: number;
+  endpoint: string;
+  method: string;
+
+  constructor(message: string, status: number, endpoint: string, method: string) {
+    super(message);
+    this.name = 'ApiRequestError';
+    this.status = status;
+    this.endpoint = endpoint;
+    this.method = method;
+  }
+}
+
 const formatApiError = (error: any, fallback: string): string => {
   const detail = error?.detail;
 
@@ -45,6 +59,64 @@ const formatApiError = (error: any, fallback: string): string => {
   }
 
   return error?.message || fallback;
+};
+
+const getStatusFallbackMessage = (status: number, fallback: string): string => {
+  if (status === 504) {
+    return 'Сервер не успел ответить. Попробуйте еще раз чуть позже.';
+  }
+
+  if (status === 502 || status === 503) {
+    return 'Сервер временно недоступен. Попробуйте еще раз чуть позже.';
+  }
+
+  return fallback;
+};
+
+const readResponsePayload = async (response: Response): Promise<any | null> => {
+  const text = await response.text();
+
+  if (!text) {
+    return null;
+  }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.toLowerCase().includes('json')) {
+    return text.trim().startsWith('<') ? null : { message: text.trim().slice(0, 300) };
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
+
+const createApiRequestError = async (
+  response: Response,
+  endpoint: string,
+  method: string,
+  fallback: string
+) => {
+  const statusFallback = getStatusFallbackMessage(response.status, fallback);
+  const payload = await readResponsePayload(response);
+  const message = formatApiError(payload, statusFallback);
+
+  return new ApiRequestError(message, response.status, endpoint, method);
+};
+
+const readSuccessResponse = async <T>(response: Response): Promise<T> => {
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const text = await response.text();
+
+  if (!text) {
+    return undefined as T;
+  }
+
+  return JSON.parse(text) as T;
 };
 
 async function refreshAccessToken(): Promise<string> {
@@ -80,8 +152,7 @@ async function refreshAccessToken(): Promise<string> {
       await logoutOnUnauthorized();
       throw new Error('Session expired. Please login again.');
     }
-    const error = await response.json();
-    throw new Error(formatApiError(error, 'Failed to refresh token'));
+    throw await createApiRequestError(response, endpoint, 'PUT', 'Failed to refresh token');
   }
 
   const result = await response.json();
@@ -149,11 +220,15 @@ export async function apiRequest<T = any>(
         logApiResponse(method, `${endpoint} (retry)`, retryResponse.status);
 
         if (!retryResponse.ok) {
-          const error = await retryResponse.json();
-          throw new Error(formatApiError(error, 'Request failed after token refresh'));
+          throw await createApiRequestError(
+            retryResponse,
+            endpoint,
+            method,
+            'Request failed after token refresh'
+          );
         }
 
-        return retryResponse.json();
+        return readSuccessResponse<T>(retryResponse);
       } catch (refreshError) {
         processQueue(refreshError as Error, null);
         await logoutOnUnauthorized();
@@ -164,11 +239,10 @@ export async function apiRequest<T = any>(
     }
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(formatApiError(error, 'Request failed'));
+      throw await createApiRequestError(response, endpoint, method, 'Request failed');
     }
 
-    return response.json();
+    return readSuccessResponse<T>(response);
   };
 
   return makeRequest(token);

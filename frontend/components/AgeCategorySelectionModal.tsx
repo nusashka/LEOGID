@@ -2,7 +2,6 @@ import React from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Modal,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -15,6 +14,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 
 import type { AgeCategory } from '@/api/classifiers';
+import { PlatformModal } from '@/components/PlatformModal';
 
 interface AgeCategorySelectionModalProps {
   visible: boolean;
@@ -62,7 +62,7 @@ export function AgeCategorySelectionModal({
     });
 
   return (
-    <Modal
+    <PlatformModal
       visible={visible}
       animationType={closeAnimationDisabled ? 'none' : 'slide'}
       presentationStyle="fullScreen"
@@ -145,7 +145,7 @@ export function AgeCategorySelectionModal({
           </View>
         </View>
       </GestureDetector>
-    </Modal>
+    </PlatformModal>
   );
 }
 

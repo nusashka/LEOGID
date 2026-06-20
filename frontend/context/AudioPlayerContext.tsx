@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 
 import { getToken } from '@/api/auth';
@@ -52,6 +52,10 @@ const wait = (milliseconds: number) =>
   });
 
 function HiddenAudioSurface({ player }: { player: VideoPlayer }) {
+  if (Platform.OS === 'android') {
+    return null;
+  }
+
   return (
     <VideoView
       player={player}
@@ -80,7 +84,7 @@ export function AudioPlayerProvider({
   useEffect(() => {
     audioPlayer.audioMixingMode = 'doNotMix';
     audioPlayer.staysActiveInBackground = true;
-    audioPlayer.showNowPlayingNotification = true;
+    audioPlayer.showNowPlayingNotification = false;
     audioPlayer.preservesPitch = true;
     audioPlayer.keepScreenOnWhilePlaying = false;
     audioPlayer.timeUpdateEventInterval = 0;

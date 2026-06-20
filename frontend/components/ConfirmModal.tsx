@@ -1,11 +1,11 @@
 import React from 'react';
 import {
   StyleSheet,
-  Modal,
   Pressable,
   TouchableOpacity,
 } from 'react-native';
 import { Text, View } from './Themed';
+import { PlatformModal } from './PlatformModal';
 
 interface ConfirmModalProps {
   visible: boolean;
@@ -27,7 +27,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onCancel,
 }) => {
   return (
-    <Modal
+    <PlatformModal
       visible={visible}
       animationType="fade"
       transparent={true}
@@ -57,7 +57,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           </View>
         </Pressable>
       </Pressable>
-    </Modal>
+    </PlatformModal>
   );
 };
 

@@ -101,6 +101,7 @@ export default function WelcomeScreen() {
                 style={StyleSheet.absoluteFillObject}
                 contentFit="cover"
                 nativeControls={false}
+                surfaceType={Platform.OS === 'android' ? 'textureView' : undefined}
             />
 
             <StatusBar barStyle="dark-content" />

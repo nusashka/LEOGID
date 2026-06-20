@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import * as Sentry from '@sentry/react-native';
+import { Platform } from 'react-native';
 
 const sentryDsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
 const sentryEnvironment = process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT;
@@ -26,6 +27,7 @@ const readSampleRate = (value: string | undefined, fallback: number) => {
 const expoConfig = Constants.expoConfig;
 const easProjectId = expoConfig?.extra?.eas?.projectId;
 const environment = sentryEnvironment ?? (isDevelopment ? 'development' : 'production');
+const ANDROID_TRANSIENT_HTTP_ERROR_PATTERN = /^HTTP Client Error with status code: 50[234]$/;
 
 Sentry.init({
   dsn: sentryDsn,
@@ -41,6 +43,17 @@ Sentry.init({
   enableNativeFramesTracking: true,
   enableStallTracking: true,
   enableCaptureFailedRequests: true,
+  beforeSend(event) {
+    if (
+      Platform.OS === 'android' &&
+      event.message &&
+      ANDROID_TRANSIENT_HTTP_ERROR_PATTERN.test(event.message)
+    ) {
+      return null;
+    }
+
+    return event;
+  },
   maxBreadcrumbs: 100,
   attachStacktrace: true,
   initialScope: {

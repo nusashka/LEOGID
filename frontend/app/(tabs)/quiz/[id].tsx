@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   StyleSheet,
   TouchableOpacity,
-  Modal,
   Pressable,
   ActivityIndicator,
   Alert,
@@ -17,6 +16,7 @@ import {
 } from '@/api/quiz';
 import type { QuizQuestion } from '@/types/quiz';
 import { useLoading } from '@/context/LoadingContext';
+import { PlatformModal } from '@/components/PlatformModal';
 
 export default function QuizAttemptScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -317,8 +317,7 @@ export default function QuizAttemptScreen() {
         )}
       </TouchableOpacity>
 
-      {/* Result Modal */}
-      <Modal
+      <PlatformModal
         visible={resultModalVisible}
         animationType="fade"
         transparent={true}
@@ -368,7 +367,7 @@ export default function QuizAttemptScreen() {
             </TouchableOpacity>
           </Pressable>
         </Pressable>
-      </Modal>
+      </PlatformModal>
     </View>
   );
 }
