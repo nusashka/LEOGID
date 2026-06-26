@@ -2,6 +2,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { Zoo } from '@/types/animal';
 
+export const ALL_ZOOS_ID = 0;
+export const ALL_ZOOS_SELECTION: Zoo = {
+  id: ALL_ZOOS_ID,
+  name: 'Все зоопарки',
+  description: 'Показывать животных из всех зоопарков',
+  city: {
+    id: ALL_ZOOS_ID,
+    code: 'all',
+    name: '',
+    description: null,
+  },
+};
+
 export interface StoredUserLocation {
   latitude: number;
   longitude: number;

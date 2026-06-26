@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import {
   Image,
+  Platform,
+  Pressable,
   StyleSheet,
-  TouchableOpacity,
   ActivityIndicator,
   FlatList,
-  Modal,
-  Pressable,
   ScrollView,
   Alert,
   TextInput,
-  View as DefaultView,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 
 import { Text, View } from '@/components/Themed';
@@ -21,7 +22,6 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { isAuthenticated } from '@/api/auth';
 import { useRouter, useFocusEffect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useLoading } from '@/context/LoadingContext';
 import { useZooSelection } from '@/context/ZooSelectionContext';
@@ -29,7 +29,33 @@ import { useZooSelection } from '@/context/ZooSelectionContext';
 import { TabAppBar } from '@/components/TabAppBar';
 import { Animal } from '@/types/animal';
 import { getEnterNavigationProps } from '@/utils/inputNavigation';
+import { getCachedAnimalPackages, getCachedAnimalsForZoo } from '@/utils/offlineAnimalCache';
+import { ALL_ZOOS_ID } from '@/utils/zooSelection';
 
+
+const ANDROID_NO_RIPPLE = { color: 'transparent' };
+
+type QuietPressableProps = Omit<PressableProps, 'style'> & {
+  style?: StyleProp<ViewStyle>;
+  iosActiveOpacity?: number;
+};
+
+const QuietPressable: React.FC<QuietPressableProps> = ({
+  style,
+  iosActiveOpacity = 0.7,
+  disabled,
+  ...props
+}) => (
+  <Pressable
+    {...props}
+    disabled={disabled}
+    android_ripple={Platform.OS === 'android' ? ANDROID_NO_RIPPLE : undefined}
+    style={({ pressed }) => [
+      style,
+      Platform.OS === 'ios' && pressed && !disabled ? { opacity: iosActiveOpacity } : null,
+    ]}
+  />
+);
 
 
 export default function AnimalsScreen() {
@@ -48,6 +74,7 @@ export default function AnimalsScreen() {
   const searchInputRef = useRef<TextInput>(null);
 
   const [selectedKindId, setSelectedKindId] = useState<number | null>(null);
+  const isAllZoosSelected = selectedZooId === ALL_ZOOS_ID;
 
   const handleChangeZoo = () => {
     router.push({
@@ -82,23 +109,40 @@ export default function AnimalsScreen() {
 
   const fetchAnimals = async (query = '') => {
     const activeZooId = selectedZoo?.id ?? null;
+    const shouldLoadAllZoos = activeZooId === ALL_ZOOS_ID;
     let hasCachedData = false;
 
     try {
-      if (!activeZooId) {
+      if (activeZooId === null) {
         setAnimals([]);
         setLoading(false);
         return;
       }
 
       if (query.length === 0) {
-        const cached = await AsyncStorage.getItem(`animals_cache_zoo_${activeZooId}`);
-        if (cached) {
-          setAnimals(JSON.parse(cached));
+        const offlineAnimals = shouldLoadAllZoos
+          ? (await getCachedAnimalPackages().catch(() => [])).map((cachedPackage) => cachedPackage.animal)
+          : await getCachedAnimalsForZoo(activeZooId).catch(() => []);
+        const cacheKey = shouldLoadAllZoos
+          ? 'animals_cache_all_zoos'
+          : `animals_cache_zoo_${activeZooId}`;
+
+        if (offlineAnimals.length > 0) {
+          setAnimals(offlineAnimals);
           hasCachedData = true;
+          setError(null);
           setLoading(false);
+          return;
         } else {
-          setLoading(true);
+          const cached = await AsyncStorage.getItem(cacheKey);
+
+          if (cached) {
+            setAnimals(JSON.parse(cached));
+            hasCachedData = true;
+            setLoading(false);
+          } else {
+            setLoading(true);
+          }
         }
       } else {
         setIsSearching(true);
@@ -108,14 +152,21 @@ export default function AnimalsScreen() {
       let data: Animal[];
       if (query.length >= 2) {
         data = await apiRequest<Animal[]>(`/animals/search?query=${encodeURIComponent(query)}`);
-        data = data.filter((animal) => (animal.zoo?.id ?? animal.zoo_id) === activeZooId);
+        if (!shouldLoadAllZoos) {
+          data = data.filter((animal) => (animal.zoo?.id ?? animal.zoo_id) === activeZooId);
+        }
       } else {
-        data = await apiRequest<Animal[]>(`/animals/?zoo_id=${activeZooId}`);
+        data = await apiRequest<Animal[]>(
+          shouldLoadAllZoos ? '/animals/' : `/animals/?zoo_id=${activeZooId}`
+        );
       }
       
       setAnimals(data);
       if (query.length === 0) {
-        await AsyncStorage.setItem(`animals_cache_zoo_${activeZooId}`, JSON.stringify(data));
+        const cacheKey = shouldLoadAllZoos
+          ? 'animals_cache_all_zoos'
+          : `animals_cache_zoo_${activeZooId}`;
+        await AsyncStorage.setItem(cacheKey, JSON.stringify(data));
       }
     } catch (e: any) {
       if (!hasCachedData) {
@@ -144,12 +195,16 @@ export default function AnimalsScreen() {
   }, [searchQuery, selectedZooId]);
 
   const zooAnimals = useMemo(() => {
-    if (!selectedZooId) {
+    if (selectedZooId === null) {
       return [];
     }
 
+    if (isAllZoosSelected) {
+      return animals;
+    }
+
     return animals.filter((animal) => (animal.zoo?.id ?? animal.zoo_id) === selectedZooId);
-  }, [animals, selectedZooId]);
+  }, [animals, isAllZoosSelected, selectedZooId]);
 
   const kinds = useMemo(() => {
     const uniqueKinds = new Map<number, any>();
@@ -201,7 +256,7 @@ export default function AnimalsScreen() {
     };
 
     return (
-      <TouchableOpacity onPress={() => openAnimalDetails(item)} activeOpacity={0.7}>
+      <QuietPressable onPress={() => openAnimalDetails(item)} iosActiveOpacity={0.7}>
         <View style={styles.card}>
           <View style={styles.cardRow}>
             {item.icon_filepath ? (
@@ -226,13 +281,13 @@ export default function AnimalsScreen() {
               ) : null}
             </View>
             {!isGuest ? (
-              <TouchableOpacity onPress={toggleFavorite} style={styles.favoriteButton}>
+              <QuietPressable onPress={toggleFavorite} style={styles.favoriteButton}>
                 <FontAwesome name={isFav ? "heart" : "heart-o"} size={22} color={isFav ? "#e74c3c" : "#ccc"} />
-              </TouchableOpacity>
+              </QuietPressable>
             ) : null}
           </View>
         </View>
-      </TouchableOpacity>
+      </QuietPressable>
     );
   };
 
@@ -241,10 +296,10 @@ export default function AnimalsScreen() {
       <TabAppBar
         title="Животные"
         right={(
-          <TouchableOpacity
+          <QuietPressable
             style={styles.selectedZooButton}
             onPress={handleChangeZoo}
-            activeOpacity={0.78}
+            iosActiveOpacity={0.78}
             accessibilityRole="button"
             accessibilityLabel="Сменить зоопарк"
           >
@@ -252,7 +307,7 @@ export default function AnimalsScreen() {
             <Text style={styles.selectedZooButtonText} numberOfLines={1}>
               {selectedZoo?.name ?? 'Зоопарк'}
             </Text>
-          </TouchableOpacity>
+          </QuietPressable>
         )}
       />
       <View style={styles.topSection}>
@@ -271,29 +326,29 @@ export default function AnimalsScreen() {
             {isSearching ? (
               <ActivityIndicator size="small" color={Colors.light.tint} style={styles.searchLoaderSmall} />
             ) : searchQuery.length > 0 ? (
-              <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearButton}>
+              <QuietPressable onPress={() => setSearchQuery('')} style={styles.clearButton}>
                 <FontAwesome name="times-circle" size={18} color="#ccc" />
-              </TouchableOpacity>
+              </QuietPressable>
             ) : null}
           </View>
         </View>
 
         <View style={styles.filtersContainer}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
-            <TouchableOpacity 
+            <QuietPressable
               style={[styles.filterChip, selectedKindId === null && styles.filterChipActive]}
               onPress={() => setSelectedKindId(null)}
             >
               <Text style={[styles.filterChipText, selectedKindId === null && styles.filterChipTextActive]}>Все виды</Text>
-            </TouchableOpacity>
+            </QuietPressable>
             {kinds.map(k => (
-              <TouchableOpacity 
+              <QuietPressable
                 key={k.id}
                 style={[styles.filterChip, selectedKindId === k.id && styles.filterChipActive]}
                 onPress={() => setSelectedKindId(k.id)}
               >
                 <Text style={[styles.filterChipText, selectedKindId === k.id && styles.filterChipTextActive]}>{k.name}</Text>
-              </TouchableOpacity>
+              </QuietPressable>
             ))}
           </ScrollView>
 
@@ -307,9 +362,9 @@ export default function AnimalsScreen() {
       ) : error && animals.length === 0 ? (
         <View style={styles.centerContent}>
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={() => fetchAnimals(searchQuery)}>
+          <QuietPressable style={styles.retryButton} onPress={() => fetchAnimals(searchQuery)}>
             <Text style={styles.retryButtonText}>Повторить</Text>
-          </TouchableOpacity>
+          </QuietPressable>
         </View>
       ) : filteredAnimals.length === 0 && !loading ? (
         <View style={styles.centerContent}>
@@ -420,7 +475,7 @@ const styles = StyleSheet.create({
   },
   selectedZooButton: {
     minHeight: 30,
-    maxWidth: 100,
+    maxWidth: 132,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(45, 183, 68, 0.1)',
@@ -430,7 +485,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   selectedZooButtonText: {
-    maxWidth: 64,
+    maxWidth: 96,
     marginLeft: 5,
     color: Colors.light.tint,
     fontSize: 12,

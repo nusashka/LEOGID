@@ -2,11 +2,15 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
   StyleSheet,
-  TouchableOpacity,
   Image,
   FlatList,
+  Platform,
+  Pressable,
   RefreshControl,
   SectionList,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { Text, View } from '@/components/Themed';
@@ -18,6 +22,30 @@ import { TabAppBar } from '@/components/TabAppBar';
 import { Animal, Zoo } from '@/types/animal';
 
 type FavoriteTab = 'zoos' | 'animals';
+
+const ANDROID_NO_RIPPLE = { color: 'transparent' };
+
+type QuietPressableProps = Omit<PressableProps, 'style'> & {
+  style?: StyleProp<ViewStyle>;
+  iosActiveOpacity?: number;
+};
+
+const QuietPressable: React.FC<QuietPressableProps> = ({
+  style,
+  iosActiveOpacity = 0.7,
+  disabled,
+  ...props
+}) => (
+  <Pressable
+    {...props}
+    disabled={disabled}
+    android_ripple={Platform.OS === 'android' ? ANDROID_NO_RIPPLE : undefined}
+    style={({ pressed }) => [
+      style,
+      Platform.OS === 'ios' && pressed && !disabled ? { opacity: iosActiveOpacity } : null,
+    ]}
+  />
+);
 
 interface FavoriteAnimalsSection {
   key: string;
@@ -55,13 +83,13 @@ const SwipeableFavoriteZooItem = ({
   const iconUrl = getZooIconUrl(zoo);
 
   const renderRightActions = () => (
-    <TouchableOpacity
+    <QuietPressable
       style={styles.deleteButton}
-      activeOpacity={0.6}
+      iosActiveOpacity={0.6}
       onPress={() => onRequestRemove(zoo)}
     >
       <Text style={styles.deleteButtonText}>Удалить</Text>
-    </TouchableOpacity>
+    </QuietPressable>
   );
 
   return (
@@ -71,7 +99,7 @@ const SwipeableFavoriteZooItem = ({
         friction={2}
         rightThreshold={40}
       >
-        <TouchableOpacity onPress={() => onOpen(zoo)} activeOpacity={0.7}>
+        <QuietPressable onPress={() => onOpen(zoo)} iosActiveOpacity={0.7}>
           <View style={styles.favoriteCard}>
             <View style={styles.favoriteRow}>
               {iconUrl ? (
@@ -90,7 +118,7 @@ const SwipeableFavoriteZooItem = ({
               </View>
             </View>
           </View>
-        </TouchableOpacity>
+        </QuietPressable>
       </Swipeable>
     </View>
   );
@@ -107,13 +135,13 @@ const SwipeableFavoriteItem = ({
 }) => {
 
   const renderRightActions = () => (
-    <TouchableOpacity
+    <QuietPressable
       style={styles.deleteButton}
-      activeOpacity={0.6}
+      iosActiveOpacity={0.6}
       onPress={() => onRequestRemove(animal)}
     >
       <Text style={styles.deleteButtonText}>Удалить</Text>
-    </TouchableOpacity>
+    </QuietPressable>
   );
 
   return (
@@ -123,7 +151,7 @@ const SwipeableFavoriteItem = ({
         friction={2}
         rightThreshold={40}
       >
-        <TouchableOpacity onPress={() => onOpen(animal)} activeOpacity={0.7}>
+        <QuietPressable onPress={() => onOpen(animal)} iosActiveOpacity={0.7}>
           <View style={styles.favoriteCard}>
             <View style={styles.favoriteRow}>
               {animal.icon_filepath ? (
@@ -142,7 +170,7 @@ const SwipeableFavoriteItem = ({
               </View>
             </View>
           </View>
-        </TouchableOpacity>
+        </QuietPressable>
       </Swipeable>
 
     </View>
@@ -286,10 +314,10 @@ export default function FavoritesScreen() {
     const isActive = activeTab === tab;
 
     return (
-      <TouchableOpacity
+      <QuietPressable
         accessibilityRole="tab"
         accessibilityState={{ selected: isActive }}
-        activeOpacity={0.8}
+        iosActiveOpacity={0.8}
         onPress={() => setActiveTab(tab)}
         style={[styles.tabButton, isActive && styles.tabButtonActive]}
       >
@@ -299,7 +327,7 @@ export default function FavoritesScreen() {
         <Text style={[styles.tabCount, isActive && styles.tabCountActive]}>
           {count}
         </Text>
-      </TouchableOpacity>
+      </QuietPressable>
     );
   };
 
@@ -312,9 +340,9 @@ export default function FavoritesScreen() {
           <Text style={styles.guestText}>
             Чтобы добавлять в избранное нужно войти в аккаунт
           </Text>
-          <TouchableOpacity style={styles.loginButton} onPress={handleLoginPress} activeOpacity={0.8}>
+          <QuietPressable style={styles.loginButton} onPress={handleLoginPress} iosActiveOpacity={0.8}>
             <Text style={styles.loginButtonText}>Войти</Text>
-          </TouchableOpacity>
+          </QuietPressable>
         </View>
       ) : (
         <>

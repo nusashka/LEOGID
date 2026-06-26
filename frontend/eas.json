@@ -22,7 +22,11 @@
   },
   "submit": {
     "production": {
-      "ios": {},
+      "ios": {
+        "appleId": "nu.sashka.tochka@gmail.com",
+        "ascAppId": "6772898671",
+        "appleTeamId": "26848JAG3F"
+      },
       "android": {
         "track": "internal",
         "releaseStatus": "completed",

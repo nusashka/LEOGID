@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { Platform, StyleSheet } from 'react-native';
-import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
+import { useVideoPlayer, VideoView, type VideoPlayer, type VideoSource } from 'expo-video';
 
 import { getToken } from '@/api/auth';
 import { AudioGuide, getAudioGuideStreamUrl } from '@/api/audio';
@@ -20,6 +20,36 @@ const UI_TEXT = {
 
 const PLAY_START_TIMEOUT_MS = 3500;
 const PLAY_START_RETRY_MS = 150;
+const AUDIO_GUIDE_MIXING_MODE = 'doNotMix';
+const IDLE_MIXING_MODE = 'mixWithOthers';
+
+const isLocalFileUri = (uri: string) => /^file:\/\//i.test(uri.trim());
+
+const createAudioGuideSource = (
+  guide: AudioGuide,
+  animal: AudioGuideAnimalMeta,
+  sourceUri: string,
+  token: string | null
+): VideoSource => {
+  if (isLocalFileUri(sourceUri)) {
+    return sourceUri;
+  }
+
+  return {
+    uri: sourceUri,
+    contentType: 'progressive',
+    headers: token && !guide.audio_filepath
+      ? {
+          Authorization: `Bearer ${token}`,
+        }
+      : undefined,
+    metadata: {
+      title: guide.name,
+      artist: animal.name,
+      artwork: animal.iconUrl ?? undefined,
+    },
+  };
+};
 
 export interface AudioGuideAnimalMeta {
   id: number;
@@ -80,10 +110,11 @@ export function AudioPlayerProvider({
   const [position, setPosition] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const playRequestIdRef = useRef(0);
+  const currentSourceUriRef = useRef<string | null>(null);
 
   useEffect(() => {
-    audioPlayer.audioMixingMode = 'doNotMix';
-    audioPlayer.staysActiveInBackground = true;
+    audioPlayer.audioMixingMode = IDLE_MIXING_MODE;
+    audioPlayer.staysActiveInBackground = false;
     audioPlayer.showNowPlayingNotification = false;
     audioPlayer.preservesPitch = true;
     audioPlayer.keepScreenOnWhilePlaying = false;
@@ -147,26 +178,17 @@ export function AudioPlayerProvider({
       const token = await getToken();
       const isSameGuide = currentGuide?.id === guide.id;
       const sourceUri = getAudioGuideStreamUrl(guide);
+      const sourceHasChanged = currentSourceUriRef.current !== sourceUri;
 
-      if (!isSameGuide) {
-        audioPlayer.staysActiveInBackground = true;
-        audioPlayer.showNowPlayingNotification = true;
-        await audioPlayer.replaceAsync({
-          uri: sourceUri,
-          contentType: 'progressive',
-          headers: token && !guide.audio_filepath
-            ? {
-                Authorization: `Bearer ${token}`,
-              }
-            : undefined,
-          metadata: {
-            title: guide.name,
-            artist: animal.name,
-            artwork: animal.iconUrl ?? undefined,
-          },
-        });
+      audioPlayer.audioMixingMode = AUDIO_GUIDE_MIXING_MODE;
+      audioPlayer.staysActiveInBackground = true;
+      audioPlayer.showNowPlayingNotification = true;
+
+      if (!isSameGuide || sourceHasChanged) {
+        await audioPlayer.replaceAsync(createAudioGuideSource(guide, animal, sourceUri, token));
         audioPlayer.currentTime = 0;
         setCurrentGuide(guide);
+        currentSourceUriRef.current = sourceUri;
       }
 
       setCurrentAnimal(animal);
@@ -176,11 +198,17 @@ export function AudioPlayerProvider({
         setIsPlaying(didStart || audioPlayer.playing);
 
         if (!didStart && !audioPlayer.playing) {
+          audioPlayer.audioMixingMode = IDLE_MIXING_MODE;
+          audioPlayer.showNowPlayingNotification = false;
+          audioPlayer.staysActiveInBackground = false;
           setError(UI_TEXT.startError);
         }
       }
     } catch (playbackError) {
       if (playRequestIdRef.current === requestId) {
+        audioPlayer.audioMixingMode = IDLE_MIXING_MODE;
+        audioPlayer.showNowPlayingNotification = false;
+        audioPlayer.staysActiveInBackground = false;
         setError(
           playbackError instanceof Error
             ? playbackError.message
@@ -198,6 +226,9 @@ export function AudioPlayerProvider({
   const pause = () => {
     playRequestIdRef.current += 1;
     audioPlayer.pause();
+    audioPlayer.audioMixingMode = IDLE_MIXING_MODE;
+    audioPlayer.showNowPlayingNotification = false;
+    audioPlayer.staysActiveInBackground = false;
     setIsPlaying(false);
   };
 
@@ -210,6 +241,9 @@ export function AudioPlayerProvider({
     playRequestIdRef.current = requestId;
     setError(null);
     setIsLoading(true);
+    audioPlayer.audioMixingMode = AUDIO_GUIDE_MIXING_MODE;
+    audioPlayer.staysActiveInBackground = true;
+    audioPlayer.showNowPlayingNotification = true;
 
     startPlayback(requestId)
       .then((didStart) => {
@@ -220,6 +254,9 @@ export function AudioPlayerProvider({
         setIsPlaying(didStart || audioPlayer.playing);
 
         if (!didStart && !audioPlayer.playing) {
+          audioPlayer.audioMixingMode = IDLE_MIXING_MODE;
+          audioPlayer.showNowPlayingNotification = false;
+          audioPlayer.staysActiveInBackground = false;
           setError(UI_TEXT.startError);
         }
       })
@@ -233,6 +270,9 @@ export function AudioPlayerProvider({
             ? playbackError.message
             : UI_TEXT.startError
         );
+        audioPlayer.audioMixingMode = IDLE_MIXING_MODE;
+        audioPlayer.showNowPlayingNotification = false;
+        audioPlayer.staysActiveInBackground = false;
         setIsPlaying(false);
       })
       .finally(() => {
@@ -260,11 +300,13 @@ export function AudioPlayerProvider({
     try {
       audioPlayer.pause();
       audioPlayer.currentTime = 0;
+      audioPlayer.audioMixingMode = IDLE_MIXING_MODE;
       audioPlayer.showNowPlayingNotification = false;
       audioPlayer.staysActiveInBackground = false;
       audioPlayer.replace(null, true);
     } catch {
       try {
+        audioPlayer.audioMixingMode = IDLE_MIXING_MODE;
         audioPlayer.showNowPlayingNotification = false;
         audioPlayer.staysActiveInBackground = false;
         audioPlayer.replace(null, true);
@@ -276,6 +318,7 @@ export function AudioPlayerProvider({
     setDuration(0);
     setCurrentGuide(null);
     setCurrentAnimal(null);
+    currentSourceUriRef.current = null;
     setIsLoading(false);
     setError(null);
   }, [audioPlayer]);

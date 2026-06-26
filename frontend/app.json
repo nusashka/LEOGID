@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "LeoGid",
+    "name": "Леогид",
     "slug": "leogid",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/leopoleo.png",
     "scheme": "leogid",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
@@ -15,6 +15,7 @@
     },
     "ios": {
       "supportsTablet": false,
+      "icon": "./assets/images/leopoleo.png",
       "requireFullScreen": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "ЛЕОГИД использует геопозицию, чтобы предложить актуальные зоопарки рядом с вами.",
@@ -31,7 +32,7 @@
     "android": {
       "package": "pro.qeep.leogid",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "foregroundImage": "./assets/images/leopoleo.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
@@ -46,7 +47,7 @@
     "web": {
       "bundler": "metro",
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/leopoleo.png"
     },
     "plugins": [
       "expo-router",

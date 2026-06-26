@@ -9,6 +9,7 @@ import {
     Image,
     StatusBar,
     Platform,
+    AppState,
 } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useRouter } from 'expo-router';
@@ -59,10 +60,34 @@ export default function WelcomeScreen() {
     }, [loadAgeCategories]);
 
     const player = useVideoPlayer(require('../assets/video/welcome.mp4'), p => {
+        p.audioMixingMode = 'mixWithOthers';
         p.loop = true;
         p.muted = true;
+        p.volume = 0;
+        p.keepScreenOnWhilePlaying = false;
+        p.showNowPlayingNotification = false;
+        p.staysActiveInBackground = false;
         p.play();
     });
+
+    useEffect(() => {
+        const resumeMutedVideo = () => {
+            player.audioMixingMode = 'mixWithOthers';
+            player.muted = true;
+            player.volume = 0;
+            player.play();
+        };
+
+        const subscription = AppState.addEventListener('change', (state) => {
+            if (state === 'active') {
+                resumeMutedVideo();
+            }
+        });
+
+        return () => {
+            subscription.remove();
+        };
+    }, [player]);
 
     const confirmGuestLogin = async () => {
         if (ageCategoriesLoading) {

@@ -6,6 +6,7 @@ import { apiRequest } from '@/api/apiClient';
 import { AnimalDetailContent } from '@/components/AnimalDetailModal';
 import { Text, View } from '@/components/Themed';
 import { Animal } from '@/types/animal';
+import { getCachedAnimalPackage } from '@/utils/offlineAnimalCache';
 
 export default function AnimalDetailsScreen() {
   const { id, animalData } = useLocalSearchParams<{ id: string; animalData?: string }>();
@@ -18,11 +19,17 @@ export default function AnimalDetailsScreen() {
     let isActive = true;
 
     const loadAnimal = async () => {
+      const animalId = id ? Number(id) : null;
+
       if (animalData) {
         try {
           const parsedAnimal = JSON.parse(animalData) as Animal;
+          const cachedPackage = Number.isFinite(animalId)
+            ? await getCachedAnimalPackage(animalId as number).catch(() => null)
+            : null;
+
           if (isActive) {
-            setAnimal(parsedAnimal);
+            setAnimal(cachedPackage?.animal ?? parsedAnimal);
             setError(null);
             setLoading(false);
           }
@@ -40,9 +47,20 @@ export default function AnimalDetailsScreen() {
         return;
       }
 
+      const cachedPackage = Number.isFinite(animalId)
+        ? await getCachedAnimalPackage(animalId as number).catch(() => null)
+        : null;
+
+      if (cachedPackage && isActive) {
+        setAnimal(cachedPackage.animal);
+        setError(null);
+        setLoading(false);
+        return;
+      }
+
       try {
         if (isActive) {
-          setLoading(true);
+          setLoading(!cachedPackage);
           setError(null);
         }
         const data = await apiRequest<Animal>(`/animals/${id}`);
@@ -50,7 +68,7 @@ export default function AnimalDetailsScreen() {
           setAnimal(data);
         }
       } catch (e: any) {
-        if (isActive) {
+        if (isActive && !cachedPackage) {
           setError(e.message || 'Не удалось загрузить данные животного');
         }
       } finally {

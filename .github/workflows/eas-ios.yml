@@ -1,4 +1,4 @@
-name: EAS iOS Build
+name: EAS iOS Build and Submit
 
 on:
   workflow_dispatch:

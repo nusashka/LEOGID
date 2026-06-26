@@ -20,6 +20,7 @@ import { PhotoGallery } from '@/components/PhotoGallery';
 import { getUploadUrl } from '@/api/media';
 import { useFavorites } from '@/context/FavoritesContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getCachedAnimalsForZoo, getCachedZooPackage } from '@/utils/offlineAnimalCache';
 
 import { Animal, Zoo, Classifier } from '@/types/animal';
 
@@ -61,9 +62,18 @@ export default function ZooDetailsScreen() {
     useEffect(() => {
         if (zooData) {
             try {
-                const parsedZoo = JSON.parse(zooData);
+                const parsedZoo = JSON.parse(zooData) as Zoo;
                 setZoo(parsedZoo);
                 setLoading(false);
+                getCachedZooPackage(parsedZoo.id).then((cachedZooPackage) => {
+                    if (cachedZooPackage) {
+                        setZoo(cachedZooPackage.zoo);
+                        setAnimals(cachedZooPackage.animals);
+                        setZooPhotos(cachedZooPackage.photos);
+                        setAnimalsLoading(false);
+                        setAnimalsError(null);
+                    }
+                }).catch(() => undefined);
             } catch (e) {
                 console.error('Failed to parse zooData', e);
                 // Fallback to fetching if parsing fails, but only if ID is available
@@ -94,8 +104,20 @@ export default function ZooDetailsScreen() {
     const fetchZooDetails = async () => {
         let hasCachedData = false;
         try {
-            const cached = await AsyncStorage.getItem(`zoo_details_${id}`);
-            if (cached) {
+            const zooId = Number(id);
+            const cachedZooPackage = Number.isFinite(zooId)
+                ? await getCachedZooPackage(zooId).catch(() => null)
+                : null;
+            const cached = cachedZooPackage ? null : await AsyncStorage.getItem(`zoo_details_${id}`);
+
+            if (cachedZooPackage) {
+                setZoo(cachedZooPackage.zoo);
+                setZooPhotos(cachedZooPackage.photos);
+                hasCachedData = true;
+                setError(null);
+                setLoading(false);
+                return;
+            } else if (cached) {
                 setZoo(JSON.parse(cached));
                 hasCachedData = true;
                 setLoading(false);
@@ -118,8 +140,21 @@ export default function ZooDetailsScreen() {
     const fetchAnimals = async () => {
         let hasCachedData = false;
         try {
-            const cached = await AsyncStorage.getItem(`zoo_animals_${id}`);
-            if (cached) {
+            const zooId = Number(id);
+            const cachedAnimals = Number.isFinite(zooId)
+                ? await getCachedAnimalsForZoo(zooId).catch(() => [])
+                : [];
+            const cached = cachedAnimals.length > 0
+                ? null
+                : await AsyncStorage.getItem(`zoo_animals_${id}`);
+
+            if (cachedAnimals.length > 0) {
+                setAnimals(cachedAnimals);
+                hasCachedData = true;
+                setAnimalsError(null);
+                setAnimalsLoading(false);
+                return;
+            } else if (cached) {
                 setAnimals(JSON.parse(cached));
                 hasCachedData = true;
                 setAnimalsLoading(false);
@@ -140,11 +175,25 @@ export default function ZooDetailsScreen() {
     };
 
     const fetchZooPhotos = async () => {
+        let hasCachedData = false;
         try {
+            const zooId = Number(id);
+            const cachedZooPackage = Number.isFinite(zooId)
+                ? await getCachedZooPackage(zooId).catch(() => null)
+                : null;
+
+            if (cachedZooPackage?.photos.length) {
+                setZooPhotos(cachedZooPackage.photos);
+                hasCachedData = true;
+                return;
+            }
+
             const data = await fetchObjectPhotos('zoo', id);
             setZooPhotos(data);
         } catch {
-            setZooPhotos([]);
+            if (!hasCachedData) {
+                setZooPhotos([]);
+            }
         }
     };
 

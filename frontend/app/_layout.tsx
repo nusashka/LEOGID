@@ -4,9 +4,9 @@ import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import * as Sentry from '@sentry/react-native';
 
 import { useFonts } from 'expo-font';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import 'react-native-reanimated';
 
 import { clearExpiredGuestSession, isAuthenticated, getRefreshToken, subscribeToUnauthorized } from '@/api/auth';
@@ -65,8 +65,22 @@ function RootLayout() {
 
 function RootLayoutNav() {
   const router = useRouter();
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
   const { hideLoading } = useLoading();
   const [, setIsReady] = useState(false);
+
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
+
+  const replaceRoute = (route: '/welcome' | '/select-zoo' | '/(tabs)') => {
+    if (pathnameRef.current === route) {
+      return;
+    }
+
+    router.replace(route);
+  };
 
   useEffect(() => {
     checkAuthAndNavigate();
@@ -74,7 +88,7 @@ function RootLayoutNav() {
 
   useEffect(() => {
     const unsubscribe = subscribeToUnauthorized(() => {
-      router.replace('/welcome');
+      replaceRoute('/welcome');
     });
 
     return unsubscribe;
@@ -95,7 +109,7 @@ function RootLayoutNav() {
   const clearExpiredGuestAndNavigate = async () => {
     const clearedExpiredGuest = await clearExpiredGuestSession();
     if (clearedExpiredGuest) {
-      router.replace('/welcome');
+      replaceRoute('/welcome');
     }
 
     return clearedExpiredGuest;
@@ -118,9 +132,9 @@ function RootLayoutNav() {
 
       if (hasAuth) {
         const selectedZoo = await getSelectedZoo();
-        router.replace(selectedZoo ? '/(tabs)' : '/select-zoo');
+        replaceRoute(selectedZoo ? '/(tabs)' : '/select-zoo');
       } else {
-        router.replace('/welcome');
+        replaceRoute('/welcome');
       }
     } catch (error) {
       Sentry.captureException(error, {

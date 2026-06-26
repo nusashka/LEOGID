@@ -10,7 +10,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { Text, View } from '@/components/Themed';
 import { fetchMe, fetchAgeCategoryName, updateUser, UserProfile } from '@/api/user';
 import { getGuestAgeCategoryId, guestLogin, isGuestSession, removeToken, saveGuestAuthData } from '@/api/auth';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useLoading } from '@/context/LoadingContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { useFavorites } from '@/context/FavoritesContext';
@@ -19,6 +19,12 @@ import { AgeCategorySelectionModal } from '@/components/AgeCategorySelectionModa
 import { TabAppBar } from '@/components/TabAppBar';
 import { getEnterNavigationProps } from '@/utils/inputNavigation';
 import { useZooSelection } from '@/context/ZooSelectionContext';
+import {
+  clearOfflineAnimalCache,
+  formatOfflineCacheSize,
+  getOfflineAnimalCacheStats,
+  OfflineAnimalCacheStats,
+} from '@/utils/offlineAnimalCache';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -42,6 +48,9 @@ export default function ProfileScreen() {
   const [ageCategoriesLoading, setAgeCategoriesLoading] = useState(true);
   const [ageCategoriesError, setAgeCategoriesError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [cacheStats, setCacheStats] = useState<OfflineAnimalCacheStats | null>(null);
+  const [cacheLoading, setCacheLoading] = useState(true);
+  const [cacheClearing, setCacheClearing] = useState(false);
   const usernameInputRef = useRef<TextInput>(null);
 
   const loadAgeCategories = useCallback(async () => {
@@ -99,6 +108,24 @@ export default function ProfileScreen() {
   useEffect(() => {
     loadAgeCategories();
   }, [loadAgeCategories]);
+
+  const loadCacheStats = useCallback(async () => {
+    setCacheLoading(true);
+    try {
+      const stats = await getOfflineAnimalCacheStats();
+      setCacheStats(stats);
+    } catch {
+      setCacheStats(null);
+    } finally {
+      setCacheLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadCacheStats();
+    }, [loadCacheStats])
+  );
 
   const handleStartEditNickname = () => {
     setNewUsername(profile?.username ?? '');
@@ -211,9 +238,39 @@ export default function ProfileScreen() {
             showLoading();
             stopAudioPlayer();
             clearFavorites();
+            await clearOfflineAnimalCache().catch(() => undefined);
             await clearZooSelection();
             await removeToken();
             router.replace('/welcome');
+          },
+        },
+      ]
+    );
+  };
+
+  const handleClearOfflineCache = () => {
+    if (cacheClearing || cacheLoading || !cacheStats?.sizeBytes) {
+      return;
+    }
+
+    Alert.alert(
+      'Очистка кэша',
+      'Удалить сохраненные офлайн-данные избранных животных и зоопарков?',
+      [
+        { text: 'Отмена', style: 'cancel' },
+        {
+          text: 'Очистить',
+          style: 'destructive',
+          onPress: async () => {
+            setCacheClearing(true);
+            try {
+              await clearOfflineAnimalCache();
+              await loadCacheStats();
+            } catch {
+              Alert.alert('Ошибка', 'Не удалось очистить кэш');
+            } finally {
+              setCacheClearing(false);
+            }
           },
         },
       ]
@@ -245,13 +302,50 @@ export default function ProfileScreen() {
       onRetry={loadAgeCategories}
     />
   );
+  const cacheSizeText = cacheLoading
+    ? 'Считаем...'
+    : formatOfflineCacheSize(cacheStats?.sizeBytes ?? 0);
+  const cacheAnimalCount = cacheStats?.animalCount ?? 0;
+  const cacheZooCount = cacheStats?.zooCount ?? 0;
+  const clearCacheDisabled = cacheLoading || cacheClearing || (cacheStats?.sizeBytes ?? 0) === 0;
+  const cacheManagementCard = (
+    <View style={[styles.card, styles.cacheCard]}>
+      <Text style={styles.sectionTitle}>Кэш избранного</Text>
+      <View style={styles.cacheInfoRow}>
+        <View style={styles.cacheInfoItem}>
+          <Text style={styles.label}>Занято памяти</Text>
+          <Text style={styles.value}>{cacheSizeText}</Text>
+        </View>
+        <View style={styles.cacheInfoItem}>
+          <Text style={styles.label}>Животных</Text>
+          <Text style={styles.value}>{cacheAnimalCount}</Text>
+        </View>
+        <View style={styles.cacheInfoItem}>
+          <Text style={styles.label}>Зоопарков</Text>
+          <Text style={styles.value}>{cacheZooCount}</Text>
+        </View>
+      </View>
+      <TouchableOpacity
+        style={[styles.clearCacheButton, clearCacheDisabled && styles.clearCacheButtonDisabled]}
+        onPress={handleClearOfflineCache}
+        disabled={clearCacheDisabled}
+        activeOpacity={0.8}
+      >
+        {cacheClearing ? (
+          <ActivityIndicator size="small" color="#fff" />
+        ) : (
+          <Text style={styles.clearCacheButtonText}>Очистить кэш</Text>
+        )}
+      </TouchableOpacity>
+    </View>
+  );
 
   if (isGuest) {
     return (
       <View style={styles.container}>
         <TabAppBar title="Профиль" />
         <ScrollView contentContainerStyle={styles.scrollContent}>
-          <View style={styles.card}>
+          <View style={[styles.card, styles.profileCard]}>
             <Text style={styles.label}>Никнейм</Text>
             <Text style={styles.value}>Гость</Text>
 
@@ -281,6 +375,8 @@ export default function ProfileScreen() {
             </View>
           </View>
 
+          {cacheManagementCard}
+
           <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
             <Text style={styles.logoutButtonText}>Выйти</Text>
           </TouchableOpacity>
@@ -308,7 +404,7 @@ export default function ProfileScreen() {
     <View style={styles.container}>
       <TabAppBar title="Профиль" />
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.card}>
+        <View style={[styles.card, styles.profileCard]}>
           <Text style={styles.label}>Никнейм</Text>
           {editingNickname ? (
             <View style={styles.editRow}>
@@ -382,7 +478,7 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <View style={styles.card}>
+        <View style={[styles.card, styles.compactCard]}>
           <TouchableOpacity
             style={styles.quizHistoryLink}
             onPress={() => router.push('/two/my-quizzes')}
@@ -391,6 +487,8 @@ export default function ProfileScreen() {
             <Text style={styles.quizHistoryChevron}>›</Text>
           </TouchableOpacity>
         </View>
+
+        {cacheManagementCard}
 
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
           <Text style={styles.logoutButtonText}>Выйти</Text>
@@ -409,7 +507,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 24,
-    paddingBottom: 40,
+    paddingBottom: 280,
   },
   centered: {
     flex: 1,
@@ -420,6 +518,18 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 12,
     padding: 20,
+    marginBottom: 8,
+  },
+  profileCard: {
+    paddingBottom: 8,
+    marginBottom: 4,
+  },
+  compactCard: {
+    paddingVertical: 10,
+    marginBottom: 4,
+  },
+  cacheCard: {
+    paddingTop: 10,
   },
   sectionTitle: {
     fontSize: 18,
@@ -439,6 +549,29 @@ const styles = StyleSheet.create({
     fontSize: 28,
     lineHeight: 28,
     color: '#999',
+  },
+  cacheInfoRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+  },
+  cacheInfoItem: {
+    flex: 1,
+  },
+  clearCacheButton: {
+    minHeight: 44,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#2DB744',
+  },
+  clearCacheButtonDisabled: {
+    backgroundColor: '#B8C4BC',
+  },
+  clearCacheButtonText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '700',
   },
   label: {
     fontSize: 13,

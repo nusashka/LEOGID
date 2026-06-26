@@ -27,7 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { AudioGuide, fetchAnimalAudioGuides } from '@/api/audio';
-import { getUploadUrl } from '@/api/media';
+import { getUploadUrl, isDirectMediaUri } from '@/api/media';
 import { fetchAnimalCharacteristics, AnimalCharacteristicValue } from '@/api/characteristics';
 import { fetchAnimalDescription } from '@/api/description';
 import { fetchObjectPhotos, getObjectPhotoUrl, ObjectPhoto } from '@/api/photos';
@@ -40,6 +40,7 @@ import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { useFavorites } from '@/context/FavoritesContext';
 import { Animal } from '@/types/animal';
 import type { Quiz } from '@/types/quiz';
+import { getCachedAnimalPackage } from '@/utils/offlineAnimalCache';
 
 interface AnimalDetailContentProps {
   animal: Animal;
@@ -102,7 +103,7 @@ const getQuizIconUrl = (quiz: Pick<Quiz, 'icon_filepath' | 'icon_url'>) => {
   const rawIconUrl = quiz.icon_url?.trim();
 
   if (rawIconUrl) {
-    if (/^https?:\/\//i.test(rawIconUrl)) {
+    if (isDirectMediaUri(rawIconUrl)) {
       return rawIconUrl;
     }
 
@@ -126,7 +127,7 @@ const getQuizIconUrl = (quiz: Pick<Quiz, 'icon_filepath' | 'icon_url'>) => {
     return null;
   }
 
-  if (/^https?:\/\//i.test(rawFilepath)) {
+  if (isDirectMediaUri(rawFilepath)) {
     return rawFilepath;
   }
 
@@ -173,7 +174,7 @@ const getCharacteristicIconUrl = (
   const rawIconUrl = iconUrl?.trim();
 
   if (rawIconUrl) {
-    if (/^https?:\/\//i.test(rawIconUrl)) {
+    if (isDirectMediaUri(rawIconUrl)) {
       return rawIconUrl;
     }
 
@@ -197,7 +198,7 @@ const getCharacteristicIconUrl = (
     return null;
   }
 
-  if (/^https?:\/\//i.test(rawFilepath)) {
+  if (isDirectMediaUri(rawFilepath)) {
     return rawFilepath;
   }
 
@@ -339,6 +340,27 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
     let isActive = true;
 
     const loadAnimalContent = async () => {
+      const setContentLoading = (loading: boolean) => {
+        setDescriptionLoading(loading);
+        setAudioGuidesLoading(loading);
+        setCharacteristicsLoading(loading);
+        setAnimalQuizzesLoading(loading);
+      };
+
+      const applyContent = (
+        descriptionText: string | null,
+        guides: AudioGuide[],
+        animalPhotos: ObjectPhoto[],
+        animalCharacteristics: AnimalCharacteristicValue[],
+        quizzes: Quiz[]
+      ) => {
+        setFullDescription(descriptionText);
+        setAudioGuides(guides.filter((guide) => Boolean(guide?.audio_filepath)));
+        setPhotos(animalPhotos);
+        setCharacteristics(animalCharacteristics);
+        setAnimalQuizzes(quizzes);
+      };
+
       setDescriptionLoading(true);
       setAudioGuidesLoading(true);
       setCharacteristicsLoading(true);
@@ -350,44 +372,70 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
       setAnimalQuizzes([]);
       setPhotoIndex(0);
 
+      let hasCachedContent = false;
+
+      const cachedPackage = await getCachedAnimalPackage(animal.id).catch(() => null);
+
+      if (cachedPackage && isActive) {
+        hasCachedContent = true;
+        applyContent(
+          cachedPackage.description?.text ?? null,
+          cachedPackage.audioGuides,
+          cachedPackage.photos,
+          cachedPackage.characteristics,
+          cachedPackage.quizzes
+        );
+        setContentLoading(false);
+        return;
+      }
+
       try {
         const [
-          description,
-          guides,
-          animalPhotos,
-          animalCharacteristics,
-          quizzes,
-        ] = await Promise.all([
-          fetchAnimalDescription(animal.id).catch(() => null),
-          fetchAnimalAudioGuides(animal.id).catch(() => []),
-          fetchObjectPhotos('animal', animal.id).catch(() => []),
-          fetchAnimalCharacteristics(animal.id).catch(() => []),
+          descriptionResult,
+          guidesResult,
+          photosResult,
+          characteristicsResult,
+          quizzesResult,
+        ] = await Promise.allSettled([
+          fetchAnimalDescription(animal.id),
+          fetchAnimalAudioGuides(animal.id),
+          fetchObjectPhotos('animal', animal.id),
+          fetchAnimalCharacteristics(animal.id),
           fetchCurrentAgeCategoryId()
-            .then((ageCategoryId) => fetchAnimalQuizzes(animal.id, ageCategoryId))
-            .catch(() => []),
+            .then((ageCategoryId) => fetchAnimalQuizzes(animal.id, ageCategoryId)),
         ]);
+        const hasFreshContent = [
+          descriptionResult,
+          guidesResult,
+          photosResult,
+          characteristicsResult,
+          quizzesResult,
+        ].some((result) => result.status === 'fulfilled');
 
-        if (isActive) {
-          setFullDescription(description?.text ?? null);
-          setAudioGuides(guides.filter((guide) => Boolean(guide.audio_filepath)));
-          setPhotos(animalPhotos);
-          setCharacteristics(animalCharacteristics);
-          setAnimalQuizzes(quizzes);
-        }
-      } catch {
-        if (isActive) {
-          setFullDescription(null);
-          setAudioGuides([]);
-          setPhotos([]);
-          setCharacteristics([]);
-          setAnimalQuizzes([]);
+        if (isActive && hasFreshContent) {
+          applyContent(
+            descriptionResult.status === 'fulfilled'
+              ? descriptionResult.value?.text ?? null
+              : cachedPackage?.description?.text ?? null,
+            guidesResult.status === 'fulfilled'
+              ? guidesResult.value
+              : cachedPackage?.audioGuides ?? [],
+            photosResult.status === 'fulfilled'
+              ? photosResult.value
+              : cachedPackage?.photos ?? [],
+            characteristicsResult.status === 'fulfilled'
+              ? characteristicsResult.value
+              : cachedPackage?.characteristics ?? [],
+            quizzesResult.status === 'fulfilled'
+              ? quizzesResult.value
+              : cachedPackage?.quizzes ?? []
+          );
+        } else if (isActive && !hasCachedContent) {
+          applyContent(null, [], [], [], []);
         }
       } finally {
         if (isActive) {
-          setDescriptionLoading(false);
-          setAudioGuidesLoading(false);
-          setCharacteristicsLoading(false);
-          setAnimalQuizzesLoading(false);
+          setContentLoading(false);
         }
       }
     };

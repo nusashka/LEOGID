@@ -1,4 +1,5 @@
 import { apiRequest } from '@/api/apiClient';
+import { isDirectMediaUri } from '@/api/media';
 import { API_URL } from '@/constants/Config';
 
 export interface AudioGuide {
@@ -28,7 +29,7 @@ export async function fetchAnimalAudioGuides(
 }
 
 function getAudioFileUrl(audioFilepath: string): string {
-  if (/^https?:\/\//i.test(audioFilepath)) {
+  if (isDirectMediaUri(audioFilepath)) {
     return audioFilepath;
   }
 

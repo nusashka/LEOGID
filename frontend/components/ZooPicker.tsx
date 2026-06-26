@@ -7,11 +7,14 @@ import {
   Keyboard,
   ListRenderItemInfo,
   Platform,
+  Pressable,
   StyleSheet,
   StatusBar,
   Text,
   TextInput,
-  TouchableOpacity,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -27,6 +30,7 @@ import { useFavorites } from '@/context/FavoritesContext';
 import { useZooSelection } from '@/context/ZooSelectionContext';
 import type { Classifier, Zoo } from '@/types/animal';
 import { getEnterNavigationProps } from '@/utils/inputNavigation';
+import { ALL_ZOOS_ID, ALL_ZOOS_SELECTION } from '@/utils/zooSelection';
 
 type ZooPickerMode = 'browse' | 'select';
 
@@ -41,6 +45,29 @@ interface ZooPickerProps {
 const ZOOS_CACHE_KEY = 'zoos_cache';
 const MAX_DESCRIPTION_LENGTH = 100;
 const EARTH_RADIUS_KM = 6371;
+const ANDROID_NO_RIPPLE = { color: 'transparent' };
+
+type QuietPressableProps = Omit<PressableProps, 'style'> & {
+  style?: StyleProp<ViewStyle>;
+  iosActiveOpacity?: number;
+};
+
+const QuietPressable: React.FC<QuietPressableProps> = ({
+  style,
+  iosActiveOpacity = 0.7,
+  disabled,
+  ...props
+}) => (
+  <Pressable
+    {...props}
+    disabled={disabled}
+    android_ripple={Platform.OS === 'android' ? ANDROID_NO_RIPPLE : undefined}
+    style={({ pressed }) => [
+      style,
+      Platform.OS === 'ios' && pressed && !disabled ? { opacity: iosActiveOpacity } : null,
+    ]}
+  />
+);
 
 type Coordinates = {
   latitude: number;
@@ -380,9 +407,12 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
         {...getEnterNavigationProps({ currentRef: searchInputRef })}
       />
       {searchQuery.length > 0 ? (
-        <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearButton}>
+        <QuietPressable
+          onPress={() => setSearchQuery('')}
+          style={styles.clearButton}
+        >
           <FontAwesome name="times-circle" size={17} color="#C9CDD2" />
-        </TouchableOpacity>
+        </QuietPressable>
       ) : null}
     </View>
   );
@@ -401,24 +431,24 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
         style={styles.filterList}
         contentContainerStyle={styles.filterScroll}
         ListHeaderComponent={(
-          <TouchableOpacity
+          <QuietPressable
             style={[styles.filterChip, selectedCityId === null && styles.filterChipActive]}
             onPress={() => setSelectedCityId(null)}
           >
             <Text style={[styles.filterChipText, selectedCityId === null && styles.filterChipTextActive]}>
               Все города
             </Text>
-          </TouchableOpacity>
+          </QuietPressable>
         )}
         renderItem={({ item }) => (
-          <TouchableOpacity
+          <QuietPressable
             style={[styles.filterChip, selectedCityId === item.id && styles.filterChipActive]}
             onPress={() => setSelectedCityId(item.id)}
           >
             <Text style={[styles.filterChipText, selectedCityId === item.id && styles.filterChipTextActive]}>
               {item.name}
             </Text>
-          </TouchableOpacity>
+          </QuietPressable>
         )}
       />
     );
@@ -438,9 +468,12 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
             <Text style={styles.cityPromptLabel}>Город</Text>
             <Text style={styles.cityPromptText} numberOfLines={1}>{resolvedCityName}</Text>
           </View>
-          <TouchableOpacity style={styles.cityGhostButton} onPress={handleShowManualCityPicker}>
+          <QuietPressable
+            style={styles.cityGhostButton}
+            onPress={handleShowManualCityPicker}
+          >
             <Text style={styles.cityGhostButtonText}>Изменить</Text>
-          </TouchableOpacity>
+          </QuietPressable>
         </View>
       );
     }
@@ -450,9 +483,12 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
         <View style={styles.manualCityBlock}>
           <View style={styles.manualCityHeader}>
             <Text style={styles.cityPromptText}>Выберите город</Text>
-            <TouchableOpacity onPress={handleUseAllCities} style={styles.cityTextButton}>
+            <QuietPressable
+              onPress={handleUseAllCities}
+              style={styles.cityTextButton}
+            >
               <Text style={styles.cityTextButtonText}>Все</Text>
-            </TouchableOpacity>
+            </QuietPressable>
           </View>
           <FlatList
             horizontal
@@ -461,7 +497,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.manualCityList}
             renderItem={({ item }) => (
-              <TouchableOpacity
+              <QuietPressable
                 style={[
                   styles.manualCityChip,
                   selectedCityId === item.id && styles.manualCityChipActive,
@@ -477,7 +513,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
                 >
                   {item.name}
                 </Text>
-              </TouchableOpacity>
+              </QuietPressable>
             )}
           />
         </View>
@@ -503,12 +539,18 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
             <Text style={styles.cityPromptText} numberOfLines={1}>{userLocation.city}</Text>
           </View>
           <View style={styles.cityPromptActions}>
-            <TouchableOpacity style={styles.cityAcceptButton} onPress={handleConfirmDetectedCity}>
+            <QuietPressable
+              style={styles.cityAcceptButton}
+              onPress={handleConfirmDetectedCity}
+            >
               <Text style={styles.cityAcceptButtonText}>Да</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.cityGhostButton} onPress={handleShowManualCityPicker}>
+            </QuietPressable>
+            <QuietPressable
+              style={styles.cityGhostButton}
+              onPress={handleShowManualCityPicker}
+            >
               <Text style={styles.cityGhostButtonText}>Выбрать</Text>
-            </TouchableOpacity>
+            </QuietPressable>
           </View>
         </View>
       );
@@ -521,12 +563,18 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
           <Text style={styles.cityPromptHint}>Определим по геопозиции или выберите вручную</Text>
         </View>
         <View style={styles.cityPromptActions}>
-          <TouchableOpacity style={styles.cityAcceptButton} onPress={handleDetectCityAgain}>
+          <QuietPressable
+            style={styles.cityAcceptButton}
+            onPress={handleDetectCityAgain}
+          >
             <Text style={styles.cityAcceptButtonText}>Определить</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.cityGhostButton} onPress={handleShowManualCityPicker}>
+          </QuietPressable>
+          <QuietPressable
+            style={styles.cityGhostButton}
+            onPress={handleShowManualCityPicker}
+          >
             <Text style={styles.cityGhostButtonText}>Выбрать</Text>
-          </TouchableOpacity>
+          </QuietPressable>
         </View>
       </View>
     );
@@ -543,13 +591,55 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
     </View>
   );
 
+  const renderAllZoosSelection = () => {
+    if (mode !== 'select') {
+      return null;
+    }
+
+    const isSelected = activeZooId === ALL_ZOOS_ID;
+
+    return (
+      <QuietPressable
+        onPress={() => handlePressZoo(ALL_ZOOS_SELECTION)}
+        iosActiveOpacity={0.78}
+      >
+        <View style={[styles.card, styles.selectionCard, isSelected && styles.cardSelected]}>
+          <View style={styles.cardRow}>
+            <View style={[styles.zooIcon, styles.allZoosIcon]}>
+              <FontAwesome name="globe" size={42} color={Colors.light.tint} />
+            </View>
+
+            <View style={styles.cardInfo}>
+              <Text style={styles.zooName} numberOfLines={2}>{ALL_ZOOS_SELECTION.name}</Text>
+              <View style={styles.cityBadge}>
+                <FontAwesome name="map-marker" size={10} color={Colors.light.tint} />
+                <Text style={styles.cityBadgeText} numberOfLines={1}>
+                  Без фильтра по зоопарку
+                </Text>
+              </View>
+            </View>
+
+            <View style={[styles.selectControl, isSelected && styles.selectControlActive]}>
+              {isSelected ? (
+                <FontAwesome name="check" size={15} color="#fff" />
+              ) : null}
+            </View>
+          </View>
+        </View>
+      </QuietPressable>
+    );
+  };
+
   const renderZooItem = ({ item }: ListRenderItemInfo<Zoo>) => {
     const isSelected = activeZooId === item.id;
     const iconUrl = getZooIconUrl(item);
     const favorite = isFavoriteZoo(item.id);
 
     return (
-      <TouchableOpacity onPress={() => handlePressZoo(item)} activeOpacity={0.78}>
+      <QuietPressable
+        onPress={() => handlePressZoo(item)}
+        iosActiveOpacity={0.78}
+      >
         <View style={[styles.card, mode === 'select' && styles.selectionCard, isSelected && styles.cardSelected]}>
           <View style={styles.cardRow}>
             {iconUrl ? (
@@ -585,10 +675,10 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
                   </View>
                 ) : null}
                 {!isGuest ? (
-                  <TouchableOpacity
+                  <QuietPressable
                     accessibilityRole="button"
                     accessibilityLabel={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
-                    activeOpacity={0.75}
+                    iosActiveOpacity={0.75}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                     onPress={() => handleToggleFavoriteZoo(item)}
                     style={[styles.zooFavoriteButton, favorite && styles.zooFavoriteButtonActive]}
@@ -598,13 +688,13 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
                       size={22}
                       color={favorite ? '#e74c3c' : '#C9CDD2'}
                     />
-                  </TouchableOpacity>
+                  </QuietPressable>
                 ) : null}
               </View>
             )}
           </View>
         </View>
-      </TouchableOpacity>
+      </QuietPressable>
     );
   };
 
@@ -617,14 +707,17 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
       return (
         <View style={styles.centerContent}>
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={fetchZoos}>
+          <QuietPressable
+            style={styles.retryButton}
+            onPress={fetchZoos}
+          >
             <Text style={styles.retryButtonText}>Повторить</Text>
-          </TouchableOpacity>
+          </QuietPressable>
         </View>
       );
     }
 
-    if (filteredZoos.length === 0) {
+    if (filteredZoos.length === 0 && mode !== 'select') {
       return (
         <View style={styles.centerContent}>
           <Text style={styles.emptyText}>Зоопарков не найдено</Text>
@@ -637,6 +730,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
         data={filteredZoos}
         keyExtractor={(item) => item.id.toString()}
         renderItem={renderZooItem}
+        ListHeaderComponent={renderAllZoosSelection}
         contentContainerStyle={[
           styles.list,
           mode === 'select' && { paddingBottom: 132 + insets.bottom },
@@ -659,18 +753,18 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
       {mode === 'select' ? (
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
           <Text style={styles.footerHint}>Выбор можно изменить в настройках</Text>
-          <TouchableOpacity
+          <QuietPressable
             style={[styles.continueButton, buttonDisabled && styles.continueButtonDisabled]}
             onPress={handleConfirm}
             disabled={buttonDisabled}
-            activeOpacity={0.8}
+            iosActiveOpacity={0.8}
           >
             {confirming ? (
               <ActivityIndicator size="small" color="#fff" />
             ) : (
               <Text style={styles.continueButtonText}>Продолжить</Text>
             )}
-          </TouchableOpacity>
+          </QuietPressable>
         </View>
       ) : null}
     </View>
@@ -919,6 +1013,11 @@ const styles = StyleSheet.create({
   },
   iconPlaceholder: {
     backgroundColor: '#D9D9D9',
+  },
+  allZoosIcon: {
+    backgroundColor: 'rgba(45, 183, 68, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardInfo: {
     flex: 1,

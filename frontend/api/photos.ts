@@ -1,4 +1,5 @@
 import { apiRequest } from '@/api/apiClient';
+import { isDirectMediaUri } from '@/api/media';
 import { API_URL } from '@/constants/Config';
 
 export type PhotoContentType = 'animal' | 'zoo';
@@ -56,7 +57,7 @@ export function getObjectPhotoUrl(photo: ObjectPhoto): string | null {
     return null;
   }
 
-  if (/^https?:\/\//i.test(filepath)) {
+  if (isDirectMediaUri(filepath)) {
     return filepath;
   }
 
