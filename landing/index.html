@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="ЛЕОГИД - аудиогиды, викторины и адаптированный контент для прогулки по зоопарку."
+    />
+    <title>ЛЕОГИД — ваш проводник в мире животных</title>
+    <link rel="icon" href="./assets/figma/logo-small.png" />
+    <link rel="preload" href="./assets/figma/leogid-logo-pill.svg" as="image" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="intro-pending intro-lock">
+    <div class="intro-overlay" data-intro-overlay aria-hidden="true">
+      <video class="intro-video" data-intro-video src="./assets/video/intro.mp4" poster="./assets/figma/hero-optimized.jpg" autoplay muted playsinline preload="auto"></video>
+      <div class="intro-dim"></div>
+      <div class="intro-brand">
+        <img src="./assets/figma/leogid-logo-pill.svg" alt="ЛЕОГИД" width="363" height="104" fetchpriority="high" />
+      </div>
+    </div>
+
+    <header class="site-header" data-header>
+      <div class="header-shell">
+        <a class="brand" href="#top" aria-label="ЛЕОГИД">
+          <img src="./assets/figma/logo-small.png" alt="" width="36" height="36" decoding="async" />
+          <span>ЛЕОГИД</span>
+        </a>
+
+        <nav class="nav" data-nav aria-label="Основная навигация">
+          <a href="#project">О ЛЕОГИДЕ</a>
+          <a href="#features">Что внутри</a>
+          <a href="#stats">В цифрах</a>
+        </nav>
+
+        <a class="header-cta" href="#download">Скачать приложение</a>
+
+        <button class="menu-toggle" type="button" aria-label="Открыть меню" data-menu-toggle>
+          <span></span>
+          <span></span>
+        </button>
+      </div>
+    </header>
+
+    <main id="top" class="page-shell">
+      <section class="hero" id="project" aria-labelledby="hero-title">
+        <div class="hero-card">
+          <video class="hero-media" data-hero-video src="./assets/video/intro.mp4" poster="./assets/figma/hero-optimized.jpg" muted playsinline preload="metadata"></video>
+          <div class="hero-shade"></div>
+          <div class="hero-content">
+            <h1 id="hero-title">
+              <span class="hero-logo-pill">
+                <img src="./assets/figma/leogid-logo-pill.svg" alt="ЛЕОГИД" width="363" height="104" fetchpriority="high" />
+              </span>
+              <span>ваш проводник</span>
+              <span>в мире животных</span>
+            </h1>
+            <p>
+              Изучайте животных в зоопарках с помощью профессиональных аудиогидов,
+              интересных викторин и адаптированного контента для любого возраста.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="app-card features" id="features" aria-labelledby="features-title" data-feature-demo>
+        <h2 id="features-title">Всё, что нужно для увлекательной прогулки по зоопарку</h2>
+
+        <div class="feature-grid">
+          <article class="feature-card audio-card">
+            <div class="feature-visual">
+              <img src="./assets/figma/audio.jpg" alt="" width="900" height="1125" loading="lazy" decoding="async" />
+              <div class="waveform" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="audio-meta">
+                <span class="play-dot" aria-hidden="true"></span>
+                <span>
+                  <strong>Амурский тигр</strong>
+                  <small data-audio-time>1:24 / 3:42</small>
+                </span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 17v-3a7 7 0 0 1 14 0v3M5 17a2 2 0 0 0 2 2h1v-6H7a2 2 0 0 0-2 2v2ZM19 17a2 2 0 0 1-2 2h-1v-6h1a2 2 0 0 1 2 2v2Z" />
+                </svg>
+              </div>
+            </div>
+            <h3>Аудиогиды</h3>
+            <p>Профессиональные аудиоистории о животных.</p>
+          </article>
+
+          <article class="feature-card quiz-card">
+            <div class="quiz-panel">
+              <div class="quiz-top">
+                <span>Вопрос 3 / 5</span>
+                <strong>+10 XP</strong>
+              </div>
+              <h4>Где обитает красная панда?</h4>
+              <button type="button" data-quiz-option="wrong"><span aria-hidden="true"></span>Африка</button>
+              <button type="button" class="active" data-quiz-option="correct"><span aria-hidden="true"></span>Гималаи</button>
+            </div>
+            <h3>Викторины</h3>
+            <p>Проверяйте знания после знакомства с животными.</p>
+          </article>
+
+          <article class="feature-card favorite-card">
+            <div class="saved-list">
+              <div>
+                <img src="./assets/figma/quiz.jpg" alt="" width="400" height="600" loading="lazy" decoding="async" />
+                <span><strong>Лев</strong><small>Сохранено</small></span>
+                <b aria-hidden="true" data-save-heart>♥</b>
+              </div>
+              <div>
+                <img src="./assets/figma/favorites.jpg" alt="" width="400" height="600" loading="lazy" decoding="async" />
+                <span><strong>Красная панда</strong><small>Сохранено</small></span>
+                <b aria-hidden="true" data-save-heart>♥</b>
+              </div>
+              <div>
+                <img src="./assets/figma/adaptation.jpg" alt="" width="400" height="600" loading="lazy" decoding="async" />
+                <span><strong>Лиса</strong><small>Сохранено</small></span>
+                <b aria-hidden="true" data-save-heart>♥</b>
+              </div>
+            </div>
+            <h3>Избранное</h3>
+            <p>Сохраняйте понравившихся животных и возвращайтесь к ним позже.</p>
+          </article>
+
+          <article class="feature-card age-card">
+            <div class="age-widget">
+              <span>Возраст ребёнка</span>
+              <div class="age-pills">
+                <b data-age="3">3+</b><b class="active" data-age="6">6+</b><b data-age="9">9+</b><b data-age="12">12+</b>
+              </div>
+              <div class="age-note">
+                <small data-age-label>Для 6+</small>
+                <p data-age-text>«Слон может весить как 80 первоклассников вместе!»</p>
+              </div>
+            </div>
+            <h3>Возрастная адаптация</h3>
+            <p>Контент автоматически адаптируется под выбранную возрастную категорию.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="app-card interface-showcase" aria-labelledby="interface-title" data-interface-demo>
+        <h2 id="interface-title">Интерфейс, который приятно использовать</h2>
+        <div class="interface-visual" aria-label="Макет мобильного интерфейса">
+          <img
+            class="interface-glow"
+            src="./assets/figma/photofon-glow.svg"
+            alt=""
+            width="1098"
+            height="1098"
+            loading="lazy"
+            decoding="async"
+          />
+          <img
+            class="interface-phone"
+            src="./assets/figma/photofon-phone-760.png"
+            alt=""
+            width="367"
+            height="760"
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
+      </section>
+
+      <section class="app-card audience" aria-labelledby="audience-title" data-audience-demo>
+        <h2 id="audience-title">Один продукт — для разных пользователей</h2>
+        <div class="audience-grid">
+          <article class="audience-card large">
+            <img src="./assets/figma/audience-kids.jpg" alt="" width="1400" height="2100" loading="lazy" decoding="async" />
+            <div>
+              <h3>Дети</h3>
+              <p>Знакомство с животными через игру и аудиоистории.</p>
+            </div>
+          </article>
+          <article class="audience-card">
+            <img src="./assets/figma/audience-family.jpg" alt="" width="1000" height="770" loading="lazy" decoding="async" />
+            <div>
+              <h3>Семьи</h3>
+              <p>Совместный визит в зоопарк превращается в приключение.</p>
+            </div>
+          </article>
+          <article class="audience-card">
+            <img src="./assets/figma/audience-school.jpg" alt="" width="1000" height="706" loading="lazy" decoding="async" />
+            <div>
+              <h3>Школьники</h3>
+              <p>Дополнительный материал для уроков биологии.</p>
+            </div>
+          </article>
+          <article class="audience-card large">
+            <img src="./assets/figma/audience-zoo.jpg" alt="" width="1400" height="934" loading="lazy" decoding="async" />
+            <div>
+              <h3>Зоопарки</h3>
+              <p>Современный цифровой сервис для посетителей.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="app-card stats" id="stats" aria-labelledby="stats-title" data-stats-demo>
+        <h2 id="stats-title">Что уже умеет ЛЕОГИД</h2>
+        <div class="stats-grid">
+          <article class="stat-card animals">
+            <span>В коллекции</span>
+            <div class="animal-strip" aria-hidden="true">
+              <img src="./assets/figma/favorites.jpg" alt="" width="400" height="600" loading="lazy" decoding="async" />
+              <img src="./assets/figma/audio.jpg" alt="" width="900" height="1125" loading="lazy" decoding="async" />
+              <img src="./assets/figma/audience-kids.jpg" alt="" width="1400" height="2100" loading="lazy" decoding="async" />
+              <img src="./assets/figma/audience-zoo.jpg" alt="" width="1400" height="934" loading="lazy" decoding="async" />
+            </div>
+            <strong data-stat-value="1200" data-stat-suffix="+">1200+</strong>
+            <p>животных в базе</p>
+          </article>
+
+          <article class="stat-card audio-stat dark">
+            <span>Аудиогиды</span>
+            <div class="mini-wave" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+            <strong data-stat-value="100" data-stat-suffix="+">100+</strong>
+            <p>аудиоисторий</p>
+          </article>
+
+          <article class="stat-card quiz-stat">
+            <span>Викторины</span>
+            <div class="quiz-stat-visual" aria-hidden="true">
+              <div class="quiz-badge">?</div>
+              <div class="quiz-answer-stack">
+                <i></i>
+                <i></i>
+                <i></i>
+              </div>
+              <div class="quiz-check"></div>
+            </div>
+            <strong data-stat-value="50" data-stat-suffix="+">50+</strong>
+            <p>квизов</p>
+          </article>
+
+          <article class="stat-card">
+            <span>Возрастные категории</span>
+            <div class="age-pills compact">
+              <b>3+</b><b class="active">6+</b><b>9+</b><b>12+</b><b>16+</b>
+            </div>
+            <strong data-stat-value="5">5</strong>
+            <p>адаптаций контента</p>
+          </article>
+
+          <article class="stat-card offline">
+            <span>Режим работы</span>
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M6 23.5 26 6M9.5 11.4A10.2 10.2 0 0 1 16 9.1c4.1 0 7.7 2.4 9.4 5.8M13 16.1a5.4 5.4 0 0 1 3-1c1.2 0 2.4.4 3.3 1.1M15.7 21h.6" />
+            </svg>
+            <strong>Офлайн</strong>
+            <p>работает без интернета</p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer-card" id="download" data-footer-demo>
+      <div class="footer-inner">
+        <div class="footer-cta">
+          <h2>Откройте мир животных вместе с нами.</h2>
+          <a class="download-button" href="#top">
+            <span>Скачать приложение</span>
+            <b aria-hidden="true">→</b>
+          </a>
+        </div>
+
+        <div class="footer-info">
+          <div>
+            <img src="./assets/figma/fsi.png" alt="Фонд содействия инновациям" width="334" height="190" loading="lazy" decoding="async" />
+            <p>
+              Проект создан при поддержке Федерального государственного бюджетного
+              учреждения «Фонд содействия развитию малых форм предприятий в
+              научно-технической сфере» в рамках программы «Студенческий стартап»
+              федерального проекта «Платформа университетского технологического
+              предпринимательства».
+            </p>
+          </div>
+          <address>
+            <strong>ООО «АЙТИ-ЛЕО»</strong>
+            <a href="mailto:itleo.tomsk@gmail.com">itleo.tomsk@gmail.com</a>
+          </address>
+        </div>
+
+        <div class="footer-bottom">
+          <span>© 2026 ООО «АЙТИ-ЛЕО»</span>
+          <nav aria-label="Навигация в футере">
+            <a href="#project">О ЛЕОГИДЕ</a>
+            <a href="#features">Что внутри</a>
+            <a href="#stats">В цифрах</a>
+          </nav>
+        </div>
+      </div>
+    </footer>
+
+    <script src="./script.js" defer></script>
+  </body>
+</html>
