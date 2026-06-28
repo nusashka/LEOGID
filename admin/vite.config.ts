@@ -50,6 +50,7 @@ export default defineConfig(({ mode }) => {
   const backendUrl = env.VITE_BACKEND_URL || 'http://127.0.0.1:9000';
 
   return {
+    base: mode === 'production' ? '/admin/' : '/',
     plugins: [react()],
     server: {
       host: '0.0.0.0',

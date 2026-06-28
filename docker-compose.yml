@@ -1,24 +1,27 @@
 include:
   - backend/docker-compose.yml
 
-services:  
+services:
   certbot:
     image: certbot/certbot
+    profiles:
+      - certbot
     volumes:
       - ./certbot/www:/var/www/certbot
       - ./certbot/conf:/etc/letsencrypt
 
   nginx:
     build:
-      context: ./admin
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: nginx/Dockerfile
     container_name: leogid_nginx
     ports:
       - "80:80"
       - "443:443"
     volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
       - ./certbot/www:/var/www/certbot
       - ./certbot/conf:/etc/letsencrypt
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
