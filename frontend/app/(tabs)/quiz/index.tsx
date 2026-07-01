@@ -1,5 +1,7 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
+  Animated,
   StyleSheet,
   FlatList,
   TouchableOpacity,
@@ -12,33 +14,52 @@ import { fetchQuizzes } from '@/api/quiz';
 import type { Quiz } from '@/types/quiz';
 import type { Animal } from '@/types/animal';
 import { getRefreshToken, isGuestSession } from '@/api/auth';
-import { fetchMe } from '@/api/user';
-import { AGE_CATEGORIES } from '@/constants/AgeCategories';
+import { fetchAgeCategoryName, fetchMe, getCachedUserAgeCategoryId } from '@/api/user';
 import { TabAppBar } from '@/components/TabAppBar';
 import { useZooSelection } from '@/context/ZooSelectionContext';
 import { apiRequest } from '@/api/apiClient';
 
+const QUIZ_LIST_BOTTOM_PADDING = 112;
+
 export default function QuizListScreen() {
   const router = useRouter();
-  const { selectedZoo } = useZooSelection();
+  const { selectedZoo, loading: isZooSelectionLoading } = useZooSelection();
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isGuest, setIsGuest] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [ageCategoryLabel, setAgeCategoryLabel] = useState('');
+  const loadRequestIdRef = useRef(0);
+  const hasLoadedQuizzesRef = useRef(false);
+  const loadedAgeCategoryIdRef = useRef<number | null>(null);
+  const contentOpacity = useRef(new Animated.Value(0)).current;
+  const contentTranslateY = useRef(new Animated.Value(8)).current;
+  const shouldShowLoader = isLoading || isZooSelectionLoading;
 
-  const checkAuthAndLoadQuizzes = useCallback(async () => {
+  const checkAuthAndLoadQuizzes = useCallback(async (options?: { showLoader?: boolean }) => {
+    const requestId = loadRequestIdRef.current + 1;
+    loadRequestIdRef.current = requestId;
+    const isCurrentRequest = () => requestId === loadRequestIdRef.current;
+    const showLoader = options?.showLoader ?? true;
+
+    if (showLoader) {
+      contentOpacity.setValue(0);
+      contentTranslateY.setValue(8);
+      setIsLoading(true);
+    }
+
     try {
-      const isGuestUser = await isGuestSession();
-      if (isGuestUser) {
-        setIsGuest(true);
-        setQuizzes([]);
-        setError('Раздел викторин доступен только для авторизованных пользователей');
+      const [isGuestUser, refreshToken] = await Promise.all([
+        isGuestSession(),
+        getRefreshToken(),
+      ]);
+
+      if (!isCurrentRequest()) {
         return;
       }
 
-      const refreshToken = await getRefreshToken();
-      if (!refreshToken) {
+      if (isGuestUser || !refreshToken) {
         setIsGuest(true);
         setQuizzes([]);
         setError('Раздел викторин доступен только для авторизованных пользователей');
@@ -46,20 +67,37 @@ export default function QuizListScreen() {
       }
 
       setIsGuest(false);
-      const user = await fetchMe();
-      const ageCategoryId = user.age_category_id;
-      const matchedAgeCategory = AGE_CATEGORIES.find(
-        (category) => category.id === ageCategoryId
-      );
-      setAgeCategoryLabel(matchedAgeCategory?.label ?? 'Ваша категория');
+      setError(null);
 
-      const allQuizzes = await fetchQuizzes();
+      const user = await fetchMe();
+
+      if (!isCurrentRequest()) {
+        return;
+      }
+
+      const ageCategoryId = user.age_category_id;
+
+      const [resolvedAgeCategoryLabel, allQuizzes, zooAnimals] = await Promise.all([
+        ageCategoryId != null
+          ? fetchAgeCategoryName(ageCategoryId).catch(() => 'Ваша категория')
+          : Promise.resolve('Не указана'),
+        fetchQuizzes({ ageCategoryId, isActive: true }),
+        selectedZoo?.id
+          ? apiRequest<Animal[]>(`/animals/?zoo_id=${encodeURIComponent(String(selectedZoo.id))}`)
+          : Promise.resolve<Animal[] | null>(null),
+      ]);
+
+      if (!isCurrentRequest()) {
+        return;
+      }
+
+      setAgeCategoryLabel(resolvedAgeCategoryLabel);
+
       let filteredQuizzes = allQuizzes.filter(
         (q) => q.is_active && q.age_category_id === ageCategoryId
       );
 
-      if (selectedZoo?.id) {
-        const zooAnimals = await apiRequest<Animal[]>(`/animals/?zoo_id=${selectedZoo.id}`);
+      if (zooAnimals) {
         const zooAnimalIds = new Set(zooAnimals.map((animal) => animal.id));
         filteredQuizzes = filteredQuizzes.filter(
           (quiz) => quiz.animal_id != null && zooAnimalIds.has(quiz.animal_id)
@@ -67,18 +105,67 @@ export default function QuizListScreen() {
       }
 
       setQuizzes(filteredQuizzes);
+      loadedAgeCategoryIdRef.current = ageCategoryId;
+      hasLoadedQuizzesRef.current = true;
       setError(null);
     } catch (err: any) {
+      if (!isCurrentRequest()) {
+        return;
+      }
+
       console.error('Error loading quizzes:', err);
       setError('Ошибка загрузки викторин');
+    } finally {
+      if (showLoader && isCurrentRequest()) {
+        setIsLoading(false);
+      }
     }
-  }, [selectedZoo?.id]);
+  }, [contentOpacity, contentTranslateY, selectedZoo?.id]);
+
+  useEffect(() => {
+    if (isZooSelectionLoading) {
+      return;
+    }
+
+    checkAuthAndLoadQuizzes();
+  }, [checkAuthAndLoadQuizzes, isZooSelectionLoading]);
 
   useFocusEffect(
     useCallback(() => {
+      if (isZooSelectionLoading || !hasLoadedQuizzesRef.current) {
+        return;
+      }
+
+      const currentAgeCategoryId = getCachedUserAgeCategoryId();
+      if (
+        currentAgeCategoryId === undefined ||
+        currentAgeCategoryId === loadedAgeCategoryIdRef.current
+      ) {
+        return;
+      }
+
       checkAuthAndLoadQuizzes();
-    }, [checkAuthAndLoadQuizzes])
+    }, [checkAuthAndLoadQuizzes, isZooSelectionLoading])
   );
+
+  useEffect(() => {
+    if (shouldShowLoader) {
+      return;
+    }
+
+    Animated.parallel([
+      Animated.timing(contentOpacity, {
+        toValue: 1,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+      Animated.timing(contentTranslateY, {
+        toValue: 0,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [contentOpacity, contentTranslateY, shouldShowLoader]);
 
   const handleRefresh = useCallback(async () => {
     if (isRefreshing) {
@@ -87,7 +174,7 @@ export default function QuizListScreen() {
 
     setIsRefreshing(true);
     try {
-      await checkAuthAndLoadQuizzes();
+      await checkAuthAndLoadQuizzes({ showLoader: false });
     } finally {
       setIsRefreshing(false);
     }
@@ -108,7 +195,7 @@ export default function QuizListScreen() {
     />
   );
 
-  if (isGuest) {
+  if (isGuest && !shouldShowLoader) {
     return (
       <View style={styles.container}>
         <TabAppBar title="Викторины" />
@@ -153,53 +240,75 @@ export default function QuizListScreen() {
   return (
     <View style={styles.container}>
       <TabAppBar title="Викторины" />
-      {error ? (
-        <ScrollView
-          style={styles.list}
-          contentContainerStyle={styles.centerScrollContent}
-          refreshControl={refreshControl}
-          alwaysBounceVertical
-          bounces
-          overScrollMode="always"
-        >
-          <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity
-            style={styles.retryButton}
-            onPress={checkAuthAndLoadQuizzes}
-            activeOpacity={0.7}
+      <View style={styles.contentShell}>
+        {shouldShowLoader ? (
+          <View style={styles.loadingContent}>
+            <ActivityIndicator
+              size="large"
+              color="#2DB744"
+              accessibilityLabel="Загрузка викторин"
+            />
+          </View>
+        ) : (
+          <Animated.View
+            style={[
+              styles.animatedContent,
+              {
+                opacity: contentOpacity,
+                transform: [{ translateY: contentTranslateY }],
+              },
+            ]}
           >
-            <Text style={styles.retryButtonText}>Повторить</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      ) : quizzes.length === 0 ? (
-        <ScrollView
-          style={styles.list}
-          contentContainerStyle={styles.centerScrollContent}
-          refreshControl={refreshControl}
-          alwaysBounceVertical
-          bounces
-          overScrollMode="always"
-        >
-          <Text style={styles.emptyText}>
-            Нет доступных викторин для вашей возрастной категории
-          </Text>
-        </ScrollView>
-      ) : (
-        <FlatList
-          data={quizzes}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={renderQuizItem}
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          ItemSeparatorComponent={() => <View style={styles.cardSeparator} />}
-          showsVerticalScrollIndicator={false}
-          onRefresh={handleRefresh}
-          refreshing={isRefreshing}
-          alwaysBounceVertical
-          bounces
-          overScrollMode="always"
-        />
-      )}
+            {error ? (
+              <ScrollView
+                style={styles.list}
+                contentContainerStyle={styles.centerScrollContent}
+                refreshControl={refreshControl}
+                alwaysBounceVertical
+                bounces
+                overScrollMode="always"
+              >
+                <Text style={styles.errorText}>{error}</Text>
+                <TouchableOpacity
+                  style={styles.retryButton}
+                  onPress={() => checkAuthAndLoadQuizzes()}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.retryButtonText}>Повторить</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            ) : quizzes.length === 0 ? (
+              <ScrollView
+                style={styles.list}
+                contentContainerStyle={styles.centerScrollContent}
+                refreshControl={refreshControl}
+                alwaysBounceVertical
+                bounces
+                overScrollMode="always"
+              >
+                <Text style={styles.emptyText}>
+                  Нет доступных викторин для вашей возрастной категории
+                </Text>
+              </ScrollView>
+            ) : (
+              <FlatList
+                data={quizzes}
+                keyExtractor={(item) => item.id.toString()}
+                renderItem={renderQuizItem}
+                style={styles.list}
+                contentContainerStyle={styles.listContent}
+                ItemSeparatorComponent={() => <View style={styles.cardSeparator} />}
+                showsVerticalScrollIndicator={false}
+                onRefresh={handleRefresh}
+                refreshing={isRefreshing}
+                alwaysBounceVertical
+                bounces
+                overScrollMode="always"
+              />
+            )}
+          </Animated.View>
+        )}
+      </View>
     </View>
   );
 }
@@ -219,11 +328,24 @@ const styles = StyleSheet.create({
   listContent: {
     flexGrow: 1,
     padding: 16,
-    paddingBottom: 28,
+    paddingBottom: QUIZ_LIST_BOTTOM_PADDING,
     backgroundColor: 'transparent',
   },
   list: {
     flex: 1,
+  },
+  contentShell: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  animatedContent: {
+    flex: 1,
+  },
+  loadingContent: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'transparent',
   },
   cardSeparator: {
     height: 14,

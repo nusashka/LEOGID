@@ -24,6 +24,7 @@ import { useFocusEffect } from 'expo-router';
 
 import { apiRequest } from '@/api/apiClient';
 import { getUploadUrl } from '@/api/media';
+import { FadeInContent } from '@/components/FadeInContent';
 import { TabAppBar } from '@/components/TabAppBar';
 import Colors from '@/constants/Colors';
 import { useFavorites } from '@/context/FavoritesContext';
@@ -46,6 +47,7 @@ const ZOOS_CACHE_KEY = 'zoos_cache';
 const MAX_DESCRIPTION_LENGTH = 100;
 const EARTH_RADIUS_KM = 6371;
 const ANDROID_NO_RIPPLE = { color: 'transparent' };
+const TAB_LIST_BOTTOM_PADDING = 112;
 
 type QuietPressableProps = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
@@ -392,6 +394,12 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
 
   const activeZooId = mode === 'select' ? draftZoo?.id : activeSelectedZoo?.id;
   const buttonDisabled = !draftZoo || confirming;
+  const zooResultsAnimationKey = [
+    mode,
+    selectedCityId ?? 'all',
+    searchQuery,
+    filteredZoos.length,
+  ].join(':');
 
   const renderSearch = () => (
     <View style={styles.searchWrapper}>
@@ -725,7 +733,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
       );
     }
 
-    return (
+    const zooList = (
       <FlatList
         data={filteredZoos}
         keyExtractor={(item) => item.id.toString()}
@@ -733,6 +741,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
         ListHeaderComponent={renderAllZoosSelection}
         contentContainerStyle={[
           styles.list,
+          mode === 'browse' && { paddingBottom: TAB_LIST_BOTTOM_PADDING + insets.bottom },
           mode === 'select' && { paddingBottom: 132 + insets.bottom },
         ]}
         style={styles.flatList}
@@ -741,6 +750,16 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       />
+    );
+
+    if (mode !== 'browse') {
+      return zooList;
+    }
+
+    return (
+      <FadeInContent triggerKey={zooResultsAnimationKey}>
+        {zooList}
+      </FadeInContent>
     );
   };
 

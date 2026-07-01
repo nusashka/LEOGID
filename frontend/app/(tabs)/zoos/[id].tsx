@@ -587,7 +587,7 @@ const styles = StyleSheet.create({
     },
     animalName: {
         fontSize: 18,
-        fontWeight: 'bold',
+        fontFamily: 'SNPro-Bold',
         marginBottom: 2,
         color: '#000',
     },

@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   GestureResponderEvent,
   Image,
   Modal,
@@ -21,6 +22,12 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import {
+  getCachedImageSource,
+  isCachedImageFileReady,
+  markCachedImageLoaded,
+  prefetchCachedImage,
+} from '@/api/media';
 import { Text, View } from '@/components/Themed';
 
 export interface PhotoViewerItem {
@@ -34,6 +41,7 @@ interface PhotoViewerModalProps {
   initialIndex?: number;
   onClose: () => void;
   controlsVisible?: boolean;
+  onInitialImageLoad?: () => void;
   onIndexChange?: (index: number) => void;
 }
 
@@ -46,6 +54,7 @@ const DOUBLE_TAP_ZOOM_SCALE = 2.25;
 const ANDROID_MAX_ZOOM_SCALE = 4;
 const ANDROID_ANIMATION_DURATION = 150;
 const ANDROID_PINCH_OUT_DEADZONE = 0.93;
+const PHOTO_VIEWER_OPEN_CROSSFADE_DURATION = 260;
 
 export const PhotoViewerOverlay: React.FC<PhotoViewerModalProps> = ({
   visible,
@@ -53,19 +62,62 @@ export const PhotoViewerOverlay: React.FC<PhotoViewerModalProps> = ({
   initialIndex = 0,
   onClose,
   controlsVisible = true,
+  onInitialImageLoad,
   onIndexChange,
 }) => {
   const viewerScrollRef = useRef<ScrollView>(null);
   const zoomScrollRefs = useRef<Record<number, ScrollView | null>>({});
   const initialViewerIndexRef = useRef(initialIndex);
+  const initialImageLoadNotifiedRef = useRef<string | null>(null);
+  const activeViewerUriRef = useRef<string | null>(null);
   const viewerTouchStartRef = useRef({ x: 0, y: 0, time: 0 });
   const lastTapRef = useRef({ index: -1, time: 0 });
   const [viewerSize, setViewerSize] = useState({ width: 0, height: 0 });
   const [viewerIndex, setViewerIndex] = useState(initialIndex);
   const [viewerStartIndex, setViewerStartIndex] = useState(initialIndex);
+  const [currentImageLoaded, setCurrentImageLoaded] = useState(false);
+  const [currentImageRendered, setCurrentImageRendered] = useState(false);
+  const [, setImageSourceVersion] = useState(0);
+  const [remoteFallbackUris, setRemoteFallbackUris] = useState<Set<string>>(() => new Set());
+  const imageRevealProgress = useSharedValue(0);
+  const openingCrossfadeProgress = useSharedValue(0);
   const [zoomedIndex, setZoomedIndex] = useState<number | null>(null);
   const [viewerZoomScale, setViewerZoomScale] = useState(1);
   const insets = useSafeAreaInsets();
+  const activeViewerUri = items[viewerIndex]?.uri ?? items[initialViewerIndexRef.current]?.uri ?? null;
+
+  const allowRemoteFallback = (uri: string) => {
+    setRemoteFallbackUris((currentUris) => {
+      if (currentUris.has(uri)) {
+        return currentUris;
+      }
+
+      const nextUris = new Set(currentUris);
+      nextUris.add(uri);
+      return nextUris;
+    });
+  };
+
+  const refreshViewerSource = (uri: string) => {
+    prefetchCachedImage(uri)
+      .then(() => {
+        if (activeViewerUriRef.current !== uri) {
+          return;
+        }
+
+        if (!isCachedImageFileReady(uri)) {
+          allowRemoteFallback(uri);
+        }
+
+        setImageSourceVersion((version) => version + 1);
+      })
+      .catch(() => {
+        if (activeViewerUriRef.current === uri) {
+          allowRemoteFallback(uri);
+          setImageSourceVersion((version) => version + 1);
+        }
+      });
+  };
 
   useEffect(() => {
     if (!visible) {
@@ -73,13 +125,57 @@ export const PhotoViewerOverlay: React.FC<PhotoViewerModalProps> = ({
     }
 
     const boundedIndex = Math.max(0, Math.min(initialIndex, items.length - 1));
+    const initialUri = items[boundedIndex]?.uri ?? null;
+
     initialViewerIndexRef.current = boundedIndex;
+    initialImageLoadNotifiedRef.current = null;
+    activeViewerUriRef.current = initialUri;
+    openingCrossfadeProgress.value = 0;
     setViewerIndex(boundedIndex);
     setViewerStartIndex(boundedIndex);
+    const initialLoaded = isCachedImageFileReady(initialUri);
+    imageRevealProgress.value = initialLoaded ? 1 : 0;
+    setCurrentImageLoaded(initialLoaded);
+    setCurrentImageRendered(false);
     setZoomedIndex(null);
     setViewerZoomScale(1);
     onIndexChange?.(boundedIndex);
+    if (initialUri) {
+      refreshViewerSource(initialUri);
+    }
   }, [initialIndex, items.length, visible]);
+
+  useEffect(() => {
+    activeViewerUriRef.current = activeViewerUri;
+
+    if (!activeViewerUri) {
+      setCurrentImageLoaded(false);
+      setCurrentImageRendered(false);
+      imageRevealProgress.value = 0;
+      return;
+    }
+
+    const loaded = isCachedImageFileReady(activeViewerUri);
+    imageRevealProgress.value = loaded ? 1 : 0;
+    setCurrentImageLoaded(loaded);
+    setCurrentImageRendered(false);
+    refreshViewerSource(activeViewerUri);
+  }, [activeViewerUri]);
+
+  useEffect(() => {
+    if (!visible) {
+      openingCrossfadeProgress.value = 0;
+      return;
+    }
+
+    if (!viewerSize.width || !currentImageRendered) {
+      return;
+    }
+
+    openingCrossfadeProgress.value = withTiming(1, {
+      duration: PHOTO_VIEWER_OPEN_CROSSFADE_DURATION,
+    });
+  }, [currentImageRendered, openingCrossfadeProgress, viewerSize.width, visible]);
 
   useEffect(() => {
     if (!visible || !viewerSize.width) {
@@ -111,6 +207,10 @@ export const PhotoViewerOverlay: React.FC<PhotoViewerModalProps> = ({
 
     setViewerIndex(boundedIndex);
     onIndexChange?.(boundedIndex);
+    const boundedUri = items[boundedIndex]?.uri;
+    const loaded = isCachedImageFileReady(boundedUri);
+    imageRevealProgress.value = loaded ? 1 : 0;
+    setCurrentImageLoaded(loaded);
     setZoomedIndex(null);
     setViewerZoomScale(1);
     resetZoomScrolls();
@@ -249,9 +349,45 @@ export const PhotoViewerOverlay: React.FC<PhotoViewerModalProps> = ({
     });
   };
 
+  const handleImageLoad = (index: number) => {
+    const loadedUri = items[index]?.uri;
+
+    if (!loadedUri) {
+      return;
+    }
+
+    markCachedImageLoaded(loadedUri);
+
+    if (loadedUri === activeViewerUri) {
+      setCurrentImageRendered(true);
+      setCurrentImageLoaded(true);
+      imageRevealProgress.value = withTiming(1, { duration: 220 });
+    }
+
+    const initialUri = items[initialViewerIndexRef.current]?.uri;
+
+    if (initialUri === loadedUri && initialImageLoadNotifiedRef.current !== loadedUri) {
+      initialImageLoadNotifiedRef.current = loadedUri;
+      onInitialImageLoad?.();
+    }
+  };
+
+  const loadingOverlayAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: 1 - imageRevealProgress.value,
+  }));
+
+  const openingCoverAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: 1 - openingCrossfadeProgress.value,
+  }));
+
   if (!visible || items.length === 0) {
     return null;
   }
+
+  const canShowOpeningCover = Boolean(
+    activeViewerUri &&
+    (isCachedImageFileReady(activeViewerUri) || remoteFallbackUris.has(activeViewerUri))
+  );
 
   return (
     <NativeView
@@ -271,6 +407,82 @@ export const PhotoViewerOverlay: React.FC<PhotoViewerModalProps> = ({
           }
         : {})}
     >
+      <Reanimated.View style={styles.viewerStage}>
+        {Platform.OS === 'android' ? (
+          <AndroidPhotoViewer
+            key={`android-viewer-${visible ? 'open' : 'closed'}-${viewerStartIndex}`}
+            closeViewer={closeViewer}
+            initialIndex={viewerStartIndex}
+            items={items}
+            onIndexChange={onIndexChange}
+            setViewerIndex={setViewerIndex}
+            viewerIndex={viewerIndex}
+            viewerSize={viewerSize}
+            onImageLoad={handleImageLoad}
+            remoteFallbackUris={remoteFallbackUris}
+          />
+        ) : (
+          <ScrollView
+            ref={viewerScrollRef}
+            horizontal
+            pagingEnabled
+            snapToInterval={viewerSize.width || undefined}
+            snapToAlignment="start"
+            decelerationRate="fast"
+            disableIntervalMomentum
+            scrollEnabled={zoomedIndex === null && viewerZoomScale <= 1.01}
+            showsHorizontalScrollIndicator={false}
+            onScroll={handleViewerScroll}
+            onMomentumScrollEnd={handleViewerScrollEnd}
+            scrollEventThrottle={16}
+          >
+            {viewerSize.width > 0 ? items.map((item, index) => (
+              <ScrollView
+                key={`viewer-${item.id ?? item.uri}-${index}`}
+                ref={(ref) => {
+                  zoomScrollRefs.current[index] = ref;
+                }}
+                style={{ width: viewerSize.width, height: viewerSize.height }}
+                contentContainerStyle={styles.zoomContent}
+                onTouchStart={handleViewerTouchStart}
+                onTouchEnd={(event) => handleViewerTouchEnd(event, index)}
+                onScroll={(event) => handleZoomScroll(event, index)}
+                scrollEventThrottle={16}
+                maximumZoomScale={4}
+                minimumZoomScale={1}
+                showsVerticalScrollIndicator={false}
+                showsHorizontalScrollIndicator={false}
+                bouncesZoom
+                centerContent
+              >
+                {isCachedImageFileReady(item.uri) || remoteFallbackUris.has(item.uri) ? (
+                  <Image
+                    source={getCachedImageSource(item.uri)}
+                    onLoad={() => handleImageLoad(index)}
+                    style={[
+                      styles.viewerPhoto,
+                      { width: viewerSize.width, height: viewerSize.height },
+                    ]}
+                    resizeMode="contain"
+                  />
+                ) : null}
+              </ScrollView>
+            )) : null}
+          </ScrollView>
+        )}
+      </Reanimated.View>
+      {activeViewerUri && canShowOpeningCover ? (
+        <Reanimated.View
+          pointerEvents="none"
+          style={[styles.viewerOpeningCover, openingCoverAnimatedStyle]}
+        >
+          <Reanimated.Image
+            source={getCachedImageSource(activeViewerUri)}
+            style={styles.viewerOpeningCoverImage}
+            resizeMode="contain"
+          />
+        </Reanimated.View>
+      ) : null}
       <View
         pointerEvents={controlsVisible ? 'auto' : 'none'}
         style={[
@@ -293,64 +505,16 @@ export const PhotoViewerOverlay: React.FC<PhotoViewerModalProps> = ({
           {viewerIndex + 1}/{items.length}
         </Text>
       </View>
-
-      {Platform.OS === 'android' ? (
-        <AndroidPhotoViewer
-          key={`android-viewer-${visible ? 'open' : 'closed'}-${viewerStartIndex}`}
-          closeViewer={closeViewer}
-          initialIndex={viewerStartIndex}
-          items={items}
-          onIndexChange={onIndexChange}
-          setViewerIndex={setViewerIndex}
-          viewerIndex={viewerIndex}
-          viewerSize={viewerSize}
-        />
-      ) : (
-        <ScrollView
-          ref={viewerScrollRef}
-          horizontal
-          pagingEnabled
-          snapToInterval={viewerSize.width || undefined}
-          snapToAlignment="start"
-          decelerationRate="fast"
-          disableIntervalMomentum
-          scrollEnabled={zoomedIndex === null && viewerZoomScale <= 1.01}
-          showsHorizontalScrollIndicator={false}
-          onScroll={handleViewerScroll}
-          onMomentumScrollEnd={handleViewerScrollEnd}
-          scrollEventThrottle={16}
+      {activeViewerUri && !canShowOpeningCover ? (
+        <Reanimated.View
+          pointerEvents="none"
+          style={[styles.viewerLoadingOverlay, loadingOverlayAnimatedStyle]}
         >
-          {viewerSize.width > 0 ? items.map((item, index) => (
-            <ScrollView
-              key={`viewer-${item.id ?? item.uri}-${index}`}
-              ref={(ref) => {
-                zoomScrollRefs.current[index] = ref;
-              }}
-              style={{ width: viewerSize.width, height: viewerSize.height }}
-              contentContainerStyle={styles.zoomContent}
-              onTouchStart={handleViewerTouchStart}
-              onTouchEnd={(event) => handleViewerTouchEnd(event, index)}
-              onScroll={(event) => handleZoomScroll(event, index)}
-              scrollEventThrottle={16}
-              maximumZoomScale={4}
-              minimumZoomScale={1}
-              showsVerticalScrollIndicator={false}
-              showsHorizontalScrollIndicator={false}
-              bouncesZoom
-              centerContent
-            >
-              <Image
-                source={{ uri: item.uri }}
-                style={[
-                  styles.viewerPhoto,
-                  { width: viewerSize.width, height: viewerSize.height },
-                ]}
-                resizeMode="contain"
-              />
-            </ScrollView>
-          )) : null}
-        </ScrollView>
-      )}
+          {!currentImageLoaded ? (
+            <ActivityIndicator color="#fff" size="large" />
+          ) : null}
+        </Reanimated.View>
+      ) : null}
     </NativeView>
   );
 };
@@ -364,7 +528,7 @@ export const PhotoViewerModal: React.FC<PhotoViewerModalProps> = (props) => {
     <Modal
       visible={props.visible}
       transparent={false}
-      animationType="fade"
+      animationType="none"
       onRequestClose={props.onClose}
     >
       <PhotoViewerOverlay {...props} />
@@ -377,6 +541,8 @@ interface AndroidPhotoViewerProps {
   initialIndex: number;
   items: PhotoViewerItem[];
   onIndexChange?: (index: number) => void;
+  onImageLoad: (index: number) => void;
+  remoteFallbackUris: Set<string>;
   setViewerIndex: React.Dispatch<React.SetStateAction<number>>;
   viewerIndex: number;
   viewerSize: {
@@ -390,6 +556,8 @@ const AndroidPhotoViewer: React.FC<AndroidPhotoViewerProps> = ({
   initialIndex,
   items,
   onIndexChange,
+  onImageLoad,
+  remoteFallbackUris,
   setViewerIndex,
   viewerIndex,
   viewerSize,
@@ -627,18 +795,21 @@ const AndroidPhotoViewer: React.FC<AndroidPhotoViewerProps> = ({
                   },
                 ]}
               >
-                <Reanimated.Image
-                  source={{ uri: item.uri }}
-                  style={[
-                    styles.androidViewerImage,
-                    {
-                      width: viewerSize.width,
-                      height: viewerSize.height,
-                    },
-                    index === androidIndex ? currentPhotoStyle : null,
-                  ]}
-                  resizeMode="contain"
-                />
+                {isCachedImageFileReady(item.uri) || remoteFallbackUris.has(item.uri) ? (
+                  <Reanimated.Image
+                    source={getCachedImageSource(item.uri)}
+                    onLoad={() => onImageLoad(index)}
+                    style={[
+                      styles.androidViewerImage,
+                      {
+                        width: viewerSize.width,
+                        height: viewerSize.height,
+                      },
+                      index === androidIndex ? currentPhotoStyle : null,
+                    ]}
+                    resizeMode="contain"
+                  />
+                ) : null}
               </NativeView>
             ))}
           </Reanimated.View>
@@ -652,6 +823,20 @@ const styles = StyleSheet.create({
   viewer: {
     flex: 1,
     backgroundColor: '#000',
+  },
+  viewerStage: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 0,
+    backgroundColor: '#000',
+  },
+  viewerOpeningCover: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 1,
+    backgroundColor: '#000',
+  },
+  viewerOpeningCoverImage: {
+    width: '100%',
+    height: '100%',
   },
   androidViewerStage: {
     flex: 1,
@@ -683,7 +868,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    zIndex: 2,
+    zIndex: 3,
     paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
@@ -715,5 +900,12 @@ const styles = StyleSheet.create({
   },
   viewerPhoto: {
     backgroundColor: '#000',
+  },
+  viewerLoadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 2,
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+    justifyContent: 'center',
   },
 });

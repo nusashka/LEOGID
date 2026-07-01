@@ -15,8 +15,20 @@ interface ClassifierItem {
     description: string | null;
 }
 
+let cachedUserAgeCategoryId: number | null | undefined;
+
+export function getCachedUserAgeCategoryId(): number | null | undefined {
+    return cachedUserAgeCategoryId;
+}
+
+function cacheUserAgeCategory(profile: UserProfile, fallback?: number): void {
+    cachedUserAgeCategoryId = profile.age_category_id ?? fallback ?? null;
+}
+
 export async function fetchMe(): Promise<UserProfile> {
-    return apiRequest<UserProfile>('/user/me/');
+    const user = await apiRequest<UserProfile>('/user/me/');
+    cacheUserAgeCategory(user);
+    return user;
 }
 
 export async function fetchCurrentAgeCategoryId(): Promise<number | null> {
@@ -26,6 +38,7 @@ export async function fetchCurrentAgeCategoryId(): Promise<number | null> {
 
     try {
         const user = await fetchMe();
+        cacheUserAgeCategory(user);
         return user.age_category_id;
     } catch {
         return getGuestAgeCategoryId();
@@ -38,8 +51,10 @@ export async function fetchAgeCategoryName(id: number): Promise<string> {
 }
 
 export async function updateUser(data: { username?: string; age_category_id?: number }): Promise<UserProfile> {
-    return apiRequest<UserProfile>('/user/', {
+    const user = await apiRequest<UserProfile>('/user/', {
         method: 'PUT',
         body: JSON.stringify(data),
     });
+    cacheUserAgeCategory(user, data.age_category_id);
+    return user;
 }

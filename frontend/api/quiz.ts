@@ -52,8 +52,29 @@ const normalizeQuizQuestion = (question: QuizQuestion | null): QuizQuestion | nu
   };
 };
 
-export const fetchQuizzes = async (): Promise<Quiz[]> => {
-  return apiRequest<Quiz[]>('/quiz/');
+type QuizListFilters = {
+  ageCategoryId?: number | null;
+  animalId?: number | null;
+  isActive?: boolean;
+};
+
+export const fetchQuizzes = async (filters: QuizListFilters = {}): Promise<Quiz[]> => {
+  const queryParams: string[] = [];
+
+  if (filters.ageCategoryId != null) {
+    queryParams.push(`age_category_id=${encodeURIComponent(filters.ageCategoryId)}`);
+  }
+
+  if (filters.animalId != null) {
+    queryParams.push(`animal_id=${encodeURIComponent(filters.animalId)}`);
+  }
+
+  if (filters.isActive != null) {
+    queryParams.push(`is_active=${encodeURIComponent(String(filters.isActive))}`);
+  }
+
+  const query = queryParams.join('&');
+  return apiRequest<Quiz[]>(query ? `/quiz/?${query}` : '/quiz/');
 };
 
 export const fetchAnimalQuizzes = async (

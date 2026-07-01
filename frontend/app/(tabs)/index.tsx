@@ -22,18 +22,21 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { isAuthenticated } from '@/api/auth';
 import { useRouter, useFocusEffect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Colors from '@/constants/Colors';
 import { useLoading } from '@/context/LoadingContext';
 import { useZooSelection } from '@/context/ZooSelectionContext';
 
+import { FadeInContent } from '@/components/FadeInContent';
 import { TabAppBar } from '@/components/TabAppBar';
 import { Animal } from '@/types/animal';
 import { getEnterNavigationProps } from '@/utils/inputNavigation';
-import { getCachedAnimalPackages, getCachedAnimalsForZoo } from '@/utils/offlineAnimalCache';
+import { getCachedAnimalsForZoo } from '@/utils/offlineAnimalCache';
 import { ALL_ZOOS_ID } from '@/utils/zooSelection';
 
 
 const ANDROID_NO_RIPPLE = { color: 'transparent' };
+const TAB_LIST_BOTTOM_PADDING = 112;
 
 type QuietPressableProps = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
@@ -60,9 +63,10 @@ const QuietPressable: React.FC<QuietPressableProps> = ({
 
 export default function AnimalsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { isFavorite, addFavorite, removeFavorite, refreshFavorites, isGuest } = useFavorites();
   const { hideLoading } = useLoading();
-  const { selectedZoo } = useZooSelection();
+  const { selectedZoo, loading: isZooSelectionLoading } = useZooSelection();
   const selectedZooId = selectedZoo?.id ?? null;
 
 
@@ -72,8 +76,10 @@ export default function AnimalsScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const searchInputRef = useRef<TextInput>(null);
+  const animalsRequestIdRef = useRef(0);
 
   const [selectedKindId, setSelectedKindId] = useState<number | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const isAllZoosSelected = selectedZooId === ALL_ZOOS_ID;
 
   const handleChangeZoo = () => {
@@ -84,7 +90,13 @@ export default function AnimalsScreen() {
   };
 
   useEffect(() => {
+    animalsRequestIdRef.current += 1;
     setSelectedKindId(null);
+    setAnimals([]);
+    setError(null);
+    if (selectedZooId !== null) {
+      setLoading(true);
+    }
   }, [selectedZooId]);
 
   useEffect(() => {
@@ -103,38 +115,54 @@ export default function AnimalsScreen() {
       hideLoading();
       router.replace('/welcome');
     } else {
-      fetchAnimals();
+      setAuthChecked(true);
     }
   };
 
   const fetchAnimals = async (query = '') => {
+    const requestId = animalsRequestIdRef.current + 1;
+    animalsRequestIdRef.current = requestId;
+    const isCurrentRequest = () => requestId === animalsRequestIdRef.current;
     const activeZooId = selectedZoo?.id ?? null;
     const shouldLoadAllZoos = activeZooId === ALL_ZOOS_ID;
     let hasCachedData = false;
 
     try {
       if (activeZooId === null) {
-        setAnimals([]);
-        setLoading(false);
+        if (isCurrentRequest()) {
+          setAnimals([]);
+          setLoading(false);
+        }
         return;
       }
 
       if (query.length === 0) {
         const offlineAnimals = shouldLoadAllZoos
-          ? (await getCachedAnimalPackages().catch(() => [])).map((cachedPackage) => cachedPackage.animal)
+          ? []
           : await getCachedAnimalsForZoo(activeZooId).catch(() => []);
         const cacheKey = shouldLoadAllZoos
           ? 'animals_cache_all_zoos'
           : `animals_cache_zoo_${activeZooId}`;
+
+        if (!isCurrentRequest()) {
+          return;
+        }
 
         if (offlineAnimals.length > 0) {
           setAnimals(offlineAnimals);
           hasCachedData = true;
           setError(null);
           setLoading(false);
-          return;
+
+          if (!shouldLoadAllZoos) {
+            return;
+          }
         } else {
           const cached = await AsyncStorage.getItem(cacheKey);
+
+          if (!isCurrentRequest()) {
+            return;
+          }
 
           if (cached) {
             setAnimals(JSON.parse(cached));
@@ -146,6 +174,10 @@ export default function AnimalsScreen() {
         }
       } else {
         setIsSearching(true);
+      }
+
+      if (!isCurrentRequest()) {
+        return;
       }
       
       setError(null);
@@ -160,6 +192,10 @@ export default function AnimalsScreen() {
           shouldLoadAllZoos ? '/animals/' : `/animals/?zoo_id=${activeZooId}`
         );
       }
+
+      if (!isCurrentRequest()) {
+        return;
+      }
       
       setAnimals(data);
       if (query.length === 0) {
@@ -169,20 +205,26 @@ export default function AnimalsScreen() {
         await AsyncStorage.setItem(cacheKey, JSON.stringify(data));
       }
     } catch (e: any) {
-      if (!hasCachedData) {
+      if (isCurrentRequest() && !hasCachedData) {
         setError(e.message || 'Не удалось загрузить животных');
       }
     } finally {
-      setLoading(false);
-      setIsSearching(false);
-      // Give it a tiny bit of time to render the list before hiding the global overlay
-      setTimeout(() => {
-        hideLoading();
-      }, 500);
+      if (isCurrentRequest()) {
+        setLoading(false);
+        setIsSearching(false);
+        // Give it a tiny bit of time to render the list before hiding the global overlay
+        setTimeout(() => {
+          hideLoading();
+        }, 500);
+      }
     }
   };
 
   useEffect(() => {
+    if (!authChecked || isZooSelectionLoading) {
+      return;
+    }
+
     const delayDebounceFn = setTimeout(() => {
       if (searchQuery.length >= 2) {
         fetchAnimals(searchQuery);
@@ -192,7 +234,7 @@ export default function AnimalsScreen() {
     }, 200);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [searchQuery, selectedZooId]);
+  }, [authChecked, isZooSelectionLoading, searchQuery, selectedZooId]);
 
   const zooAnimals = useMemo(() => {
     if (selectedZooId === null) {
@@ -222,6 +264,12 @@ export default function AnimalsScreen() {
       return matchKind;
     });
   }, [zooAnimals, selectedKindId]);
+  const animalResultsAnimationKey = [
+    selectedZooId ?? 'none',
+    selectedKindId ?? 'all',
+    searchQuery,
+    filteredAnimals.length,
+  ].join(':');
 
   const getAnimalIconUrl = (filename: string | null) => {
     return getUploadUrl(filename, 'animal_icons');
@@ -360,29 +408,38 @@ export default function AnimalsScreen() {
         <ActivityIndicator size="large" style={styles.loader} color={Colors.light.tint} />
 
       ) : error && animals.length === 0 ? (
-        <View style={styles.centerContent}>
-          <Text style={styles.errorText}>{error}</Text>
-          <QuietPressable style={styles.retryButton} onPress={() => fetchAnimals(searchQuery)}>
-            <Text style={styles.retryButtonText}>Повторить</Text>
-          </QuietPressable>
-        </View>
+        <FadeInContent triggerKey={`error:${animalResultsAnimationKey}`}>
+          <View style={styles.centerContent}>
+            <Text style={styles.errorText}>{error}</Text>
+            <QuietPressable style={styles.retryButton} onPress={() => fetchAnimals(searchQuery)}>
+              <Text style={styles.retryButtonText}>Повторить</Text>
+            </QuietPressable>
+          </View>
+        </FadeInContent>
       ) : filteredAnimals.length === 0 && !loading ? (
-        <View style={styles.centerContent}>
-          <FontAwesome name="search" size={50} color="#eee" style={{ marginBottom: 16 }} />
-          <Text style={styles.noResultsText}>Животные не найдены</Text>
-          <Text style={styles.noResultsSubText}>Попробуйте изменить вид, запрос или зоопарк</Text>
-        </View>
+        <FadeInContent triggerKey={`empty:${animalResultsAnimationKey}`}>
+          <View style={styles.centerContent}>
+            <FontAwesome name="search" size={50} color="#eee" style={{ marginBottom: 16 }} />
+            <Text style={styles.noResultsText}>Животные не найдены</Text>
+            <Text style={styles.noResultsSubText}>Попробуйте изменить вид, запрос или зоопарк</Text>
+          </View>
+        </FadeInContent>
       ) : (
-        <FlatList
-          data={filteredAnimals}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={renderAnimalItem}
-          contentContainerStyle={styles.list}
-          style={styles.flatList}
-          onRefresh={() => fetchAnimals(searchQuery)}
-          refreshing={loading}
-          keyboardShouldPersistTaps="handled"
-        />
+        <FadeInContent triggerKey={`list:${animalResultsAnimationKey}`}>
+          <FlatList
+            data={filteredAnimals}
+            keyExtractor={(item) => item.id.toString()}
+            renderItem={renderAnimalItem}
+            contentContainerStyle={[
+              styles.list,
+              { paddingBottom: TAB_LIST_BOTTOM_PADDING + insets.bottom },
+            ]}
+            style={styles.flatList}
+            onRefresh={() => fetchAnimals(searchQuery)}
+            refreshing={loading}
+            keyboardShouldPersistTaps="handled"
+          />
+        </FadeInContent>
       )}
 
     </View>
@@ -432,7 +489,7 @@ const styles = StyleSheet.create({
   },
   filterChipTextActive: {
     color: Colors.light.tint,
-    fontWeight: '700',
+    fontFamily: 'SNPro-SemiBold',
   },
   searchWrapper: {
     flexDirection: 'row',
@@ -527,7 +584,7 @@ const styles = StyleSheet.create({
   },
   animalName: {
     fontSize: 18,
-    fontWeight: 'bold',
+    fontFamily: 'SNPro-SemiBold',
     color: '#000',
     marginBottom: 2,
   },

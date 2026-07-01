@@ -17,18 +17,87 @@ export interface ObjectPhoto {
   photo_url?: string | null;
 }
 
+const PHOTO_CACHE_TTL_MS = 5 * 60 * 1000;
+
+type PhotoCacheEntry = {
+  photos: ObjectPhoto[];
+  expiresAt: number;
+};
+
+const photoCache = new Map<string, PhotoCacheEntry>();
+const photoRequests = new Map<string, Promise<ObjectPhoto[]>>();
+
+const getPhotoCacheKey = (contentType: PhotoContentType, objectId: number | string) =>
+  `${contentType}:${String(objectId)}`;
+
+const clonePhotos = (photos: ObjectPhoto[]) => photos.map((photo) => ({ ...photo }));
+
 export async function fetchObjectPhotos(
   contentType: PhotoContentType,
-  objectId: number | string
+  objectId: number | string,
+  options: { force?: boolean } = {}
 ): Promise<ObjectPhoto[]> {
+  const cacheKey = getPhotoCacheKey(contentType, objectId);
+  const cachedEntry = photoCache.get(cacheKey);
+  const now = Date.now();
+
+  if (!options.force && cachedEntry && cachedEntry.expiresAt > now) {
+    return cachedEntry.photos;
+  }
+
+  if (!options.force) {
+    const pendingRequest = photoRequests.get(cacheKey);
+
+    if (pendingRequest) {
+      return pendingRequest;
+    }
+  }
+
   const endpoint = `/photos/by_obj_and_animal?content_type=${encodeURIComponent(
     contentType
   )}&object_id=${encodeURIComponent(objectId)}`;
 
-  const response = await apiRequest<
+  const request = apiRequest<
     ObjectPhoto | ObjectPhoto[] | { items?: ObjectPhoto[]; photos?: ObjectPhoto[] }
-  >(endpoint);
+  >(endpoint)
+    .then((response) => {
+      const photos = normalizePhotoResponse(response);
+      const cachedPhotos = clonePhotos(photos);
 
+      photoCache.set(cacheKey, {
+        photos: cachedPhotos,
+        expiresAt: Date.now() + PHOTO_CACHE_TTL_MS,
+      });
+
+      return cachedPhotos;
+    })
+    .catch((error) => {
+      if (cachedEntry) {
+        return cachedEntry.photos;
+      }
+
+      throw error;
+    })
+    .finally(() => {
+      photoRequests.delete(cacheKey);
+    });
+
+  photoRequests.set(cacheKey, request);
+  return request;
+}
+
+export function clearObjectPhotosCache(contentType?: PhotoContentType, objectId?: number | string): void {
+  if (contentType && objectId !== undefined) {
+    photoCache.delete(getPhotoCacheKey(contentType, objectId));
+    return;
+  }
+
+  photoCache.clear();
+}
+
+function normalizePhotoResponse(
+  response: ObjectPhoto | ObjectPhoto[] | { items?: ObjectPhoto[]; photos?: ObjectPhoto[] }
+): ObjectPhoto[] {
   if (Array.isArray(response)) {
     return response;
   }

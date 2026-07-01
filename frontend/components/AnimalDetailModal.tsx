@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   Image,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -27,7 +28,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { AudioGuide, fetchAnimalAudioGuides } from '@/api/audio';
-import { getUploadUrl, isDirectMediaUri } from '@/api/media';
+import {
+  getCachedImageSource,
+  getUploadUrl,
+  isCachedImageFileReady,
+  isDirectMediaUri,
+  markCachedImageLoaded,
+  prefetchCachedImage,
+} from '@/api/media';
 import { fetchAnimalCharacteristics, AnimalCharacteristicValue } from '@/api/characteristics';
 import { fetchAnimalDescription } from '@/api/description';
 import { fetchObjectPhotos, getObjectPhotoUrl, ObjectPhoto } from '@/api/photos';
@@ -63,8 +71,8 @@ const SHEET_RADIUS = 30;
 const HERO_OVERLAP = 28;
 const STRONG_DOWN_TRANSLATION = 170;
 const STRONG_DOWN_VELOCITY = 1250;
-const PHOTO_VIEWER_OPEN_DURATION = 300;
-const PHOTO_VIEWER_CLOSE_DURATION = 240;
+const PHOTO_VIEWER_OPEN_DURATION = 180;
+const PHOTO_VIEWER_CLOSE_DURATION = 160;
 
 const clampValue = (value: number, min: number, max: number) => {
   'worklet';
@@ -229,52 +237,70 @@ const springConfig = {
   mass: 0.9,
 };
 
-interface ImageSize {
-  width: number;
-  height: number;
-}
+const HeroCachedImage: React.FC<{ uri: string }> = ({ uri }) => {
+  const initiallyReady = isCachedImageFileReady(uri);
+  const fadeOpacity = useRef(new Animated.Value(initiallyReady ? 1 : 0)).current;
+  const [loaded, setLoaded] = useState(initiallyReady);
+  const [sourceReady, setSourceReady] = useState(initiallyReady);
+  const [, setImageSourceVersion] = useState(0);
 
-const getContainedImageFrame = (
-  imageSize: ImageSize,
-  viewportWidth: number,
-  viewportHeight: number
-) => {
-  if (
-    imageSize.width <= 0 ||
-    imageSize.height <= 0 ||
-    viewportWidth <= 0 ||
-    viewportHeight <= 0
-  ) {
-    return {
-      x: 0,
-      y: 0,
-      width: viewportWidth,
-      height: viewportHeight,
+  useEffect(() => {
+    let cancelled = false;
+    const ready = isCachedImageFileReady(uri);
+
+    fadeOpacity.stopAnimation();
+    fadeOpacity.setValue(ready ? 1 : 0);
+    setLoaded(ready);
+    setSourceReady(ready);
+
+    prefetchCachedImage(uri)
+      .then(() => {
+        if (cancelled) {
+          return;
+        }
+
+        setSourceReady(true);
+        setImageSourceVersion((version) => version + 1);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSourceReady(true);
+          setImageSourceVersion((version) => version + 1);
+        }
+      });
+
+    return () => {
+      cancelled = true;
     };
-  }
+  }, [fadeOpacity, uri]);
 
-  const imageRatio = imageSize.width / imageSize.height;
-  const viewportRatio = viewportWidth / viewportHeight;
-
-  if (imageRatio > viewportRatio) {
-    const targetHeight = viewportWidth / imageRatio;
-
-    return {
-      x: 0,
-      y: (viewportHeight - targetHeight) / 2,
-      width: viewportWidth,
-      height: targetHeight,
-    };
-  }
-
-  const targetWidth = viewportHeight * imageRatio;
-
-  return {
-    x: (viewportWidth - targetWidth) / 2,
-    y: 0,
-    width: targetWidth,
-    height: viewportHeight,
+  const handleLoad = () => {
+    markCachedImageLoaded(uri);
+    setLoaded(true);
+    Animated.timing(fadeOpacity, {
+      toValue: 1,
+      duration: 220,
+      useNativeDriver: true,
+    }).start();
   };
+
+  return (
+    <NativeView style={styles.heroImageFrame}>
+      {sourceReady ? (
+        <Animated.Image
+          source={getCachedImageSource(uri)}
+          onLoad={handleLoad}
+          style={[styles.heroImage, { opacity: fadeOpacity }]}
+          resizeMode="cover"
+        />
+      ) : null}
+      {!loaded ? (
+        <NativeView pointerEvents="none" style={styles.heroImageLoader}>
+          <ActivityIndicator color="#fff" size="large" />
+        </NativeView>
+      ) : null}
+    </NativeView>
+  );
 };
 
 export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
@@ -285,8 +311,6 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const heroScrollRef = useRef<ScrollView>(null);
-  const imageSizeCacheRef = useRef<Record<string, ImageSize>>({});
-  const transitionRequestRef = useRef(0);
   const { addFavorite, removeFavorite, isFavorite, isGuest } = useFavorites();
   const {
     currentGuide,
@@ -306,11 +330,6 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
   const dragStartTop = useSharedValue(restingSheetTop);
   const viewerOpenRequested = useSharedValue(false);
   const viewerTransitionProgress = useSharedValue(0);
-  const viewerSourceHeight = useSharedValue(restingSheetTop + HERO_OVERLAP);
-  const viewerTargetX = useSharedValue(0);
-  const viewerTargetY = useSharedValue(0);
-  const viewerTargetWidth = useSharedValue(width);
-  const viewerTargetHeight = useSharedValue(height);
 
   const [fullDescription, setFullDescription] = useState<string | null>(null);
   const [descriptionLoading, setDescriptionLoading] = useState(false);
@@ -488,76 +507,11 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
     return [];
   }, [animal?.id, animalIconUrl, photoItems]);
   const hasViewerItems = viewerItems.length > 0;
-  const transitionPhotoUri =
-    viewerItems[photoViewerCurrentIndex]?.uri ??
-    viewerItems[photoViewerInitialIndex]?.uri ??
-    null;
   const guideIsCurrent = primaryGuide ? currentGuide?.id === primaryGuide.id : false;
   const guideIsPlaying = Boolean(primaryGuide && guideIsCurrent && isPlaying && !isLoading);
   const guideIsBusy = audioGuidesLoading || Boolean(primaryGuide && guideIsCurrent && isLoading);
 
-  useEffect(() => {
-    viewerItems.forEach((item) => {
-      if (imageSizeCacheRef.current[item.uri]) {
-        return;
-      }
-
-      Image.getSize(
-        item.uri,
-        (imageWidth, imageHeight) => {
-          imageSizeCacheRef.current[item.uri] = {
-            width: imageWidth,
-            height: imageHeight,
-          };
-        },
-        () => {
-          imageSizeCacheRef.current[item.uri] = { width, height };
-        }
-      );
-    });
-  }, [height, viewerItems, width]);
-
-  const setTransitionTargetFrame = (imageSize: ImageSize) => {
-    const targetFrame = getContainedImageFrame(imageSize, width, height);
-
-    viewerTargetX.value = targetFrame.x;
-    viewerTargetY.value = targetFrame.y;
-    viewerTargetWidth.value = targetFrame.width;
-    viewerTargetHeight.value = targetFrame.height;
-  };
-
-  const resolveImageSize = (
-    uri: string,
-    onResolve: (imageSize: ImageSize) => void
-  ) => {
-    const cachedSize = imageSizeCacheRef.current[uri];
-
-    if (cachedSize) {
-      onResolve(cachedSize);
-      return;
-    }
-
-    Image.getSize(
-      uri,
-      (imageWidth, imageHeight) => {
-        const imageSize = {
-          width: imageWidth,
-          height: imageHeight,
-        };
-
-        imageSizeCacheRef.current[uri] = imageSize;
-        onResolve(imageSize);
-      },
-      () => {
-        const imageSize = { width, height };
-
-        imageSizeCacheRef.current[uri] = imageSize;
-        onResolve(imageSize);
-      }
-    );
-  };
-
-  const openPhotoViewer = (index: number, sourceSheetTop = sheetTop.value) => {
+  const openPhotoViewer = (index: number) => {
     if (!hasViewerItems) {
       return;
     }
@@ -569,67 +523,40 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
       return;
     }
 
-    const requestId = transitionRequestRef.current + 1;
-    transitionRequestRef.current = requestId;
     setPhotoViewerInitialIndex(boundedIndex);
     setPhotoViewerCurrentIndex(boundedIndex);
     setPhotoViewerInteractive(false);
     setPhotoViewerClosing(false);
-    viewerSourceHeight.value = clampValue(sourceSheetTop + HERO_OVERLAP, 1, height);
     viewerTransitionProgress.value = 0;
     setPhotoViewerVisible(true);
-
-    resolveImageSize(uri, (imageSize) => {
-      if (transitionRequestRef.current !== requestId) {
-        return;
-      }
-
-      setTransitionTargetFrame(imageSize);
-      viewerTransitionProgress.value = withTiming(
-        1,
-        { duration: PHOTO_VIEWER_OPEN_DURATION },
-        (finished) => {
-          if (finished) {
-            runOnJS(setPhotoViewerInteractive)(true);
-          }
+    prefetchCachedImage(uri).catch(() => undefined);
+    viewerTransitionProgress.value = withTiming(
+      1,
+      { duration: PHOTO_VIEWER_OPEN_DURATION },
+      (finished) => {
+        if (finished) {
+          runOnJS(setPhotoViewerInteractive)(true);
         }
-      );
-    });
+      }
+    );
   };
 
   const closePhotoViewer = () => {
-    if (!transitionPhotoUri) {
-      sheetTop.value = withTiming(restingSheetTop, { duration: PHOTO_VIEWER_CLOSE_DURATION });
-      setPhotoViewerVisible(false);
-      return;
-    }
-
-    const requestId = transitionRequestRef.current + 1;
-    transitionRequestRef.current = requestId;
-
-    resolveImageSize(transitionPhotoUri, (imageSize) => {
-      if (transitionRequestRef.current !== requestId) {
-        return;
-      }
-
-      sheetTop.value = withTiming(restingSheetTop, { duration: PHOTO_VIEWER_CLOSE_DURATION });
-      viewerSourceHeight.value = clampValue(restingSheetTop + HERO_OVERLAP, 1, height);
-      setTransitionTargetFrame(imageSize);
-      viewerTransitionProgress.value = 1;
-      setPhotoViewerClosing(true);
-      setPhotoViewerInteractive(false);
-      viewerTransitionProgress.value = withTiming(
-        0,
-        { duration: PHOTO_VIEWER_CLOSE_DURATION },
-        (finished) => {
-          if (finished) {
-            sheetTop.value = restingSheetTop;
-            runOnJS(setPhotoViewerVisible)(false);
-            runOnJS(setPhotoViewerClosing)(false);
-          }
+    sheetTop.value = withTiming(restingSheetTop, { duration: PHOTO_VIEWER_CLOSE_DURATION });
+    viewerTransitionProgress.value = 1;
+    setPhotoViewerClosing(true);
+    setPhotoViewerInteractive(false);
+    viewerTransitionProgress.value = withTiming(
+      0,
+      { duration: PHOTO_VIEWER_CLOSE_DURATION },
+      (finished) => {
+        if (finished) {
+          sheetTop.value = restingSheetTop;
+          runOnJS(setPhotoViewerVisible)(false);
+          runOnJS(setPhotoViewerClosing)(false);
         }
-      );
-    });
+      }
+    );
   };
 
   const handlePhotoViewerIndexChange = (nextIndex: number) => {
@@ -713,7 +640,7 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
       if (strongDownSwipe && hasViewerItems && !viewerOpenRequested.value) {
         viewerOpenRequested.value = true;
         sheetTop.value = nextTop;
-        runOnJS(openPhotoViewer)(photoIndex, nextTop);
+        runOnJS(openPhotoViewer)(photoIndex);
         return;
       }
 
@@ -729,7 +656,7 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
         event.velocityY > STRONG_DOWN_VELOCITY;
 
       if (strongDownSwipe && hasViewerItems) {
-        runOnJS(openPhotoViewer)(photoIndex, sheetTop.value);
+        runOnJS(openPhotoViewer)(photoIndex);
         return;
       }
 
@@ -758,18 +685,6 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
     opacity: viewerTransitionProgress.value,
   }));
 
-  const viewerTransitionPhotoAnimatedStyle = useAnimatedStyle(() => {
-    const sourceHeight = clampValue(viewerSourceHeight.value, 1, height);
-    const progress = viewerTransitionProgress.value;
-
-    return {
-      left: viewerTargetX.value * progress,
-      top: viewerTargetY.value * progress,
-      width: width + (viewerTargetWidth.value - width) * progress,
-      height: sourceHeight + (viewerTargetHeight.value - sourceHeight) * progress,
-    };
-  });
-
   if (!animal) {
     return null;
   }
@@ -784,7 +699,6 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
           style={[
             styles.hero,
             heroAnimatedStyle,
-            photoViewerVisible && styles.heroHidden,
           ]}
         >
           {hasPhotoItems ? (
@@ -803,11 +717,7 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
                   onPress={() => openPhotoViewer(index)}
                   style={[styles.heroPressable, { width }]}
                 >
-                  <Image
-                    source={{ uri: item.uri }}
-                    style={styles.heroImage}
-                    resizeMode="cover"
-                  />
+                  <HeroCachedImage uri={item.uri} />
                 </Pressable>
               ))}
             </ScrollView>
@@ -816,11 +726,7 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
               onPress={() => openPhotoViewer(0)}
               style={[styles.heroPressable, { width }]}
             >
-              <Image
-                source={{ uri: fallbackHeroUri }}
-                style={styles.heroImage}
-                resizeMode="cover"
-              />
+              <HeroCachedImage uri={fallbackHeroUri} />
             </Pressable>
           ) : (
             <NativeView style={styles.heroFallback}>
@@ -945,14 +851,10 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
             ]}
           >
             <Reanimated.View
-              pointerEvents="none"
-              style={[styles.viewerOverlayBackdrop, viewerBackdropAnimatedStyle]}
-            />
-            <Reanimated.View
               pointerEvents={photoViewerInteractive ? 'auto' : 'none'}
               style={[
                 styles.viewerContent,
-                !photoViewerInteractive && styles.viewerContentHidden,
+                viewerBackdropAnimatedStyle,
               ]}
             >
               <PhotoViewerOverlay
@@ -964,13 +866,6 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
                 onIndexChange={handlePhotoViewerIndexChange}
               />
             </Reanimated.View>
-            {!photoViewerInteractive && transitionPhotoUri ? (
-              <Reanimated.Image
-                source={{ uri: transitionPhotoUri }}
-                resizeMode="cover"
-                style={[styles.viewerTransitionPhoto, viewerTransitionPhotoAnimatedStyle]}
-              />
-            ) : null}
           </NativeView>
         ) : null}
       </NativeView>
@@ -1142,21 +1037,9 @@ const styles = StyleSheet.create({
     zIndex: 2,
     elevation: 8,
   },
-  viewerOverlayBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#000',
-  },
   viewerContent: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: '#000',
-  },
-  viewerContentHidden: {
-    opacity: 0,
-  },
-  viewerTransitionPhoto: {
-    position: 'absolute',
-    overflow: 'hidden',
-    backgroundColor: 'transparent',
   },
   bottomGradient: {
     position: 'absolute',
@@ -1175,18 +1058,28 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#111',
   },
-  heroHidden: {
-    opacity: 0,
-  },
   heroScroller: {
     flex: 1,
   },
   heroPressable: {
     height: '100%',
   },
+  heroImageFrame: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#111',
+  },
   heroImage: {
     width: '100%',
     height: '100%',
+  },
+  heroImageLoader: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#111',
   },
   heroFallback: {
     flex: 1,

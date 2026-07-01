@@ -811,7 +811,7 @@ const fetchAnimalContentForCache = async (animal: Animal) => {
     apiRequest<Animal>(`/animals/${encodeURIComponent(animalId)}`).catch(() => animal),
     fetchAnimalDescription(animalId).catch(() => null),
     fetchAnimalAudioGuides(animalId).catch(() => []),
-    fetchObjectPhotos('animal', animalId).catch(() => []),
+    fetchObjectPhotos('animal', animalId, { force: true }).catch(() => []),
     fetchAnimalCharacteristics(animalId).catch(() => []),
     fetchAnimalQuizzes(animalId, ageCategoryId).catch(() => []),
   ]);
@@ -906,7 +906,7 @@ const fetchZooContentForCache = async (zoo: Zoo) => {
   ] = await Promise.all([
     apiRequest<Zoo>(`/zoo/${encodeURIComponent(zooId)}/`).catch(() => zoo),
     apiRequest<Animal[]>(`/animals/?zoo_id=${encodeURIComponent(zooId)}`),
-    fetchObjectPhotos('zoo', zooId).catch(() => []),
+    fetchObjectPhotos('zoo', zooId, { force: true }).catch(() => []),
   ]);
   const normalizedZoo = cloneZoo(fullZoo);
 

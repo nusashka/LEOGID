@@ -17,13 +17,16 @@ import { Text, View } from '@/components/Themed';
 import { useFavorites } from '@/context/FavoritesContext';
 import { getUploadUrl } from '@/api/media';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { FadeInContent } from '@/components/FadeInContent';
 import { TabAppBar } from '@/components/TabAppBar';
 import { Animal, Zoo } from '@/types/animal';
 
 type FavoriteTab = 'zoos' | 'animals';
 
 const ANDROID_NO_RIPPLE = { color: 'transparent' };
+const TAB_LIST_BOTTOM_PADDING = 112;
 
 type QuietPressableProps = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
@@ -179,6 +182,7 @@ const SwipeableFavoriteItem = ({
 
 export default function FavoritesScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     favorites,
     favoriteZoos,
@@ -218,6 +222,14 @@ export default function FavoritesScreen() {
       }))
       .sort((a, b) => a.zooName.localeCompare(b.zooName, 'ru'));
   }, [favorites]);
+  const favoriteAnimalsCount = favorites.length;
+  const favoritesAnimationKey = activeTab === 'zoos'
+    ? `zoos:${favoriteZoos.length}`
+    : `animals:${favoriteAnimalsCount}:${favoriteAnimalSections.length}`;
+  const scrollContentStyle = [
+    styles.scrollContent,
+    { paddingBottom: TAB_LIST_BOTTOM_PADDING + insets.bottom },
+  ];
 
   useFocusEffect(
     useCallback(() => {
@@ -354,40 +366,44 @@ export default function FavoritesScreen() {
           </View>
 
           {activeTab === 'zoos' ? (
-            <FlatList
-              data={favoriteZoos}
-              keyExtractor={(zoo) => zoo.id.toString()}
-              renderItem={renderFavoriteZooItem}
-              contentContainerStyle={styles.scrollContent}
-              ListEmptyComponent={
-                <Text style={styles.emptyFavorites}>Избранных зоопарков пока нет</Text>
-              }
-              refreshControl={
-                <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
-              }
-            />
+            <FadeInContent triggerKey={favoritesAnimationKey}>
+              <FlatList
+                data={favoriteZoos}
+                keyExtractor={(zoo) => zoo.id.toString()}
+                renderItem={renderFavoriteZooItem}
+                contentContainerStyle={scrollContentStyle}
+                ListEmptyComponent={
+                  <Text style={styles.emptyFavorites}>Избранных зоопарков пока нет</Text>
+                }
+                refreshControl={
+                  <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
+                }
+              />
+            </FadeInContent>
           ) : (
-            <SectionList
-              sections={favoriteAnimalSections}
-              keyExtractor={(animal) => animal.id.toString()}
-              renderItem={renderFavoriteItem}
-              stickySectionHeadersEnabled={false}
-              contentContainerStyle={styles.scrollContent}
-              renderSectionHeader={({ section }) => (
-                <View style={styles.zooGroupHeader}>
-                  <Text style={styles.zooGroupTitle} numberOfLines={1}>
-                    {section.zooName}
-                  </Text>
-                  <Text style={styles.zooGroupCount}>{section.data.length}</Text>
-                </View>
-              )}
-              ListEmptyComponent={
-                <Text style={styles.emptyFavorites}>У вас пока нет избранных животных</Text>
-              }
-              refreshControl={
-                <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
-              }
-            />
+            <FadeInContent triggerKey={favoritesAnimationKey}>
+              <SectionList
+                sections={favoriteAnimalSections}
+                keyExtractor={(animal) => animal.id.toString()}
+                renderItem={renderFavoriteItem}
+                stickySectionHeadersEnabled={false}
+                contentContainerStyle={scrollContentStyle}
+                renderSectionHeader={({ section }) => (
+                  <View style={styles.zooGroupHeader}>
+                    <Text style={styles.zooGroupTitle} numberOfLines={1}>
+                      {section.zooName}
+                    </Text>
+                    <Text style={styles.zooGroupCount}>{section.data.length}</Text>
+                  </View>
+                )}
+                ListEmptyComponent={
+                  <Text style={styles.emptyFavorites}>У вас пока нет избранных животных</Text>
+                }
+                refreshControl={
+                  <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
+                }
+              />
+            </FadeInContent>
           )}
         </>
       )}
