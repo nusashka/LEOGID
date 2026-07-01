@@ -105,7 +105,6 @@ function AdminNotification() {
 export default function App() {
   return (
     <Admin
-      basename="/admin"
       dataProvider={leogidDataProvider}
       authProvider={authProvider}
       i18nProvider={i18nProvider}
