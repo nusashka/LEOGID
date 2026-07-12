@@ -91,7 +91,6 @@ package-lock.json
 !frontend/package-lock.json
 QWEN.md
 
-/docs
 frontend/leogid-7758505b5b98.json:Zone.Identifier
 
 #vite
@@ -102,3 +101,9 @@ vite.config.d.ts
 node_modules
 dist
 
+/admin-documentation
+/api-documentation
+/architecture-documentation
+/deployment-documentation
+/testing-reports
+/user-documentation
