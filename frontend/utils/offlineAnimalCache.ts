@@ -990,6 +990,7 @@ const buildZooCachePackage = async (zoo: Zoo): Promise<CachedZooPackage | null> 
     [getZooPackageKey(zoo.id), packageJson],
     [`zoo_details_${zoo.id}`, JSON.stringify(packageToStore.zoo)],
     [`zoo_animals_${zoo.id}`, JSON.stringify(packageToStore.animals)],
+    [`animals_cache_zoo_${zoo.id}`, JSON.stringify(packageToStore.animals)],
   ]);
   await updateZooIndexSummary({
     zooId: zoo.id,
@@ -1070,6 +1071,46 @@ export const getCachedZooPackage = async (
   return null;
 };
 
+const getStoredAnimalsForZoo = async (zooId: number): Promise<Animal[]> => {
+  const storedLists = await AsyncStorage.multiGet([
+    `animals_cache_zoo_${zooId}`,
+    `zoo_animals_${zooId}`,
+  ]);
+
+  for (const [, rawList] of storedLists) {
+    if (!rawList) {
+      continue;
+    }
+
+    try {
+      const parsed = JSON.parse(rawList);
+
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((animal) => {
+          const normalizedAnimal = cloneAnimal(animal as Animal);
+          rebaseAnimalLocalUris(normalizedAnimal);
+          return normalizedAnimal;
+        });
+      }
+    } catch {
+    }
+  }
+
+  return [];
+};
+
+export const saveCachedAnimalsForZoo = async (
+  zooId: number,
+  animals: Animal[]
+): Promise<void> => {
+  const serializedAnimals = JSON.stringify(animals);
+
+  await AsyncStorage.multiSet([
+    [`animals_cache_zoo_${zooId}`, serializedAnimals],
+    [`zoo_animals_${zooId}`, serializedAnimals],
+  ]);
+};
+
 export const getCachedAnimalsForZoo = async (zooId: number): Promise<Animal[]> => {
   const cachedZoo = await getCachedZooPackage(zooId);
 
@@ -1077,11 +1118,7 @@ export const getCachedAnimalsForZoo = async (zooId: number): Promise<Animal[]> =
     return cachedZoo.animals;
   }
 
-  const cachedPackages = await getCachedAnimalPackages();
-  return cachedPackages
-    .map((cachedPackage) => cachedPackage.animal)
-    .filter((animal) => (animal.zoo?.id ?? animal.zoo_id) === zooId)
-    .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  return getStoredAnimalsForZoo(zooId);
 };
 
 export const getCachedZooPackages = async (): Promise<CachedZooPackage[]> => {
@@ -1217,6 +1254,7 @@ export const deleteCachedZooPackage = async (
     getZooPackageKey(zooId),
     `zoo_details_${zooId}`,
     `zoo_animals_${zooId}`,
+    `animals_cache_zoo_${zooId}`,
   ]);
   await removeZooIndexSummary(zooId);
 
@@ -1288,6 +1326,7 @@ export const clearOfflineAnimalCache = async (): Promise<void> => {
         AsyncStorage.removeItem(getZooPackageKey(summary.zooId)),
         AsyncStorage.removeItem(`zoo_details_${summary.zooId}`),
         AsyncStorage.removeItem(`zoo_animals_${summary.zooId}`),
+        AsyncStorage.removeItem(`animals_cache_zoo_${summary.zooId}`),
       ]),
     ]
   );

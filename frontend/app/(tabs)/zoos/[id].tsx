@@ -1,44 +1,193 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+    Animated,
     Image,
+    NativeScrollEvent,
+    NativeSyntheticEvent,
     StyleSheet,
     TouchableOpacity,
     ScrollView,
+    FlatList,
     ActivityIndicator,
     Platform,
     Pressable,
     Alert,
+    useWindowDimensions,
+    View as NativeView,
+    type PressableProps,
+    type StyleProp,
+    type ViewStyle,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, Stack, useFocusEffect } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Ionicons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Reanimated, {
+    runOnJS,
+    useAnimatedStyle,
+    useSharedValue,
+    withSpring,
+    withTiming,
+} from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+
 import { Text, View } from '@/components/Themed';
 import { apiRequest } from '@/api/apiClient';
-import { fetchObjectPhotos, ObjectPhoto } from '@/api/photos';
-import { PhotoGallery } from '@/components/PhotoGallery';
-import { getUploadUrl } from '@/api/media';
+import { fetchObjectPhotos, getObjectPhotoUrl, ObjectPhoto } from '@/api/photos';
+import { PhotoViewerItem, PhotoViewerModal } from '@/components/PhotoViewerModal';
+import {
+    getCachedImageSource,
+    getUploadUrl,
+    isCachedImageFileReady,
+    markCachedImageLoaded,
+    prefetchCachedImage,
+} from '@/api/media';
 import { useFavorites } from '@/context/FavoritesContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getCachedAnimalsForZoo, getCachedZooPackage } from '@/utils/offlineAnimalCache';
+import {
+    getCachedAnimalsForZoo,
+    getCachedZooPackage,
+    saveCachedAnimalsForZoo,
+} from '@/utils/offlineAnimalCache';
 
-import { Animal, Zoo, Classifier } from '@/types/animal';
+import { Animal, Zoo } from '@/types/animal';
 
 
-const MAX_DESCRIPTION_LENGTH = 100;
 const HEADER_ACTION_SIZE = 44;
 const HEADER_ACTION_ICON_SIZE = 31;
+const SHEET_RADIUS = 30;
+const HERO_OVERLAP = 28;
+const STRONG_DOWN_TRANSLATION = 170;
+const STRONG_DOWN_VELOCITY = 1250;
+const PHOTO_VIEWER_CLOSE_DURATION = 160;
+const ZOO_ANIMALS_LIST_BOTTOM_PADDING = 248;
+const ANDROID_NO_RIPPLE = { color: 'transparent' };
 
-function truncateDescription(text: string | null): string {
-    if (!text) return '';
-    if (text.length <= MAX_DESCRIPTION_LENGTH) return text;
-    return text.slice(0, MAX_DESCRIPTION_LENGTH) + '…';
-}
+type QuietPressableProps = Omit<PressableProps, 'style'> & {
+    style?: StyleProp<ViewStyle>;
+    iosActiveOpacity?: number;
+};
+
+const QuietPressable: React.FC<QuietPressableProps> = ({
+    style,
+    iosActiveOpacity = 0.7,
+    disabled,
+    ...props
+}) => (
+    <Pressable
+        {...props}
+        disabled={disabled}
+        android_ripple={Platform.OS === 'android' ? ANDROID_NO_RIPPLE : undefined}
+        style={({ pressed }) => [
+            style,
+            Platform.OS === 'ios' && pressed && !disabled ? { opacity: iosActiveOpacity } : null,
+        ]}
+    />
+);
+
+const clampValue = (value: number, min: number, max: number) => {
+    'worklet';
+    return Math.min(Math.max(value, min), max);
+};
+
+const getNearestSnapPoint = (value: number, snapPoints: number[]) => {
+    'worklet';
+
+    let nearestPoint = snapPoints[0];
+    let nearestDistance = Math.abs(value - nearestPoint);
+
+    for (let index = 1; index < snapPoints.length; index += 1) {
+        const distance = Math.abs(value - snapPoints[index]);
+
+        if (distance < nearestDistance) {
+            nearestPoint = snapPoints[index];
+            nearestDistance = distance;
+        }
+    }
+
+    return nearestPoint;
+};
+
+const springConfig = {
+    damping: 28,
+    stiffness: 240,
+    mass: 0.9,
+};
+
+const HeroCachedImage: React.FC<{ uri: string }> = ({ uri }) => {
+    const initiallyReady = isCachedImageFileReady(uri);
+    const fadeOpacity = useRef(new Animated.Value(initiallyReady ? 1 : 0)).current;
+    const [loaded, setLoaded] = useState(initiallyReady);
+    const [sourceReady, setSourceReady] = useState(initiallyReady);
+    const [, setImageSourceVersion] = useState(0);
+
+    useEffect(() => {
+        let cancelled = false;
+        const ready = isCachedImageFileReady(uri);
+
+        fadeOpacity.stopAnimation();
+        fadeOpacity.setValue(ready ? 1 : 0);
+        setLoaded(ready);
+        setSourceReady(ready);
+
+        prefetchCachedImage(uri)
+            .then(() => {
+                if (cancelled) {
+                    return;
+                }
+
+                setSourceReady(true);
+                setImageSourceVersion((version) => version + 1);
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setSourceReady(true);
+                    setImageSourceVersion((version) => version + 1);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [fadeOpacity, uri]);
+
+    const handleLoad = () => {
+        markCachedImageLoaded(uri);
+        setLoaded(true);
+        Animated.timing(fadeOpacity, {
+            toValue: 1,
+            duration: 220,
+            useNativeDriver: true,
+        }).start();
+    };
+
+    return (
+        <NativeView style={styles.heroImageFrame}>
+            {sourceReady ? (
+                <Animated.Image
+                    source={getCachedImageSource(uri)}
+                    onLoad={handleLoad}
+                    style={[styles.heroImage, { opacity: fadeOpacity }]}
+                    resizeMode="cover"
+                />
+            ) : null}
+            {!loaded ? (
+                <NativeView pointerEvents="none" style={styles.heroImageLoader}>
+                    <ActivityIndicator color="#fff" size="large" />
+                </NativeView>
+            ) : null}
+        </NativeView>
+    );
+};
 
 export default function ZooDetailsScreen() {
     const { id, zooData } = useLocalSearchParams<{ id: string; zooData?: string }>();
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const { width, height } = useWindowDimensions();
+    const heroScrollRef = useRef<ScrollView>(null);
     const {
         isFavorite,
         addFavorite,
@@ -58,6 +207,25 @@ export default function ZooDetailsScreen() {
     const [animalsLoading, setAnimalsLoading] = useState(false);
     const [animalsError, setAnimalsError] = useState<string | null>(null);
     const [zooPhotos, setZooPhotos] = useState<ObjectPhoto[]>([]);
+    const [photoIndex, setPhotoIndex] = useState(0);
+    const [photoViewerVisible, setPhotoViewerVisible] = useState(false);
+    const [photoViewerInteractive, setPhotoViewerInteractive] = useState(false);
+    const [photoViewerInitialIndex, setPhotoViewerInitialIndex] = useState(0);
+
+    const minSheetTop = Math.max(insets.top + 92, 112);
+    const maxSheetTop = Math.max(minSheetTop + 160, height - Math.max(232, insets.bottom + 222));
+    const restingSheetTop = clampValue(height * 0.41, minSheetTop + 124, maxSheetTop - 44);
+
+    const sheetTop = useSharedValue(restingSheetTop);
+    const dragStartTop = useSharedValue(restingSheetTop);
+    const viewerOpenRequested = useSharedValue(false);
+
+    useEffect(() => {
+        setPhotoViewerVisible(false);
+        setPhotoViewerInteractive(false);
+        setPhotoIndex(0);
+        sheetTop.value = withTiming(restingSheetTop, { duration: 180 });
+    }, [restingSheetTop, sheetTop, zoo?.id]);
 
     useEffect(() => {
         if (zooData) {
@@ -137,11 +305,12 @@ export default function ZooDetailsScreen() {
         }
     };
 
-    const fetchAnimals = async () => {
+    const fetchAnimals = async (options: { forceRefresh?: boolean } = {}) => {
         let hasCachedData = false;
+        const forceRefresh = options.forceRefresh === true;
         try {
             const zooId = Number(id);
-            const cachedAnimals = Number.isFinite(zooId)
+            const cachedAnimals = !forceRefresh && Number.isFinite(zooId)
                 ? await getCachedAnimalsForZoo(zooId).catch(() => [])
                 : [];
             const cached = cachedAnimals.length > 0
@@ -164,7 +333,9 @@ export default function ZooDetailsScreen() {
             setAnimalsError(null);
             const data = await apiRequest<Animal[]>(`/animals/?zoo_id=${id}`);
             setAnimals(data);
-            await AsyncStorage.setItem(`zoo_animals_${id}`, JSON.stringify(data));
+            if (Number.isFinite(zooId)) {
+                await saveCachedAnimalsForZoo(zooId, data);
+            }
         } catch (e: any) {
             if (!hasCachedData) {
                 setAnimalsError(e.message || 'Не удалось загрузить животных');
@@ -205,7 +376,81 @@ export default function ZooDetailsScreen() {
         return getUploadUrl(filename, 'animal_icons');
     };
 
+    const zooIconUrl = getZooIconUrl(zoo?.icon_filepath ?? null);
+    const photoItems = useMemo<PhotoViewerItem[]>(
+        () => zooPhotos.reduce<PhotoViewerItem[]>((items, photo) => {
+            const uri = getObjectPhotoUrl(photo);
+
+            if (uri) {
+                items.push({
+                    id: photo.id,
+                    uri,
+                });
+            }
+
+            return items;
+        }, []),
+        [zooPhotos]
+    );
+    const fallbackHeroUri = photoItems[0]?.uri ?? zooIconUrl;
+    const hasPhotoItems = photoItems.length > 0;
+    const viewerItems = useMemo<PhotoViewerItem[]>(() => {
+        if (photoItems.length > 0) {
+            return photoItems;
+        }
+
+        if (zooIconUrl) {
+            return [
+                {
+                    id: `zoo-icon-${zoo?.id ?? 'fallback'}`,
+                    uri: zooIconUrl,
+                },
+            ];
+        }
+
+        return [];
+    }, [photoItems, zoo?.id, zooIconUrl]);
+    const hasViewerItems = viewerItems.length > 0;
     const zooFavorite = zoo ? isFavoriteZoo(zoo.id) : false;
+
+    const openPhotoViewer = (index: number) => {
+        if (!hasViewerItems) {
+            return;
+        }
+
+        const boundedIndex = Math.max(0, Math.min(index, viewerItems.length - 1));
+        const uri = viewerItems[boundedIndex]?.uri;
+
+        if (!uri) {
+            return;
+        }
+
+        setPhotoViewerInitialIndex(boundedIndex);
+        setPhotoViewerInteractive(true);
+        setPhotoViewerVisible(true);
+        prefetchCachedImage(uri).catch(() => undefined);
+    };
+
+    const closePhotoViewer = () => {
+        sheetTop.value = withTiming(restingSheetTop, { duration: PHOTO_VIEWER_CLOSE_DURATION });
+        setPhotoViewerInteractive(false);
+        setPhotoViewerVisible(false);
+    };
+
+    const handlePhotoViewerIndexChange = (nextIndex: number) => {
+        if (photoItems.length > 0) {
+            setPhotoIndex(nextIndex);
+            heroScrollRef.current?.scrollTo({
+                x: nextIndex * width,
+                animated: false,
+            });
+        }
+    };
+
+    const handleHeroScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+        const nextIndex = Math.round(event.nativeEvent.contentOffset.x / Math.max(width, 1));
+        setPhotoIndex(Math.max(0, Math.min(nextIndex, photoItems.length - 1)));
+    };
 
     const handleToggleZooFavorite = async () => {
         if (!zoo) return;
@@ -229,6 +474,66 @@ export default function ZooDetailsScreen() {
         });
     };
 
+    const sheetPan = Gesture.Pan()
+        .averageTouches(true)
+        .onBegin(() => {
+            dragStartTop.value = sheetTop.value;
+            viewerOpenRequested.value = false;
+        })
+        .onUpdate((event) => {
+            const nextTop = clampValue(
+                dragStartTop.value + event.translationY,
+                minSheetTop,
+                maxSheetTop
+            );
+            const strongDownSwipe =
+                event.translationY > STRONG_DOWN_TRANSLATION ||
+                event.velocityY > STRONG_DOWN_VELOCITY;
+
+            if (strongDownSwipe && hasViewerItems && !viewerOpenRequested.value) {
+                viewerOpenRequested.value = true;
+                sheetTop.value = nextTop;
+                runOnJS(openPhotoViewer)(photoIndex);
+                return;
+            }
+
+            sheetTop.value = nextTop;
+        })
+        .onEnd((event) => {
+            if (viewerOpenRequested.value) {
+                return;
+            }
+
+            const strongDownSwipe =
+                event.translationY > STRONG_DOWN_TRANSLATION ||
+                event.velocityY > STRONG_DOWN_VELOCITY;
+
+            if (strongDownSwipe && hasViewerItems) {
+                runOnJS(openPhotoViewer)(photoIndex);
+                return;
+            }
+
+            const projectedTop = clampValue(
+                sheetTop.value + event.velocityY * 0.08,
+                minSheetTop,
+                restingSheetTop
+            );
+            const snapPoint = getNearestSnapPoint(projectedTop, [
+                minSheetTop,
+                restingSheetTop,
+            ]);
+
+            sheetTop.value = withSpring(snapPoint, springConfig);
+        });
+
+    const heroAnimatedStyle = useAnimatedStyle(() => ({
+        height: sheetTop.value + HERO_OVERLAP,
+    }));
+
+    const sheetAnimatedStyle = useAnimatedStyle(() => ({
+        top: sheetTop.value,
+    }));
+
     const renderAnimalItem = (animal: Animal) => {
         const isFav = isFavorite(animal.id);
         const kindName = typeof animal.kind === 'object' ? animal.kind.name : animal.kind;
@@ -248,12 +553,12 @@ export default function ZooDetailsScreen() {
         };
 
         return (
-            <TouchableOpacity
+            <QuietPressable
                 key={animal.id}
                 onPress={() => handleOpenAnimal(animal)}
-                activeOpacity={0.7}
+                iosActiveOpacity={0.7}
             >
-                <View style={styles.animalCard}>
+                <View style={styles.card}>
                     <View style={styles.cardRow}>
                         {animal.icon_filepath ? (
                             <Image
@@ -266,155 +571,246 @@ export default function ZooDetailsScreen() {
                         <View style={styles.cardInfo}>
                             <Text style={styles.animalName}>{animal.name}</Text>
                             <Text style={styles.animalKind}>{kindName}</Text>
+                            <View style={styles.zooBadge}>
+                                <FontAwesome name="map-marker" size={12} color="#888" />
+                                <Text style={styles.zooName}>{animal.zoo?.name || zoo?.name || 'Н/Д'}</Text>
+                            </View>
                             {animal.description_short ? (
-                                <Text style={styles.animalDescription}>
-                                    {truncateDescription(animal.description_short)}
+                                <Text style={styles.descriptionShort} numberOfLines={2}>
+                                    {animal.description_short}
                                 </Text>
                             ) : null}
                         </View>
                         {!isGuest ? (
-                            <TouchableOpacity onPress={toggleFavorite} style={styles.favoriteButton}>
-                                <FontAwesome name={isFav ? "heart" : "heart-o"} size={24} color={isFav ? "#e74c3c" : "#ccc"} />
-                            </TouchableOpacity>
+                            <QuietPressable
+                                accessibilityRole="button"
+                                accessibilityLabel={isFav ? 'Убрать из избранного' : 'Добавить в избранное'}
+                                iosActiveOpacity={0.75}
+                                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                                onPress={(event) => {
+                                    event.stopPropagation();
+                                    toggleFavorite();
+                                }}
+                                style={[styles.favoriteButton, isFav && styles.favoriteButtonActive]}
+                            >
+                                <FontAwesome name={isFav ? "heart" : "heart-o"} size={22} color={isFav ? "#e74c3c" : "#C9CDD2"} />
+                            </QuietPressable>
                         ) : null}
                     </View>
                 </View>
-            </TouchableOpacity>
+            </QuietPressable>
         );
     };
 
     if (loading) {
         return (
-            <View style={styles.centerContent}>
-                <ActivityIndicator size="large" color="#2f95dc" />
-            </View>
+            <>
+                <Stack.Screen
+                    options={{
+                        headerShown: false,
+                        gestureEnabled: true,
+                    }}
+                />
+                <View style={styles.centerContent}>
+                    <ActivityIndicator size="large" color="#2DB744" />
+                </View>
+            </>
         );
     }
 
     if (error || !zoo) {
         return (
-            <View style={styles.centerContent}>
-                <Text style={styles.errorText}>{error || 'Зоопарк не найден'}</Text>
-                <TouchableOpacity style={styles.retryButton} onPress={fetchZooDetails}>
-                    <Text style={styles.retryButtonText}>Повторить</Text>
-                </TouchableOpacity>
-            </View>
+            <>
+                <Stack.Screen
+                    options={{
+                        headerShown: false,
+                        gestureEnabled: true,
+                    }}
+                />
+                <View style={styles.centerContent}>
+                    <Text style={styles.errorText}>{error || 'Зоопарк не найден'}</Text>
+                    <TouchableOpacity style={styles.retryButton} onPress={fetchZooDetails}>
+                        <Text style={styles.retryButtonText}>Повторить</Text>
+                    </TouchableOpacity>
+                </View>
+            </>
         );
     }
 
     return (
-        <SafeAreaView style={styles.container} edges={['left', 'right']}>
+        <>
             <Stack.Screen
                 options={{
                     headerShown: false,
+                    gestureEnabled: true,
                 }}
             />
+            <StatusBar style="light" />
+            <NativeView style={styles.screen}>
+                <BottomGreenGradient />
 
-            <View style={[styles.header, { paddingTop: insets.top }]}>
-                <View style={styles.headerContent}>
-                    <View style={styles.headerLeftSlot}>
-                        <HeaderIconButton
-                            accessibilityLabel="Назад"
-                            iconName="chevron-back"
-                            iconColor="#111"
-                            onPress={() => router.back()}
-                        />
-                    </View>
+                <Reanimated.View
+                    style={[
+                        styles.hero,
+                        heroAnimatedStyle,
+                    ]}
+                >
+                    {hasPhotoItems ? (
+                        <ScrollView
+                            ref={heroScrollRef}
+                            horizontal
+                            pagingEnabled
+                            showsHorizontalScrollIndicator={false}
+                            onMomentumScrollEnd={handleHeroScrollEnd}
+                            scrollEventThrottle={16}
+                            style={styles.heroScroller}
+                        >
+                            {photoItems.map((item, index) => (
+                                <Pressable
+                                    key={`${item.id ?? item.uri}-${index}`}
+                                    onPress={() => openPhotoViewer(index)}
+                                    style={[styles.heroPressable, { width }]}
+                                >
+                                    <HeroCachedImage uri={item.uri} />
+                                </Pressable>
+                            ))}
+                        </ScrollView>
+                    ) : fallbackHeroUri ? (
+                        <Pressable
+                            onPress={() => openPhotoViewer(0)}
+                            style={[styles.heroPressable, { width }]}
+                        >
+                            <HeroCachedImage uri={fallbackHeroUri} />
+                        </Pressable>
+                    ) : (
+                        <NativeView style={styles.heroFallback}>
+                            <Ionicons name="business-outline" size={84} color="rgba(255,255,255,0.42)" />
+                        </NativeView>
+                    )}
+                </Reanimated.View>
 
-                    <Text style={styles.headerTitle} numberOfLines={1}>
-                        {zoo?.name || 'Зоопарк'}
-                    </Text>
+                <NativeView
+                    pointerEvents="box-none"
+                    style={[
+                        styles.topButtons,
+                        {
+                            paddingTop: insets.top + 12,
+                        },
+                    ]}
+                >
+                    <GlassIconButton
+                        accessibilityLabel="Назад"
+                        iconName="chevron-back"
+                        onPress={() => router.back()}
+                    />
 
                     {!isGuest ? (
-                        <View style={styles.headerRightSlot}>
-                            <HeaderIconButton
-                                accessibilityLabel={zooFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
-                                iconName={zooFavorite ? 'heart' : 'heart-outline'}
-                                iconColor={zooFavorite ? '#e74c3c' : '#C9CDD2'}
-                                onPress={handleToggleZooFavorite}
-                            />
-                        </View>
-                    ) : null}
-                </View>
-            </View>
-
-            <ScrollView
-                style={styles.scroll}
-                contentContainerStyle={styles.scrollContent}
-                showsVerticalScrollIndicator={false}
-            >
-                {zooPhotos.length > 0 ? (
-                    <View style={styles.gallerySection}>
-                        <PhotoGallery photos={zooPhotos} height={240} />
-                    </View>
-                ) : null}
-
-                {/* Zoo Info */}
-                <View style={styles.zooInfoSection}>
-                    {zoo.icon_filepath && (
-                        <Image
-                            source={{ uri: getZooIconUrl(zoo.icon_filepath)! }}
-                            style={styles.zooDetailIcon}
+                        <GlassIconButton
+                            accessibilityLabel={zooFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+                            iconName={zooFavorite ? 'heart' : 'heart-outline'}
+                            onPress={handleToggleZooFavorite}
                         />
-                    )}
-
-                    <Text style={styles.detailCity}>{zoo.city.name}</Text>
-
-                    {zoo.description ? (
-                        <Text style={styles.detailDescription}>
-                            {zoo.description}
-                        </Text>
                     ) : null}
+                </NativeView>
 
-                    <Text style={styles.detailLabel}>Контактная информация:</Text>
-                    <Text style={styles.detailValue}>{zoo.phone_num}</Text>
+                <Reanimated.View style={[styles.sheet, sheetAnimatedStyle]}>
+                    <GestureDetector gesture={sheetPan}>
+                        <NativeView style={styles.sheetGrabArea}>
+                            <NativeView style={styles.sheetHandle} />
+                            <NativeView style={styles.titleBlock}>
+                                <Text style={styles.title} numberOfLines={2}>
+                                    {zoo.name}
+                                </Text>
+                                <Text style={styles.kind} numberOfLines={1}>
+                                    {zoo.city.name}
+                                </Text>
+                            </NativeView>
+                        </NativeView>
+                    </GestureDetector>
 
-                    <Text style={styles.detailLabel}>Адрес:</Text>
-                    <Text style={styles.detailValue}>
-                        {zoo.city.name}{zoo.street ? `, ${zoo.street.name}` : ''}{zoo.house ? `, ${zoo.house.name}` : ''}
-                    </Text>
+                    <FlatList
+                        data={animals}
+                        keyExtractor={(item) => item.id.toString()}
+                        renderItem={({ item }) => renderAnimalItem(item)}
+                        style={styles.sheetScroll}
+                        contentContainerStyle={[
+                            styles.sheetScrollContent,
+                            {
+                                paddingBottom: insets.bottom + ZOO_ANIMALS_LIST_BOTTOM_PADDING,
+                            },
+                        ]}
+                        showsVerticalScrollIndicator={false}
+                        nestedScrollEnabled
+                        keyboardShouldPersistTaps="handled"
+                        onRefresh={() => fetchAnimals({ forceRefresh: true })}
+                        refreshing={animalsLoading}
+                        ListHeaderComponent={(
+                            <>
+                                {/* Zoo Info */}
+                                <NativeView style={styles.zooInfoSection}>
+                                    {zoo.description ? (
+                                        <Text style={styles.detailDescription}>
+                                            {zoo.description}
+                                        </Text>
+                                    ) : null}
 
-                </View>
+                                    <Text style={styles.detailLabel}>Контактная информация:</Text>
+                                    <Text style={styles.detailValue}>{zoo.phone_num}</Text>
 
-                {/* Animals Section */}
-                <View style={styles.animalsSection}>
-                    <Text style={styles.animalsSectionTitle}>Животные</Text>
+                                    <Text style={styles.detailLabel}>Адрес:</Text>
+                                    <Text style={styles.detailValue}>
+                                        {zoo.city.name}{zoo.street ? `, ${zoo.street.name}` : ''}{zoo.house ? `, ${zoo.house.name}` : ''}
+                                    </Text>
+                                </NativeView>
 
-                    {animalsLoading ? (
-                        <ActivityIndicator size="large" color="#2f95dc" style={styles.loader} />
-                    ) : animalsError ? (
-                        <View style={styles.centerContent}>
-                            <Text style={styles.errorText}>{animalsError}</Text>
-                            <TouchableOpacity
-                                style={styles.retryButton}
-                                onPress={fetchAnimals}
-                            >
-                                <Text style={styles.retryButtonText}>Повторить</Text>
-                            </TouchableOpacity>
-                        </View>
-                    ) : animals.length === 0 ? (
-                        <Text style={styles.emptyText}>Животных пока нет</Text>
-                    ) : (
-                        animals.map(renderAnimalItem)
-                    )}
-                </View>
-            </ScrollView>
+                                {/* Animals Section */}
+                                <NativeView style={styles.animalsSectionHeader}>
+                                    <Text style={styles.animalsSectionTitle}>Животные</Text>
+                                </NativeView>
+                            </>
+                        )}
+                        ListEmptyComponent={
+                            animalsLoading ? (
+                                <ActivityIndicator size="large" color="#2DB744" style={styles.loader} />
+                            ) : animalsError ? (
+                                <NativeView style={styles.animalsErrorContent}>
+                                    <Text style={styles.errorText}>{animalsError}</Text>
+                                    <TouchableOpacity
+                                        style={styles.retryButton}
+                                        onPress={() => fetchAnimals({ forceRefresh: true })}
+                                    >
+                                        <Text style={styles.retryButtonText}>Повторить</Text>
+                                    </TouchableOpacity>
+                                </NativeView>
+                            ) : (
+                                <Text style={styles.emptyText}>Животных пока нет</Text>
+                            )
+                        }
+                    />
+                </Reanimated.View>
 
-        </SafeAreaView>
+                <PhotoViewerModal
+                    visible={photoViewerVisible}
+                    items={viewerItems}
+                    initialIndex={photoViewerInitialIndex}
+                    onClose={closePhotoViewer}
+                    controlsVisible={photoViewerInteractive}
+                    onIndexChange={handlePhotoViewerIndexChange}
+                />
+            </NativeView>
+        </>
     );
 }
 
-interface HeaderIconButtonProps {
+interface GlassIconButtonProps {
     accessibilityLabel: string;
     iconName: React.ComponentProps<typeof Ionicons>['name'];
-    iconColor: string;
     onPress: () => void;
 }
 
-const HeaderIconButton: React.FC<HeaderIconButtonProps> = ({
+const GlassIconButton: React.FC<GlassIconButtonProps> = ({
     accessibilityLabel,
     iconName,
-    iconColor,
     onPress,
 }) => (
     <Pressable
@@ -423,105 +819,179 @@ const HeaderIconButton: React.FC<HeaderIconButtonProps> = ({
         android_ripple={{ color: 'rgba(255,255,255,0.2)', borderless: true }}
         onPress={onPress}
         style={({ pressed }) => [
-            styles.headerGlassButton,
-            Platform.OS === 'ios' && styles.headerGlassButtonIos,
-            pressed && styles.headerGlassButtonPressed,
+            styles.glassButton,
+            Platform.OS === 'ios' && styles.glassButtonIos,
+            pressed && styles.glassButtonPressed,
         ]}
     >
-        <Ionicons name={iconName} size={HEADER_ACTION_ICON_SIZE} color={iconColor} />
+        <Ionicons name={iconName} size={HEADER_ACTION_ICON_SIZE} color="#fff" />
     </Pressable>
 );
 
+const BottomGreenGradient = () => (
+    <NativeView pointerEvents="none" style={styles.bottomGradient}>
+        <Svg width="100%" height="100%" preserveAspectRatio="none">
+            <Defs>
+                <LinearGradient id="zoo-bottom-gradient" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor="#ffffff" stopOpacity="0" />
+                    <Stop offset="0.55" stopColor="#dff8e8" stopOpacity="0.64" />
+                    <Stop offset="1" stopColor="#b8f6cf" stopOpacity="0.9" />
+                </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#zoo-bottom-gradient)" />
+        </Svg>
+    </NativeView>
+);
+
 const styles = StyleSheet.create({
-    container: {
+    screen: {
         flex: 1,
-        backgroundColor: '#fff',
+        backgroundColor: '#07110d',
+        overflow: 'hidden',
     },
     centerContent: {
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: '#fff',
+        paddingHorizontal: 24,
     },
-    scroll: {
+    bottomGradient: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: 220,
+        zIndex: 1,
+    },
+    hero: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 0,
+        overflow: 'hidden',
+        backgroundColor: '#111',
+    },
+    heroScroller: {
         flex: 1,
     },
-    scrollContent: {
-        paddingBottom: 40,
+    heroPressable: {
+        height: '100%',
     },
-    header: {
-        backgroundColor: '#fff',
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: 'rgba(0,0,0,0.16)',
-    },
-    headerContent: {
-        height: 64,
+    heroImageFrame: {
+        width: '100%',
+        height: '100%',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#fff',
-        paddingHorizontal: 76,
+        backgroundColor: '#111',
     },
-    headerLeftSlot: {
+    heroImage: {
+        width: '100%',
+        height: '100%',
+    },
+    heroImageLoader: {
+        ...StyleSheet.absoluteFillObject,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#111',
+    },
+    heroFallback: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#1a1d1b',
+    },
+    topButtons: {
         position: 'absolute',
-        left: 14,
-        top: 10,
-        backgroundColor: 'transparent',
+        left: 0,
+        right: 0,
+        zIndex: 4,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        paddingHorizontal: 14,
     },
-    headerRightSlot: {
-        position: 'absolute',
-        right: 14,
-        top: 10,
-        backgroundColor: 'transparent',
-    },
-    headerTitle: {
-        color: '#111',
-        fontSize: 21,
-        lineHeight: 26,
-        fontFamily: 'SNPro-SemiBold',
-        textAlign: 'center',
-    },
-    headerGlassButton: {
+    glassButton: {
         width: HEADER_ACTION_SIZE,
         height: HEADER_ACTION_SIZE,
         borderRadius: HEADER_ACTION_SIZE / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: 'rgba(255,255,255,0.92)',
+        backgroundColor: 'rgba(16,20,18,0.44)',
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: 'rgba(255,255,255,0.58)',
     },
-    headerGlassButtonIos: {
+    glassButtonIos: {
+        backgroundColor: 'rgba(255,255,255,0.16)',
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.08,
+        shadowOpacity: 0.2,
         shadowRadius: 16,
     },
-    headerGlassButtonPressed: {
+    glassButtonPressed: {
         opacity: 0.78,
         transform: [{ scale: 0.97 }],
     },
-    zooInfoSection: {
-        padding: 20,
-        borderBottomWidth: 1,
-        borderBottomColor: 'rgba(150,150,150,0.15)',
+    sheet: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: -120,
+        zIndex: 3,
+        borderTopLeftRadius: SHEET_RADIUS,
+        borderTopRightRadius: SHEET_RADIUS,
+        backgroundColor: '#fff',
+        overflow: 'hidden',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -12 },
+        shadowOpacity: 0.12,
+        shadowRadius: 24,
+        elevation: 16,
     },
-    gallerySection: {
-        paddingHorizontal: 16,
-        paddingTop: 16,
+    sheetGrabArea: {
+        paddingTop: 14,
+        paddingHorizontal: 15,
+        paddingBottom: 8,
         backgroundColor: '#fff',
     },
-    zooDetailIcon: {
-        width: 100,
-        height: 100,
-        borderRadius: 50,
+    sheetHandle: {
+        width: 36,
+        height: 3,
+        borderRadius: 2,
         alignSelf: 'center',
+        backgroundColor: '#c9c9c9',
         marginBottom: 16,
     },
-    detailCity: {
-        fontSize: 16,
-        color: '#888',
-        marginBottom: 12,
-        textAlign: 'center',
+    titleBlock: {
+        backgroundColor: '#fff',
+    },
+    title: {
+        color: '#111',
+        fontSize: 25,
+        lineHeight: 31,
+        fontFamily: 'SNPro-Bold',
+    },
+    kind: {
+        marginTop: 2,
+        color: '#8a9199',
+        fontSize: 15,
+        lineHeight: 20,
+        fontFamily: 'SNPro-SemiBold',
+    },
+    sheetScroll: {
+        flex: 1,
+        backgroundColor: '#fff',
+    },
+    sheetScrollContent: {
+        paddingHorizontal: 15,
+        paddingTop: 12,
+    },
+    zooInfoSection: {
+        paddingTop: 8,
+        paddingBottom: 20,
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(150,150,150,0.15)',
     },
     detailDescription: {
         fontSize: 15,
@@ -541,8 +1011,13 @@ const styles = StyleSheet.create({
         color: '#333',
         marginBottom: 8,
     },
-    animalsSection: {
-        padding: 16,
+    animalsSectionHeader: {
+        paddingTop: 16,
+    },
+    animalsErrorContent: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 20,
     },
     animalsSectionTitle: {
         fontSize: 22,
@@ -550,54 +1025,77 @@ const styles = StyleSheet.create({
         color: '#000',
         marginBottom: 16,
     },
-    animalCard: {
-        padding: 14,
-        marginBottom: 12,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: 'rgba(150,150,150,0.2)',
+    card: {
         backgroundColor: '#fff',
+        borderRadius: 16,
+        padding: 16,
+        marginBottom: 16,
         elevation: 2,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
-        shadowRadius: 2,
+        shadowRadius: 3,
+        borderWidth: 1,
+        borderColor: 'rgba(150,150,150,0.1)',
     },
     cardRow: {
         flexDirection: 'row',
-        alignItems: 'center',
     },
     cardInfo: {
         flex: 1,
+        justifyContent: 'center',
     },
     favoriteButton: {
-        padding: 8,
-        marginLeft: 10,
-        justifyContent: 'center',
+        width: 36,
+        height: 36,
+        borderRadius: 18,
         alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#F8F9FA',
+        marginLeft: 6,
+        alignSelf: 'center',
+    },
+    favoriteButtonActive: {
+        backgroundColor: 'rgba(231, 76, 60, 0.1)',
     },
     animalIcon: {
-        width: 60,
-        height: 60,
-        borderRadius: 30,
-        marginRight: 15,
+        width: 80,
+        height: 80,
+        borderRadius: 15,
+        marginRight: 16,
     },
     iconPlaceholder: {
-        backgroundColor: 'rgba(150,150,150,0.15)',
+        backgroundColor: '#f0f0f0',
     },
     animalName: {
         fontSize: 18,
-        fontFamily: 'SNPro-Bold',
+        fontFamily: 'SNPro-SemiBold',
         marginBottom: 2,
         color: '#000',
     },
     animalKind: {
         fontSize: 14,
         color: '#888',
-        marginBottom: 4,
+        marginBottom: 6,
     },
-    animalDescription: {
-        fontSize: 14,
+    zooBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 8,
+        backgroundColor: '#f8f9fa',
+        alignSelf: 'flex-start',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 8,
+    },
+    zooName: {
+        fontSize: 12,
+        color: '#666',
+        marginLeft: 6,
+        fontWeight: '500',
+    },
+    descriptionShort: {
+        fontSize: 13,
         lineHeight: 18,
         color: '#555',
     },

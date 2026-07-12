@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useState, useEffect, useContext } from 'react';
+import React, { createContext, useCallback, useState, useEffect, useContext, useRef } from 'react';
 import { Alert } from 'react-native';
 
 import { getRefreshToken, isGuestSession } from '@/api/auth';
@@ -62,15 +62,78 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const [favoriteZoos, setFavoriteZoos] = useState<Zoo[]>([]);
     const [loading, setLoading] = useState(false);
     const [isGuest, setIsGuest] = useState(false);
+    const favoritesRef = useRef<Animal[]>([]);
+    const favoriteZoosRef = useRef<Zoo[]>([]);
+    const refreshRequestIdRef = useRef(0);
+    const pendingAnimalAddsRef = useRef(new Map<number, Animal>());
+    const pendingAnimalRemovesRef = useRef(new Set<number>());
+    const pendingZooAddsRef = useRef(new Map<number, Zoo>());
+    const pendingZooRemovesRef = useRef(new Set<number>());
+
+    useEffect(() => {
+        favoritesRef.current = favorites;
+    }, [favorites]);
+
+    useEffect(() => {
+        favoriteZoosRef.current = favoriteZoos;
+    }, [favoriteZoos]);
 
     const clearFavorites = useCallback(() => {
+        pendingAnimalAddsRef.current.clear();
+        pendingAnimalRemovesRef.current.clear();
+        pendingZooAddsRef.current.clear();
+        pendingZooRemovesRef.current.clear();
         setFavorites([]);
         setFavoriteZoos([]);
     }, []);
 
+    const applyPendingAnimalMutations = useCallback((serverFavorites: Animal[]) => {
+        const nextFavorites = new Map<number, Animal>();
+
+        serverFavorites.forEach((animal) => {
+            if (!pendingAnimalRemovesRef.current.has(animal.id)) {
+                nextFavorites.set(animal.id, animal);
+            }
+        });
+
+        pendingAnimalAddsRef.current.forEach((animal, animalId) => {
+            if (!pendingAnimalRemovesRef.current.has(animalId)) {
+                nextFavorites.set(animalId, animal);
+            }
+        });
+
+        return Array.from(nextFavorites.values());
+    }, []);
+
+    const applyPendingZooMutations = useCallback((serverFavoriteZoos: Zoo[]) => {
+        const nextFavoriteZoos = new Map<number, Zoo>();
+
+        serverFavoriteZoos.forEach((zoo) => {
+            if (!pendingZooRemovesRef.current.has(zoo.id)) {
+                nextFavoriteZoos.set(zoo.id, zoo);
+            }
+        });
+
+        pendingZooAddsRef.current.forEach((zoo, zooId) => {
+            if (!pendingZooRemovesRef.current.has(zooId)) {
+                nextFavoriteZoos.set(zooId, zoo);
+            }
+        });
+
+        return Array.from(nextFavoriteZoos.values());
+    }, []);
+
     const refreshFavorites = useCallback(async () => {
+        const requestId = refreshRequestIdRef.current + 1;
+        refreshRequestIdRef.current = requestId;
+        const isLatestRequest = () => requestId === refreshRequestIdRef.current;
+
         try {
             const guestSession = await isGuestSession();
+            if (!isLatestRequest()) {
+                return;
+            }
+
             setIsGuest(guestSession);
             if (guestSession) {
                 clearFavorites();
@@ -79,6 +142,10 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             }
 
             const refreshToken = await getRefreshToken();
+            if (!isLatestRequest()) {
+                return;
+            }
+
             if (!refreshToken) {
                 clearFavorites();
                 setLoading(false);
@@ -87,6 +154,10 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
             setLoading(true);
             const summary = await fetchFavoritesSummary();
+            if (!isLatestRequest()) {
+                return;
+            }
+
             const serverFavorites = (summary.animals_by_zoo ?? []).flatMap((section) => (
                 (section.animals ?? []).map((animal) => ({
                     ...animal,
@@ -94,15 +165,21 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                     zoo_id: animal.zoo_id ?? section.zoo.id,
                 }))
             ));
+            const nextFavorites = applyPendingAnimalMutations(serverFavorites);
+            const nextFavoriteZoos = applyPendingZooMutations(summary.zooes ?? []);
 
-            setFavorites(serverFavorites);
-            setFavoriteZoos(summary.zooes ?? []);
-            reconcileFavoriteAnimalCache(serverFavorites, summary.zooes ?? []).catch((cacheError) => {
+            setFavorites(nextFavorites);
+            setFavoriteZoos(nextFavoriteZoos);
+            reconcileFavoriteAnimalCache(nextFavorites, nextFavoriteZoos).catch((cacheError) => {
                 console.error('Failed to reconcile favorite animal cache', cacheError);
             });
         } catch (e) {
             console.error('Failed to load favorites', e);
             const refreshToken = await getRefreshToken();
+
+            if (!isLatestRequest()) {
+                return;
+            }
 
             if (!refreshToken) {
                 clearFavorites();
@@ -113,18 +190,21 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             const cachedZooPackages = await getCachedZooPackages().catch(() => []);
 
             if (cachedPackages.length > 0) {
-                setFavorites(cachedPackages.map((cachedPackage) => cachedPackage.animal));
-                setFavoriteZoos(cachedZooPackages.map((cachedPackage) => cachedPackage.zoo));
+                setFavorites(applyPendingAnimalMutations(cachedPackages.map((cachedPackage) => cachedPackage.animal)));
+                setFavoriteZoos(applyPendingZooMutations(cachedZooPackages.map((cachedPackage) => cachedPackage.zoo)));
             } else if (cachedZooPackages.length > 0) {
-                setFavorites(cachedZooPackages.flatMap((cachedPackage) => cachedPackage.animals));
-                setFavoriteZoos(cachedZooPackages.map((cachedPackage) => cachedPackage.zoo));
+                setFavorites(applyPendingAnimalMutations(cachedZooPackages.flatMap((cachedPackage) => cachedPackage.animals)));
+                setFavoriteZoos(applyPendingZooMutations(cachedZooPackages.map((cachedPackage) => cachedPackage.zoo)));
             } else {
-                clearFavorites();
+                setFavorites(applyPendingAnimalMutations([]));
+                setFavoriteZoos(applyPendingZooMutations([]));
             }
         } finally {
-            setLoading(false);
+            if (isLatestRequest()) {
+                setLoading(false);
+            }
         }
-    }, [clearFavorites]);
+    }, [applyPendingAnimalMutations, applyPendingZooMutations, clearFavorites]);
 
     useEffect(() => {
         refreshFavorites();
@@ -143,26 +223,37 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             return false;
         }
 
-        if (favorites.some((a) => a.id === animal.id)) {
+        if (
+            favoritesRef.current.some((a) => a.id === animal.id) ||
+            pendingAnimalAddsRef.current.has(animal.id)
+        ) {
             return true;
         }
 
-        setFavorites((prev) => [...prev, animal]);
+        pendingAnimalRemovesRef.current.delete(animal.id);
+        pendingAnimalAddsRef.current.set(animal.id, animal);
+        setFavorites((prev) => (
+            prev.some((a) => a.id === animal.id)
+                ? prev
+                : [...prev, animal]
+        ));
 
         try {
             await addFavoriteAnimal(animal.id);
-            await cacheAnimalForOffline(animal, { force: true }).catch((cacheError) => {
+            await refreshFavorites();
+            pendingAnimalAddsRef.current.delete(animal.id);
+            cacheAnimalForOffline(animal, { force: true }).catch((cacheError) => {
                 console.error('Failed to cache favorite animal', cacheError);
                 return null;
             });
-            await refreshFavorites();
             return true;
         } catch (e) {
             console.error('Failed to add favorite', e);
+            pendingAnimalAddsRef.current.delete(animal.id);
             setFavorites((prev) => prev.filter((a) => a.id !== animal.id));
             return false;
         }
-    }, [clearFavorites, favorites, refreshFavorites]);
+    }, [clearFavorites, refreshFavorites]);
 
     const removeFavorite = useCallback(async (animalId: number): Promise<boolean> => {
         const isGuest = await isGuestSession();
@@ -177,15 +268,17 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             return false;
         }
 
-        const removedAnimal = favorites.find((animal) => animal.id === animalId);
+        const removedAnimal = favoritesRef.current.find((animal) => animal.id === animalId);
 
+        pendingAnimalAddsRef.current.delete(animalId);
+        pendingAnimalRemovesRef.current.add(animalId);
         setFavorites((prev) => prev.filter((a) => a.id !== animalId));
 
         try {
             await removeFavoriteAnimal(animalId);
             const cachedZooPackages = await getCachedZooPackages().catch(() => []);
             const shouldPreserveCache = cachedZooPackages.some((cachedPackage) => (
-                favoriteZoos.some((zoo) => zoo.id === cachedPackage.zoo.id) &&
+                favoriteZoosRef.current.some((zoo) => zoo.id === cachedPackage.zoo.id) &&
                 cachedPackage.animalIds.includes(animalId)
             ));
 
@@ -195,9 +288,11 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 });
             }
             await refreshFavorites();
+            pendingAnimalRemovesRef.current.delete(animalId);
             return true;
         } catch (e) {
             console.error('Failed to remove favorite', e);
+            pendingAnimalRemovesRef.current.delete(animalId);
             await refreshFavorites();
 
             if (removedAnimal) {
@@ -210,7 +305,7 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
             return false;
         }
-    }, [clearFavorites, favoriteZoos, favorites, refreshFavorites]);
+    }, [clearFavorites, refreshFavorites]);
 
     const isFavorite = useCallback((animalId: number) => {
         return favorites.some((a) => a.id === animalId);
@@ -229,15 +324,25 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             return false;
         }
 
-        if (favoriteZoos.some((item) => item.id === zoo.id)) {
+        if (
+            favoriteZoosRef.current.some((item) => item.id === zoo.id) ||
+            pendingZooAddsRef.current.has(zoo.id)
+        ) {
             return true;
         }
 
-        setFavoriteZoos((prev) => [...prev, zoo]);
+        pendingZooRemovesRef.current.delete(zoo.id);
+        pendingZooAddsRef.current.set(zoo.id, zoo);
+        setFavoriteZoos((prev) => (
+            prev.some((item) => item.id === zoo.id)
+                ? prev
+                : [...prev, zoo]
+        ));
 
         try {
             await addFavoriteZoo(zoo.id);
             await refreshFavorites();
+            pendingZooAddsRef.current.delete(zoo.id);
             const shouldCache = await promptZooOfflineCache(zoo);
 
             if (shouldCache) {
@@ -251,10 +356,11 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             return true;
         } catch (e) {
             console.error('Failed to add favorite zoo', e);
+            pendingZooAddsRef.current.delete(zoo.id);
             setFavoriteZoos((prev) => prev.filter((item) => item.id !== zoo.id));
             return false;
         }
-    }, [clearFavorites, favoriteZoos, favorites, refreshFavorites]);
+    }, [clearFavorites, refreshFavorites]);
 
     const removeZooFromFavorites = useCallback(async (zooId: number): Promise<boolean> => {
         const isGuest = await isGuestSession();
@@ -269,9 +375,11 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             return false;
         }
 
-        const removedZoo = favoriteZoos.find((zoo) => zoo.id === zooId);
-        const preservedFavoriteAnimalIds = favorites.map((animal) => animal.id);
+        const removedZoo = favoriteZoosRef.current.find((zoo) => zoo.id === zooId);
+        const preservedFavoriteAnimalIds = favoritesRef.current.map((animal) => animal.id);
 
+        pendingZooAddsRef.current.delete(zooId);
+        pendingZooRemovesRef.current.add(zooId);
         setFavoriteZoos((prev) => prev.filter((zoo) => zoo.id !== zooId));
 
         try {
@@ -282,9 +390,11 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 console.error('Failed to delete favorite zoo cache', cacheError);
             });
             await refreshFavorites();
+            pendingZooRemovesRef.current.delete(zooId);
             return true;
         } catch (e) {
             console.error('Failed to remove favorite zoo', e);
+            pendingZooRemovesRef.current.delete(zooId);
             await refreshFavorites();
 
             if (removedZoo) {
@@ -297,7 +407,7 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
             return false;
         }
-    }, [clearFavorites, favoriteZoos, refreshFavorites]);
+    }, [clearFavorites, refreshFavorites]);
 
     const isFavoriteZoo = useCallback((zooId: number) => {
         return favoriteZoos.some((zoo) => zoo.id === zooId);

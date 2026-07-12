@@ -174,7 +174,9 @@ export default function MyQuizzesScreen() {
             quizHistory.map((quiz) => (
               <View key={quiz.attemptId} style={styles.quizCard}>
                 <View style={styles.quizHistoryHeader}>
-                  <Text style={styles.quizHistoryTitle}>{quiz.title}</Text>
+                  <Text style={styles.quizHistoryTitle} numberOfLines={2}>
+                    {quiz.title}
+                  </Text>
                   <Text style={styles.quizHistoryDate}>
                     {formatQuizDate(quiz.completedAt)}
                   </Text>
@@ -212,11 +214,12 @@ export default function MyQuizzesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#f8f9fa',
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 40,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 132,
   },
   centered: {
     flex: 1,
@@ -225,9 +228,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   card: {
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 20,
     backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: 'rgba(150,150,150,0.1)',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
   },
   errorText: {
     fontSize: 16,
@@ -239,40 +249,55 @@ const styles = StyleSheet.create({
     opacity: 0.65,
   },
   quizCard: {
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 12,
     backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 18,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(150,150,150,0.1)',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
   },
   quizHistoryHeader: {
-    marginBottom: 12,
+    marginBottom: 16,
   },
   quizHistoryTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    marginBottom: 4,
+    fontSize: 19,
+    lineHeight: 24,
+    fontFamily: 'SNPro-SemiBold',
+    color: '#111',
+    marginBottom: 6,
   },
   quizHistoryDate: {
-    fontSize: 13,
-    opacity: 0.6,
+    fontSize: 14,
+    lineHeight: 18,
+    color: '#777',
+    fontFamily: 'SNPro-Medium',
   },
   quizHistoryMetrics: {
     flexDirection: 'row',
-    gap: 10,
+    justifyContent: 'space-between',
+    gap: 8,
   },
   quizMetric: {
     flex: 1,
+    minWidth: 0,
   },
   quizMetricValue: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 21,
+    lineHeight: 26,
+    fontFamily: 'SNPro-SemiBold',
     color: '#2DB744',
-    marginBottom: 2,
+    marginBottom: 4,
   },
   quizMetricLabel: {
-    fontSize: 11,
-    opacity: 0.65,
+    fontSize: 12,
+    lineHeight: 15,
+    color: '#666',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontFamily: 'SNPro-Medium',
   },
 });

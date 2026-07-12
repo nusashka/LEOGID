@@ -12,6 +12,7 @@ import {
   StatusBar,
   Text,
   TextInput,
+  type GestureResponderEvent,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
@@ -174,6 +175,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
     selectedZoo: contextSelectedZoo,
     userLocation,
     locationStatus,
+    selectZoo,
     requestUserLocation,
   } = useZooSelection();
   const {
@@ -192,6 +194,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
   const [confirmedCityName, setConfirmedCityName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState(false);
+  const [selectingZooId, setSelectingZooId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const searchInputRef = useRef<TextInput>(null);
   const requestedLocationRef = useRef(false);
@@ -344,6 +347,23 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
 
     if (!success) {
       Alert.alert('Ошибка', 'Не удалось обновить избранное');
+    }
+  };
+
+  const handleSelectBrowseZoo = async (zoo: Zoo, event: GestureResponderEvent) => {
+    event.stopPropagation();
+
+    if (activeSelectedZoo?.id === zoo.id || selectingZooId !== null) {
+      return;
+    }
+
+    setSelectingZooId(zoo.id);
+    try {
+      await selectZoo(zoo);
+    } catch {
+      Alert.alert('Ошибка', 'Не удалось выбрать зоопарк');
+    } finally {
+      setSelectingZooId(null);
     }
   };
 
@@ -688,7 +708,10 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
                     accessibilityLabel={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
                     iosActiveOpacity={0.75}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                    onPress={() => handleToggleFavoriteZoo(item)}
+                    onPress={(event) => {
+                      event.stopPropagation();
+                      handleToggleFavoriteZoo(item);
+                    }}
                     style={[styles.zooFavoriteButton, favorite && styles.zooFavoriteButtonActive]}
                   >
                     <FontAwesome
@@ -701,6 +724,31 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
               </View>
             )}
           </View>
+          {mode === 'browse' ? (
+            <QuietPressable
+              accessibilityRole="button"
+              accessibilityLabel={isSelected ? 'Этот зоопарк выбран' : 'Выбрать этот зоопарк'}
+              iosActiveOpacity={0.8}
+              onPress={(event) => handleSelectBrowseZoo(item, event)}
+              style={[
+                styles.selectZooButton,
+                isSelected && styles.selectZooButtonSelected,
+              ]}
+            >
+              {selectingZooId === item.id ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text
+                  style={[
+                    styles.selectZooButtonText,
+                    isSelected && styles.selectZooButtonTextSelected,
+                  ]}
+                >
+                  {isSelected ? 'Этот зоопарк выбран' : 'Выбрать этот зоопарк'}
+                </Text>
+              )}
+            </QuietPressable>
+          ) : null}
         </View>
       </QuietPressable>
     );
@@ -1115,6 +1163,27 @@ const styles = StyleSheet.create({
     color: Colors.light.tint,
     fontFamily: 'SNPro-SemiBold',
     fontSize: 12,
+  },
+  selectZooButton: {
+    minHeight: 42,
+    borderRadius: 12,
+    backgroundColor: Colors.light.tint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+    paddingHorizontal: 14,
+  },
+  selectZooButtonSelected: {
+    backgroundColor: 'rgba(45, 183, 68, 0.12)',
+  },
+  selectZooButtonText: {
+    color: '#fff',
+    fontFamily: 'SNPro-SemiBold',
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  selectZooButtonTextSelected: {
+    color: Colors.light.tint,
   },
   loader: {
     marginTop: 44,

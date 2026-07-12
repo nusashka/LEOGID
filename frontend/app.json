@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Леогид",
+    "name": "ЛЕОГИД",
     "slug": "leogid",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -9,9 +9,9 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/images/leopoleo.png",
+      "image": "./assets/images/splashleo.png",
       "resizeMode": "cover",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#04AB46"
     },
     "ios": {
       "supportsTablet": false,
@@ -53,9 +53,9 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/leopoleo.png",
+          "image": "./assets/images/splashleo.png",
           "resizeMode": "cover",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#04AB46",
           "enableFullScreenImage_legacy": true
         }
       ],

@@ -12,7 +12,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { Swipeable } from 'react-native-gesture-handler';
+import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Text, View } from '@/components/Themed';
 import { useFavorites } from '@/context/FavoritesContext';
 import { getUploadUrl } from '@/api/media';
@@ -74,109 +74,103 @@ const getZooAddress = (zoo: Zoo) => {
     .join(', ') || 'Адрес не указан';
 };
 
-const SwipeableFavoriteZooItem = ({
+const FavoriteZooItem = ({
   zoo,
   onOpen,
-  onRequestRemove,
+  onRemove,
 }: {
   zoo: Zoo,
   onOpen: (zoo: Zoo) => void,
-  onRequestRemove: (zoo: Zoo) => void,
+  onRemove: (zoo: Zoo) => void,
 }) => {
   const iconUrl = getZooIconUrl(zoo);
 
-  const renderRightActions = () => (
-    <QuietPressable
-      style={styles.deleteButton}
-      iosActiveOpacity={0.6}
-      onPress={() => onRequestRemove(zoo)}
-    >
-      <Text style={styles.deleteButtonText}>Удалить</Text>
-    </QuietPressable>
-  );
-
   return (
-    <View style={styles.swipeContainer}>
-      <Swipeable
-        renderRightActions={renderRightActions}
-        friction={2}
-        rightThreshold={40}
-      >
-        <QuietPressable onPress={() => onOpen(zoo)} iosActiveOpacity={0.7}>
-          <View style={styles.favoriteCard}>
-            <View style={styles.favoriteRow}>
-              {iconUrl ? (
-                <Image
-                  source={{ uri: iconUrl }}
-                  style={[styles.favoriteIcon, styles.favoriteZooIcon]}
-                />
-              ) : (
-                <View style={[styles.favoriteIcon, styles.favoriteZooIcon, styles.iconPlaceholder]} />
-              )}
-              <View style={styles.favoriteInfo}>
-                <Text style={styles.favoriteName} numberOfLines={1}>{zoo.name}</Text>
-                <Text style={styles.favoriteKind} numberOfLines={1}>
-                  {getZooAddress(zoo)}
-                </Text>
-              </View>
-            </View>
+    <QuietPressable onPress={() => onOpen(zoo)} iosActiveOpacity={0.7}>
+      <View style={styles.card}>
+        <View style={styles.cardRow}>
+          {iconUrl ? (
+            <Image
+              source={{ uri: iconUrl }}
+              style={styles.cardIcon}
+            />
+          ) : (
+            <View style={[styles.cardIcon, styles.iconPlaceholder]} />
+          )}
+          <View style={styles.cardInfo}>
+            <Text style={styles.cardTitle} numberOfLines={1}>{zoo.name}</Text>
+            <Text style={styles.cardSubtitle} numberOfLines={1}>Зоопарк</Text>
+            <Text style={styles.cardDescription} numberOfLines={2}>
+              {getZooAddress(zoo)}
+            </Text>
           </View>
-        </QuietPressable>
-      </Swipeable>
-    </View>
+          <QuietPressable
+            accessibilityRole="button"
+            accessibilityLabel="Убрать из избранного"
+            iosActiveOpacity={0.75}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            onPress={(event) => {
+              event.stopPropagation();
+              onRemove(zoo);
+            }}
+            style={styles.removeButton}
+          >
+            <FontAwesome name="trash-o" size={21} color="#9AA0A6" />
+          </QuietPressable>
+        </View>
+      </View>
+    </QuietPressable>
   );
 };
 
-const SwipeableFavoriteItem = ({ 
+const FavoriteItem = ({ 
   animal, 
   onOpen,
-  onRequestRemove 
+  onRemove 
 }: { 
   animal: Animal, 
   onOpen: (animal: Animal) => void,
-  onRequestRemove: (animal: Animal) => void,
+  onRemove: (animal: Animal) => void,
 }) => {
-
-  const renderRightActions = () => (
-    <QuietPressable
-      style={styles.deleteButton}
-      iosActiveOpacity={0.6}
-      onPress={() => onRequestRemove(animal)}
-    >
-      <Text style={styles.deleteButtonText}>Удалить</Text>
-    </QuietPressable>
-  );
+  const kindName = typeof animal.kind === 'object' ? animal.kind.name : animal.kind;
 
   return (
-    <View style={styles.swipeContainer}>
-      <Swipeable
-        renderRightActions={renderRightActions}
-        friction={2}
-        rightThreshold={40}
-      >
-        <QuietPressable onPress={() => onOpen(animal)} iosActiveOpacity={0.7}>
-          <View style={styles.favoriteCard}>
-            <View style={styles.favoriteRow}>
-              {animal.icon_filepath ? (
-                <Image
-                  source={{ uri: getUploadUrl(animal.icon_filepath, 'animal_icons')! }}
-                  style={styles.favoriteIcon}
-                />
-              ) : (
-                <View style={[styles.favoriteIcon, styles.iconPlaceholder]} />
-              )}
-              <View style={styles.favoriteInfo}>
-                <Text style={styles.favoriteName}>{animal.name}</Text>
-                <Text style={styles.favoriteKind}>
-                  {typeof animal.kind === 'object' ? animal.kind.name : animal.kind}
-                </Text>
-              </View>
-            </View>
+    <QuietPressable onPress={() => onOpen(animal)} iosActiveOpacity={0.7}>
+      <View style={styles.card}>
+        <View style={styles.cardRow}>
+          {animal.icon_filepath ? (
+            <Image
+              source={{ uri: getUploadUrl(animal.icon_filepath, 'animal_icons')! }}
+              style={styles.cardIcon}
+            />
+          ) : (
+            <View style={[styles.cardIcon, styles.iconPlaceholder]} />
+          )}
+          <View style={styles.cardInfo}>
+            <Text style={styles.cardTitle}>{animal.name}</Text>
+            <Text style={styles.cardSubtitle}>{kindName}</Text>
+            {animal.description_short ? (
+              <Text style={styles.cardDescription} numberOfLines={2}>
+                {animal.description_short}
+              </Text>
+            ) : null}
           </View>
-        </QuietPressable>
-      </Swipeable>
-
-    </View>
+          <QuietPressable
+            accessibilityRole="button"
+            accessibilityLabel="Убрать из избранного"
+            iosActiveOpacity={0.75}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            onPress={(event) => {
+              event.stopPropagation();
+              onRemove(animal);
+            }}
+            style={styles.removeButton}
+          >
+            <FontAwesome name="trash-o" size={21} color="#9AA0A6" />
+          </QuietPressable>
+        </View>
+      </View>
+    </QuietPressable>
   );
 };
 
@@ -191,11 +185,11 @@ export default function FavoritesScreen() {
     refreshFavorites,
     isGuest,
   } = useFavorites();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState<FavoriteTab>('animals');
   const [animalToRemove, setAnimalToRemove] = useState<Animal | null>(null);
   const [zooToRemove, setZooToRemove] = useState<Zoo | null>(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState<FavoriteTab>('animals');
 
   const favoriteAnimalSections = useMemo<FavoriteAnimalsSection[]>(() => {
     const sectionMap = new Map<string, FavoriteAnimalsSection>();
@@ -237,45 +231,6 @@ export default function FavoritesScreen() {
     }, [refreshFavorites])
   );
 
-  const handleRequestRemove = (animal: Animal) => {
-    setAnimalToRemove(animal);
-    setZooToRemove(null);
-    setIsModalVisible(true);
-  };
-
-  const handleRequestRemoveZoo = (zoo: Zoo) => {
-    setZooToRemove(zoo);
-    setAnimalToRemove(null);
-    setIsModalVisible(true);
-  };
-
-  const handleConfirmRemove = async () => {
-    if (animalToRemove) {
-      const removed = await removeFavorite(animalToRemove.id);
-      if (!removed) {
-        Alert.alert('Ошибка', 'Не удалось удалить животное из избранного');
-      }
-      setAnimalToRemove(null);
-      setIsModalVisible(false);
-      return;
-    }
-
-    if (zooToRemove) {
-      const removed = await removeFavoriteZoo(zooToRemove.id);
-      if (!removed) {
-        Alert.alert('Ошибка', 'Не удалось удалить зоопарк из избранного');
-      }
-      setZooToRemove(null);
-      setIsModalVisible(false);
-    }
-  };
-
-  const handleCancelRemove = () => {
-    setAnimalToRemove(null);
-    setZooToRemove(null);
-    setIsModalVisible(false);
-  };
-
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
@@ -295,11 +250,50 @@ export default function FavoritesScreen() {
     });
   };
 
+  const handleRequestRemoveAnimal = (animal: Animal) => {
+    setAnimalToRemove(animal);
+    setZooToRemove(null);
+    setIsModalVisible(true);
+  };
+
+  const handleRequestRemoveZoo = (zoo: Zoo) => {
+    setZooToRemove(zoo);
+    setAnimalToRemove(null);
+    setIsModalVisible(true);
+  };
+
+  const handleConfirmRemove = async () => {
+    const selectedAnimal = animalToRemove;
+    const selectedZoo = zooToRemove;
+
+    setAnimalToRemove(null);
+    setZooToRemove(null);
+    setIsModalVisible(false);
+
+    if (selectedAnimal) {
+      const removed = await removeFavorite(selectedAnimal.id);
+      if (!removed) {
+        Alert.alert('Ошибка', 'Не удалось удалить животное из избранного');
+      }
+    } else if (selectedZoo) {
+      const removed = await removeFavoriteZoo(selectedZoo.id);
+      if (!removed) {
+        Alert.alert('Ошибка', 'Не удалось удалить зоопарк из избранного');
+      }
+    }
+  };
+
+  const handleCancelRemove = () => {
+    setAnimalToRemove(null);
+    setZooToRemove(null);
+    setIsModalVisible(false);
+  };
+
   const renderFavoriteItem = ({ item }: { item: Animal }) => (
-    <SwipeableFavoriteItem
+    <FavoriteItem
       animal={item}
       onOpen={handleOpenAnimal}
-      onRequestRemove={handleRequestRemove}
+      onRemove={handleRequestRemoveAnimal}
     />
   );
 
@@ -311,10 +305,10 @@ export default function FavoritesScreen() {
   };
 
   const renderFavoriteZooItem = ({ item }: { item: Zoo }) => (
-    <SwipeableFavoriteZooItem
+    <FavoriteZooItem
       zoo={item}
       onOpen={handleOpenZoo}
-      onRequestRemove={handleRequestRemoveZoo}
+      onRemove={handleRequestRemoveZoo}
     />
   );
 
@@ -425,11 +419,11 @@ export default function FavoritesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#f8f9fa',
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingTop: 12,
+    padding: 16,
     paddingBottom: 40,
   },
   tabsWrapper: {
@@ -495,11 +489,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 40,
   },
-  emptyTabContent: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingBottom: 40,
-  },
   zooGroupHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -559,62 +548,59 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 16,
   },
-  swipeContainer: {
-    position: 'relative',
-    marginBottom: 10,
-  },
-  deleteButton: {
-    width: 80,
-    marginLeft: 10,
-    backgroundColor: '#dc3545',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 12,
-  },
-  deleteButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  favoriteCard: {
-    padding: 12,
-    borderRadius: 12,
+  card: {
     backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(150,150,150,0.2)',
+    borderColor: 'rgba(150,150,150,0.1)',
     elevation: 2,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
-    shadowRadius: 2,
+    shadowRadius: 3,
   },
-  favoriteRow: {
+  cardRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  favoriteIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    marginRight: 12,
-  },
-  favoriteZooIcon: {
-    borderRadius: 10,
+  cardIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 15,
+    marginRight: 16,
   },
   iconPlaceholder: {
-    backgroundColor: 'rgba(150,150,150,0.15)',
+    backgroundColor: '#f0f0f0',
   },
-  favoriteInfo: {
+  cardInfo: {
     flex: 1,
+    justifyContent: 'center',
   },
-  favoriteName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 4,
+  cardTitle: {
+    fontSize: 18,
+    fontFamily: 'SNPro-SemiBold',
     color: '#000',
+    marginBottom: 2,
   },
-  favoriteKind: {
+  cardSubtitle: {
     fontSize: 14,
     color: '#888',
+    marginBottom: 6,
+  },
+  cardDescription: {
+    fontSize: 14,
+    color: '#555',
+    lineHeight: 20,
+  },
+  removeButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F8F9FA',
+    marginLeft: 6,
   },
 });

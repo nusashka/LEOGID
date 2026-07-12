@@ -31,7 +31,7 @@ import { FadeInContent } from '@/components/FadeInContent';
 import { TabAppBar } from '@/components/TabAppBar';
 import { Animal } from '@/types/animal';
 import { getEnterNavigationProps } from '@/utils/inputNavigation';
-import { getCachedAnimalsForZoo } from '@/utils/offlineAnimalCache';
+import { getCachedAnimalsForZoo, saveCachedAnimalsForZoo } from '@/utils/offlineAnimalCache';
 import { ALL_ZOOS_ID } from '@/utils/zooSelection';
 
 
@@ -119,12 +119,16 @@ export default function AnimalsScreen() {
     }
   };
 
-  const fetchAnimals = async (query = '') => {
+  const fetchAnimals = async (
+    query = '',
+    options: { forceRefresh?: boolean } = {}
+  ) => {
     const requestId = animalsRequestIdRef.current + 1;
     animalsRequestIdRef.current = requestId;
     const isCurrentRequest = () => requestId === animalsRequestIdRef.current;
     const activeZooId = selectedZoo?.id ?? null;
     const shouldLoadAllZoos = activeZooId === ALL_ZOOS_ID;
+    const forceRefresh = options.forceRefresh === true;
     let hasCachedData = false;
 
     try {
@@ -136,7 +140,7 @@ export default function AnimalsScreen() {
         return;
       }
 
-      if (query.length === 0) {
+      if (query.length === 0 && !forceRefresh) {
         const offlineAnimals = shouldLoadAllZoos
           ? []
           : await getCachedAnimalsForZoo(activeZooId).catch(() => []);
@@ -199,10 +203,11 @@ export default function AnimalsScreen() {
       
       setAnimals(data);
       if (query.length === 0) {
-        const cacheKey = shouldLoadAllZoos
-          ? 'animals_cache_all_zoos'
-          : `animals_cache_zoo_${activeZooId}`;
-        await AsyncStorage.setItem(cacheKey, JSON.stringify(data));
+        if (shouldLoadAllZoos) {
+          await AsyncStorage.setItem('animals_cache_all_zoos', JSON.stringify(data));
+        } else {
+          await saveCachedAnimalsForZoo(activeZooId, data);
+        }
       }
     } catch (e: any) {
       if (isCurrentRequest() && !hasCachedData) {
@@ -329,8 +334,18 @@ export default function AnimalsScreen() {
               ) : null}
             </View>
             {!isGuest ? (
-              <QuietPressable onPress={toggleFavorite} style={styles.favoriteButton}>
-                <FontAwesome name={isFav ? "heart" : "heart-o"} size={22} color={isFav ? "#e74c3c" : "#ccc"} />
+              <QuietPressable
+                accessibilityRole="button"
+                accessibilityLabel={isFav ? 'Убрать из избранного' : 'Добавить в избранное'}
+                iosActiveOpacity={0.75}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                onPress={(event) => {
+                  event.stopPropagation();
+                  toggleFavorite();
+                }}
+                style={[styles.favoriteButton, isFav && styles.favoriteButtonActive]}
+              >
+                <FontAwesome name={isFav ? "heart" : "heart-o"} size={22} color={isFav ? "#e74c3c" : "#C9CDD2"} />
               </QuietPressable>
             ) : null}
           </View>
@@ -411,7 +426,10 @@ export default function AnimalsScreen() {
         <FadeInContent triggerKey={`error:${animalResultsAnimationKey}`}>
           <View style={styles.centerContent}>
             <Text style={styles.errorText}>{error}</Text>
-            <QuietPressable style={styles.retryButton} onPress={() => fetchAnimals(searchQuery)}>
+            <QuietPressable
+              style={styles.retryButton}
+              onPress={() => fetchAnimals(searchQuery, { forceRefresh: true })}
+            >
               <Text style={styles.retryButtonText}>Повторить</Text>
             </QuietPressable>
           </View>
@@ -435,7 +453,7 @@ export default function AnimalsScreen() {
               { paddingBottom: TAB_LIST_BOTTOM_PADDING + insets.bottom },
             ]}
             style={styles.flatList}
-            onRefresh={() => fetchAnimals(searchQuery)}
+            onRefresh={() => fetchAnimals(searchQuery, { forceRefresh: true })}
             refreshing={loading}
             keyboardShouldPersistTaps="handled"
           />
@@ -615,9 +633,17 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   favoriteButton: {
-    padding: 8,
-    paddingRight: 0,
-    alignSelf: 'flex-start',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F8F9FA',
+    marginLeft: 6,
+    alignSelf: 'center',
+  },
+  favoriteButtonActive: {
+    backgroundColor: 'rgba(231, 76, 60, 0.1)',
   },
   centerContent: {
     flex: 1,
