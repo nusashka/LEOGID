@@ -4,6 +4,14 @@ from src.quiz.logic import QuizLogic, QuestionLogic
 from src.quiz.dao import QuizAttemptDAO
 from src.quiz.schemas import *
 from src.quiz.rb import RBQuiz, RBQuestion, RBQuizAttempt
+from src.animal.logic import AnimalLogic
+from src.quiz.ai_drafts import DraftSource, QuestionDraft, draft_question
+from src.quiz.personal import (
+    PersonalAnswerRequest,
+    PersonalQuizRequest,
+    compose_personal_quiz,
+    grade_personal_answer,
+)
 
 router = APIRouter(prefix="/quiz", tags=["Викторины"])
 
@@ -30,9 +38,28 @@ async def get_user_attempts(
     return await QuizAttemptDAO.get_user_attempts(user_id=user.id, **filters.to_dict())
 
 
+@router.post("/personal", summary="Составить персональную викторину")
+async def create_personal_quiz(request: PersonalQuizRequest, user=Depends(get_current_user)):
+    return await compose_personal_quiz(request, user.age_category_id)
+
+
+@router.post("/personal/answer", summary="Проверить ответ в персональной викторине")
+async def check_personal_answer(request: PersonalAnswerRequest, user=Depends(get_current_user)):
+    return await grade_personal_answer(request, user.age_category_id)
+
+
 @router.get("/{id}", summary="Получить викторину по id", response_model=QuizResponse)
 async def get_quiz_by_id(id: int = Path(..., gt=0), user: str = Depends(get_current_user)):
     return await QuizLogic.get_quiz_by_id(id=id)
+
+
+@router.post("/{id}/question-draft", summary="Составить черновик вопроса", response_model=QuestionDraft)
+async def create_question_draft(source: DraftSource, id: int = Path(..., gt=0),
+                                user=Depends(get_current_admin)):
+    quiz = await QuizLogic.get_quiz_by_id(id=id)
+    animal = await AnimalLogic.get_animal_by_id(id=quiz.animal_id)
+    age = quiz.age_category.name if quiz.age_category else "Дети школьного возраста"
+    return await draft_question(source.source, animal.name, age)
 
 
 @router.post("/", summary="Добавить викторину", response_model=QuizResponse)

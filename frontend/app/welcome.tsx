@@ -18,6 +18,7 @@ import { useLoading } from '@/context/LoadingContext';
 import { fetchAgeCategories, type AgeCategory } from '@/api/classifiers';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { AgeCategorySelectionModal } from '@/components/AgeCategorySelectionModal';
+import { OfflineVisitLink } from '@/components/OfflineVisitLink';
 
 const waitForNextFrame = () =>
     new Promise<void>((resolve) => {
@@ -143,6 +144,7 @@ export default function WelcomeScreen() {
 
 
             <View style={styles.bottomSection}>
+                <OfflineVisitLink />
                 <TouchableOpacity
                     style={styles.loginButton}
                     onPress={() => router.push('/login')}

@@ -4,6 +4,9 @@ function normalizeApiUrl(value: string | undefined): string {
   if (!trimmed) {
     return '';
   }
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed.replace(/\/+$/, '');
+  }
 
   const withProtocol = /^[a-z][a-z\d+\-.]*:\/\//i.test(trimmed)
     ? trimmed

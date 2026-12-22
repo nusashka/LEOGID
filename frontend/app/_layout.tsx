@@ -1,5 +1,6 @@
 import 'react-native-gesture-handler';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import * as Sentry from '@sentry/react-native';
 
@@ -20,6 +21,8 @@ import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getSelectedZoo } from '@/utils/zooSelection';
+import { offlineAppLaunch } from '@/utils/offlineFiles';
+import { readVisits } from '@/utils/offlineVisit';
 
 export {
   ErrorBoundary,
@@ -38,6 +41,7 @@ function RootLayout() {
     'SNPro-SemiBold': require('../assets/fonts/SNPro-SemiBold.ttf'),
     'SNPro-Bold': require('../assets/fonts/SNPro-Bold.ttf'),
     ...FontAwesome.font,
+    ...Ionicons.font,
   });
 
   useEffect(() => {
@@ -74,7 +78,7 @@ function RootLayoutNav() {
     pathnameRef.current = pathname;
   }, [pathname]);
 
-  const replaceRoute = (route: '/welcome' | '/select-zoo' | '/(tabs)') => {
+  const replaceRoute = (route: '/welcome' | '/select-zoo' | '/(tabs)' | '/offline-walks') => {
     if (pathnameRef.current === route) {
       return;
     }
@@ -117,6 +121,11 @@ function RootLayoutNav() {
 
   const checkAuthAndNavigate = async () => {
     try {
+      if (pathnameRef.current === '/offline-walks') return;
+      if (offlineAppLaunch() && (await readVisits().catch(() => [])).length) {
+        replaceRoute('/offline-walks');
+        return;
+      }
       const clearedExpiredGuest = await clearExpiredGuestAndNavigate();
       if (clearedExpiredGuest) {
         return;
@@ -220,6 +229,7 @@ function RootLayoutNav() {
               }}
             />
             <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="offline-walks" options={{ headerShown: false }} />
           </Stack>
         </ThemeProvider>
       </FavoritesProvider>
