@@ -1,4 +1,5 @@
 import json
+import logging
 from types import SimpleNamespace
 
 import pytest
@@ -162,22 +163,26 @@ async def test_guide_does_not_echo_invalid_question(guide_client, material):
     (200, "2", "model_ranked"),
     (200, "99", "extractive"),
     (200, "2. Invented answer", "extractive"),
+    (401, None, "extractive"),
     (503, None, "extractive"),
 ])
-async def test_guide_model_only_ranks_approved_tags(guide_client, material, monkeypatch, provider_status, provider_reply, expected_mode):
+async def test_guide_model_only_ranks_approved_tags(
+    guide_client, material, monkeypatch, caplog, provider_status, provider_reply, expected_mode,
+):
     from src.guide import provider
 
-    config = {"GUIDE_OPENAI_ENABLED": "1", "GUIDE_OPENAI_MODEL": "test-model", "GUIDE_OPENAI_API_KEY": "test-only-token"}
+    config = {"GUIDE_OPENAI_ENABLED": "1", "GUIDE_PROVIDER": "proxyapi", "GUIDE_PROXYAPI_API_KEY": "test-only-token"}
     monkeypatch.setattr(provider, "os", SimpleNamespace(getenv=config.get))
     sent = []
 
     class FakeConnection:
         def __init__(self, host, timeout):
-            assert host == "api.openai.com"
-            assert 0 < timeout <= 3
+            assert host == "api.proxyapi.ru"
+            assert 0 < timeout <= 5
 
         def request(self, method, path, body, headers):
             assert (method, path) == ("POST", "/v1/chat/completions")
+            assert headers["Authorization"] == "Bearer test-only-token"
             sent.append(json.loads(body))
 
         def getresponse(self):
@@ -188,9 +193,11 @@ async def test_guide_model_only_ranks_approved_tags(guide_client, material, monk
             pass
 
     monkeypatch.setattr(provider.http.client, "HTTPSConnection", FakeConnection)
+    caplog.set_level(logging.INFO, logger=provider._logger.name)
     response = await guide_client.post(f"{material.path}/ask", json={"question": "Чем питается Лео???"}, headers=material.headers)
     assert response.status_code == 200
     assert len(sent) == 1 and sent[0]["store"] is False
+    assert sent[0]["model"] == "openai/gpt-4.1-mini"
     assert json.loads(sent[0]["messages"][1]["content"]) == {
         "topic": "diet", "candidates": [{"id": 1, "tags": ["named_field"]}, {"id": 2, "tags": ["feeding"]}],
     }
@@ -199,6 +206,47 @@ async def test_guide_model_only_ranks_approved_tags(guide_client, material, monk
     assert answer["model_unavailable"] is (expected_mode == "extractive")
     expected_quote = "Он питается мясом." if expected_mode == "model_ranked" else material.diet_value.value
     assert answer["answer"] == answer["source"]["excerpt"] == expected_quote
+    assert f"upstream_status={provider_status}" in caplog.text
+    assert "test-only-token" not in caplog.text and "Лео" not in caplog.text
+
+
+async def test_model_handles_single_source_and_skips_unrelated_questions(guide_client, material, monkeypatch):
+    from src.guide import provider
+
+    config = {"GUIDE_OPENAI_ENABLED": "1", "GUIDE_OPENAI_MODEL": "test-model", "GUIDE_OPENAI_API_KEY": "test-only-token"}
+    monkeypatch.setattr(provider, "os", SimpleNamespace(getenv=config.get))
+    calls = []
+
+    def choose(provider_name, model, _, topic, choices):
+        calls.append((provider_name, model, topic, choices))
+        return 0
+
+    monkeypatch.setattr(provider, "_choose_id", choose)
+    path = f"{material.path}/ask"
+    unrelated = await guide_client.post(path, json={"question": "Где обитает тигр?"}, headers=material.headers)
+    assert unrelated.json() == {"status": "insufficient_material"}
+    result = await guide_client.post(path, json={"question": "Где обитает лев?"}, headers=material.headers)
+    assert result.json()["mode"] == "model_ranked"
+    assert calls == [("openai", "test-model", "habitat", [{"id": 1, "tags": ("habitat",)}])]
+
+
+async def test_tail_question_returns_quote_only_when_supported(guide_client, material):
+    from sqlalchemy import update
+
+    from src.database import async_session_maker
+    from src.description.model import Description
+
+    path = f"{material.path}/ask"
+    payload = {"question": "Зачем ему длинный хвост?"}
+    assert (await guide_client.post(path, json=payload, headers=material.headers)).json() == {"status": "insufficient_material"}
+    quote = "Длинный хвост помогает держать равновесие."
+    async with async_session_maker() as session:
+        await session.execute(update(Description).where(Description.id == material.description.id).values(text=quote))
+        await session.commit()
+    for query in (payload, {"topic_id": "tail"}):
+        response = await guide_client.post(path, json=query, headers=material.headers)
+        assert response.status_code == 200
+        assert response.json()["answer"] == response.json()["source"]["excerpt"] == quote
 
 
 async def test_guide_returns_retryable_errors(guide_client, material, monkeypatch):

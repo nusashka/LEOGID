@@ -9,7 +9,7 @@ MAX_QUESTION_LENGTH = 240
 class ByTopic(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    topic_id: str = Field(pattern=r"^(overview|diet|habitat|lifespan|weight|fact:[1-9][0-9]{0,9})$")
+    topic_id: str = Field(pattern=r"^(overview|diet|habitat|lifespan|weight|tail|fact:[1-9][0-9]{0,9})$")
 
 
 class ByQuestion(BaseModel):

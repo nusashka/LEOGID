@@ -80,6 +80,15 @@ TOPICS = {
         ("вес", "масса", "масса тела", "средний вес", "вес взрослого животного"),
         re.compile(r"(?P<weight>\b(?:весит|весят|вес|масса(?: тела)?)\b[^!?\n]{0,50}\b\d+(?:[.,]\d+)?\s*(?:кг|г|тонн(?:а|ы)?|килограмм(?:а|ов)?)(?!\w))"),
     ),
+    "tail": Topic(
+        "Зачем нужен хвост?",
+        ("зачем хвост", "для чего нужен хвост", "как помогает хвост", "почему хвост длинный",
+         "зачем длинный хвост", "зачем нужен длинный хвост", "почему длинный хвост",
+         "почему такой длинный хвост", "зачем ему длинный хвост", "зачем ей длинный хвост"),
+        ("назначение хвоста", "роль хвоста", "функция хвоста"),
+        re.compile(r"(?P<tail_balance>\bхвост\b[^.!?\n]{0,80}\b(?:равновесие|баланс)\b)|"
+                   r"(?P<tail_function>\bхвост\b[^.!?\n]{0,40}\b(?:помогает|служит|нужен)\b\s+\w+)"),
+    ),
 }
 
 
@@ -89,7 +98,9 @@ def question_topic(question: str, material: Material) -> str | None:
         return "overview"
 
     # Remove only a known subject, without forwarding or loosely matching remaining words.
-    subjects = {normalize(name) for name in material.names} | {"это животное", "этот вид", "этого животного"}
+    subjects = {normalize(name) for name in material.names} | {
+        "это животное", "этот вид", "этого животного", "у него", "у нее", "у этого животного",
+    }
     forms = {normalized}
     for subject in subjects - {""}:
         forms.add(" ".join(re.sub(rf"(?<!\S){re.escape(subject)}(?!\S)", "", normalized, count=1).split()))
