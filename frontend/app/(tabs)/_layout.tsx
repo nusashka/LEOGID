@@ -120,7 +120,7 @@ export default function TabLayout() {
     };
   }, [stopAudioPlayer]);
 
-  if (Platform.OS === 'android') {
+  if (Platform.OS === 'android' || Platform.OS === 'web') {
     return (
       <>
         <Tabs

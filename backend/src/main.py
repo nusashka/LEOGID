@@ -22,6 +22,9 @@ from src.quiz.router import router as quiz_router
 from src.audio.router import router as audio_router
 from src.description.router import router as description_router
 from src.characteristic.router import router as characteristic_router
+from src.content_quality.router import router as content_quality_router
+from src.guide.router import router as guide_router
+from src.offline.router import router as offline_router
 
 
 API_PREFIX = "/api"
@@ -62,6 +65,9 @@ app.include_router(quiz_router)
 app.include_router(audio_router)
 app.include_router(description_router)
 app.include_router(characteristic_router)
+app.include_router(content_quality_router)
+app.include_router(guide_router)
+app.include_router(offline_router)
 
 
 @app.get("/health", include_in_schema=False)

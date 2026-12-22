@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/dist
+**/.expo
+**/.env
+**/.env.*
+**/.DS_Store
+**/*.tsbuildinfo
+**/uploads
+**/google-play-service-account.json
+certbot

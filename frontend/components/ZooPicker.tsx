@@ -27,6 +27,7 @@ import { apiRequest } from '@/api/apiClient';
 import { getUploadUrl } from '@/api/media';
 import { FadeInContent } from '@/components/FadeInContent';
 import { TabAppBar } from '@/components/TabAppBar';
+import { OfflineVisitLink } from '@/components/OfflineVisitLink';
 import Colors from '@/constants/Colors';
 import { useFavorites } from '@/context/FavoritesContext';
 import { useZooSelection } from '@/context/ZooSelectionContext';
@@ -813,7 +814,7 @@ export const ZooPicker: React.FC<ZooPickerProps> = ({
 
   return (
     <View style={styles.container}>
-      {mode === 'browse' ? <TabAppBar title={title} /> : null}
+      {mode === 'browse' ? <TabAppBar title={title} right={<OfflineVisitLink iconOnly />} /> : null}
       {renderHeader()}
       {renderContent()}
 

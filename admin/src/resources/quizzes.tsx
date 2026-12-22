@@ -48,6 +48,7 @@ import {
   ImagePreviewField,
 } from './common';
 import { QuestionCreateDialog } from './questions';
+import { QuestionDraftDialog, type QuestionDraft } from './QuestionDraftDialog';
 
 const filters = [
   <TextInput key="q" source="q" label="Поиск" alwaysOn />,
@@ -100,6 +101,8 @@ function QuizQuestionsPanel() {
   const redirect = useRedirect();
   const refresh = useRefresh();
   const [isCreateOpen, setCreateOpen] = useState(false);
+  const [draftOpen, setDraftOpen] = useState(false);
+  const [draft, setDraft] = useState<QuestionDraft>();
   const quizId = quiz?.id as Identifier | undefined;
   const {
     data: questions = [],
@@ -136,14 +139,17 @@ function QuizQuestionsPanel() {
                 Добавляйте варианты ответов и отмечайте правильные в форме вопроса.
               </Typography>
             </Box>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+            <Button type="button" variant="outlined" onClick={() => setDraftOpen(true)}>Черновик с ИИ</Button>
             <Button
-              onClick={() => setCreateOpen(true)}
+              onClick={() => { setDraft(undefined); setCreateOpen(true); }}
               startIcon={<AddIcon />}
               type="button"
               variant="contained"
             >
               Добавить вопрос
             </Button>
+            </Stack>
           </Stack>
 
           {error ? (
@@ -212,12 +218,15 @@ function QuizQuestionsPanel() {
         </Stack>
       </Paper>
       <QuestionCreateDialog
+        draft={draft}
         defaultOrder={getNextQuestionOrder(questions)}
         onClose={() => setCreateOpen(false)}
         onCreated={() => refresh()}
         open={isCreateOpen}
         quizId={quizId}
       />
+      {draftOpen && <QuestionDraftDialog quizId={quizId} onClose={() => setDraftOpen(false)}
+        onUse={(value) => { setDraft(value); setDraftOpen(false); setCreateOpen(true); }} />}
     </Box>
   );
 }

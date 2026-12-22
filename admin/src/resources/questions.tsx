@@ -48,6 +48,7 @@ import {
   useNotify,
 } from 'react-admin';
 import { useWatch } from 'react-hook-form';
+import type { QuestionDraft } from './QuestionDraftDialog';
 import {
   ActiveInput,
   CreateWithUndo,
@@ -81,6 +82,7 @@ interface QuestionFormFieldsProps {
 }
 
 interface QuestionCreateDialogProps {
+  draft?: QuestionDraft;
   defaultOrder?: number;
   onClose: () => void;
   onCreated?: (record: RaRecord) => void;
@@ -588,6 +590,7 @@ export function QuestionFormFields({ includeQuizInput = true }: QuestionFormFiel
 }
 
 export function QuestionCreateDialog({
+  draft,
   defaultOrder = 0,
   onClose,
   onCreated,
@@ -618,6 +621,13 @@ export function QuestionCreateDialog({
             <SimpleForm
               defaultValues={{
                 ...defaultQuestionValues,
+                ...(draft && {
+                  text: draft.text,
+                  answers: draft.answers,
+                  correct_answers: [draft.correct_answer],
+                  explanation: draft.explanation,
+                  is_active: false,
+                }),
                 order: defaultOrder,
                 quiz_id: quizId,
               }}

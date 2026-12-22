@@ -904,7 +904,7 @@ const fetchZooContentForCache = async (zoo: Zoo) => {
     animals,
     photos,
   ] = await Promise.all([
-    apiRequest<Zoo>(`/zoo/${encodeURIComponent(zooId)}/`).catch(() => zoo),
+    apiRequest<Zoo>(`/zoo/${encodeURIComponent(zooId)}`).catch(() => zoo),
     apiRequest<Animal[]>(`/animals/?zoo_id=${encodeURIComponent(zooId)}`),
     fetchObjectPhotos('zoo', zooId, { force: true }).catch(() => []),
   ]);

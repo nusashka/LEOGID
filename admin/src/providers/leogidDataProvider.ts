@@ -132,7 +132,6 @@ const resources: ResourceMap = {
   audio: {
     paths: {
       list: '/audio/',
-      show: '/audio/{id}',
       create: '/audio/',
       update: '/audio/{id}',
       delete: '/audio/{id}/file',

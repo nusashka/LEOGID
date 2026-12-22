@@ -34,6 +34,7 @@ import Reanimated, {
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Text, View } from '@/components/Themed';
+import { ZooVisit } from '@/components/ZooVisit';
 import { apiRequest } from '@/api/apiClient';
 import { fetchObjectPhotos, getObjectPhotoUrl, ObjectPhoto } from '@/api/photos';
 import { PhotoViewerItem, PhotoViewerModal } from '@/components/PhotoViewerModal';
@@ -293,7 +294,7 @@ export default function ZooDetailsScreen() {
                 setLoading(true);
             }
             setError(null);
-            const data = await apiRequest<Zoo>(`/zoo/${id}/`);
+            const data = await apiRequest<Zoo>(`/zoo/${encodeURIComponent(id)}`);
             setZoo(data);
             await AsyncStorage.setItem(`zoo_details_${id}`, JSON.stringify(data));
         } catch (e: any) {
@@ -761,6 +762,8 @@ export default function ZooDetailsScreen() {
                                     <Text style={styles.detailValue}>
                                         {zoo.city.name}{zoo.street ? `, ${zoo.street.name}` : ''}{zoo.house ? `, ${zoo.house.name}` : ''}
                                     </Text>
+                                    {animals.length > 0 && <ZooVisit zooId={String(zoo.id)}
+                                        animals={animals} onOpenAnimal={handleOpenAnimal} />}
                                 </NativeView>
 
                                 {/* Animals Section */}

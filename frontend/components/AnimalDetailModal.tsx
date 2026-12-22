@@ -43,6 +43,7 @@ import { fetchAnimalQuizzes } from '@/api/quiz';
 import { fetchCurrentAgeCategoryId } from '@/api/user';
 import { PhotoViewerItem, PhotoViewerOverlay } from '@/components/PhotoViewerModal';
 import { Text } from '@/components/Themed';
+import { AnimalGuide } from '@/components/AnimalGuide';
 import { API_URL } from '@/constants/Config';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { useFavorites } from '@/context/FavoritesContext';
@@ -802,6 +803,8 @@ export const AnimalDetailContent: React.FC<AnimalDetailContentProps> = ({
                 <Text style={styles.description}>{descriptionText}</Text>
               ) : null}
             </NativeView>
+
+            <AnimalGuide animalId={animal.id} isGuest={isGuest} />
 
             {characteristicsLoading || characteristics.length > 0 ? (
               <NativeView style={styles.characteristicsBlock}>

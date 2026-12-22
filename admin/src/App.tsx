@@ -9,7 +9,9 @@ import QuizIcon from '@mui/icons-material/Quiz';
 import StorefrontIcon from '@mui/icons-material/Storefront';
 import TagIcon from '@mui/icons-material/Tag';
 import type { ThemeOptions } from '@mui/material/styles';
-import { Admin, Notification, Resource } from 'react-admin';
+import { Admin, CustomRoutes, Notification, Resource } from 'react-admin';
+import { Route } from 'react-router';
+import { ContentQuality } from './components/ContentQuality';
 import { Dashboard } from './components/Dashboard';
 import { AppLayout } from './components/Layout';
 import { LoginPage } from './components/LoginPage';
@@ -255,6 +257,9 @@ export default function App() {
         recordRepresentation="name"
         options={{ label: 'Дома' }}
       />
+      <CustomRoutes>
+        <Route path="/content-quality" element={<ContentQuality />} />
+      </CustomRoutes>
     </Admin>
   );
 }

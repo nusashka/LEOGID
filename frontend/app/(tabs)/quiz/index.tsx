@@ -16,6 +16,7 @@ import type { Animal } from '@/types/animal';
 import { getRefreshToken, isGuestSession } from '@/api/auth';
 import { fetchAgeCategoryName, fetchMe, getCachedUserAgeCategoryId } from '@/api/user';
 import { TabAppBar } from '@/components/TabAppBar';
+import { VisitAction } from '@/components/VisitControls';
 import { useZooSelection } from '@/context/ZooSelectionContext';
 import { apiRequest } from '@/api/apiClient';
 
@@ -240,6 +241,11 @@ export default function QuizListScreen() {
   return (
     <View style={styles.container}>
       <TabAppBar title="Викторины" />
+      {selectedZoo && !isGuest && !shouldShowLoader && !error && quizzes.length > 0 && (
+        <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
+          <VisitAction title="Составить викторину" icon="layers-outline" onPress={() => router.push('/quiz/personal')} />
+        </View>
+      )}
       <View style={styles.contentShell}>
         {shouldShowLoader ? (
           <View style={styles.loadingContent}>

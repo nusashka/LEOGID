@@ -10,6 +10,7 @@ import StorefrontIcon from '@mui/icons-material/Storefront';
 import TagIcon from '@mui/icons-material/Tag';
 import type { LayoutProps } from 'react-admin';
 import { Layout, Menu } from 'react-admin';
+import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
 
 function AppMenu() {
   return (
@@ -23,6 +24,7 @@ function AppMenu() {
       <Menu.Item to="/photos" primaryText="Фото" leftIcon={<PhotoLibraryIcon />} />
       <Menu.Item to="/quizzes" primaryText="Викторины" leftIcon={<QuizIcon />} />
       <Menu.Item to="/questions" primaryText="Вопросы" leftIcon={<HelpOutlineIcon />} />
+      <Menu.Item to="/content-quality" primaryText="Качество контента" leftIcon={<FactCheckOutlinedIcon />} />
       <Menu.Item to="/ageCategories" primaryText="Возрастные категории" leftIcon={<TagIcon />} />
       <Menu.Item to="/kinds" primaryText="Виды" leftIcon={<TagIcon />} />
       <Menu.Item to="/questionTypes" primaryText="Типы вопросов" leftIcon={<TagIcon />} />
