@@ -136,25 +136,35 @@ function StatusLink({
   );
 }
 
-function CoverageTableRow({ row, zoo, age }: { row: ContentQualityRow; zoo: string; age: string }) {
+function CoverageTableRow({ row, zoo, age, metadata }: {
+  row: ContentQualityRow; zoo: string; age: string; metadata: string;
+}) {
   const defaults = { animal_id: row.animal_id, age_category_id: row.age_category_id };
   const context = `${row.animal_name}, ${zoo}, ${age}`;
   const descriptionStatus = row.has_description
-    ? row.description_source === 'kind' ? 'По виду' : 'Заполнено'
-    : row.description_id === null ? 'Нет записи' : 'Нет текста';
-  const audioStatus = row.has_playable_audio ? 'Файл есть' : row.audio_id === null ? 'Нет записи' : 'Нет файла';
+    ? row.description_source === 'kind' ? 'По виду' : 'Есть'
+    : row.description_id === null ? 'Нет' : 'Пусто';
+  const audioStatus = row.has_playable_audio ? 'Есть' : row.audio_id === null ? 'Нет' : 'Нет файла';
 
   return (
-    <TableRow hover>
+    <TableRow hover sx={{
+      display: { xs: 'grid', sm: 'table-row' },
+      gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))' },
+      borderBottom: { xs: '1px solid', sm: 'none' },
+      borderColor: 'divider',
+      py: { xs: 0.75, sm: 0 },
+      '& > .MuiTableCell-root': { borderBottom: { xs: 0, sm: undefined } },
+    }}>
       <TableCell component="th" scope="row">
         <Typography variant="body2" fontWeight={700}>{row.animal_name}</Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'block', lg: 'none' } }}>
-          {zoo} · {age}
-        </Typography>
+        {metadata && <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'block', lg: 'none' } }}>
+          {metadata}
+        </Typography>}
       </TableCell>
       <TableCell sx={wideColumn}>{zoo}</TableCell>
       <TableCell sx={wideColumn}>{age}</TableCell>
       <TableCell>
+        <MobileMetric label="Вопросы" />
         <StatusLink
           resource="quizzes"
           id={row.quiz_id}
@@ -170,6 +180,7 @@ function CoverageTableRow({ row, zoo, age }: { row: ContentQualityRow; zoo: stri
         />
       </TableCell>
       <TableCell>
+        <MobileMetric label="Описание" />
         <StatusLink
           resource="descriptions"
           id={row.description_id}
@@ -182,6 +193,7 @@ function CoverageTableRow({ row, zoo, age }: { row: ContentQualityRow; zoo: stri
         />
       </TableCell>
       <TableCell>
+        <MobileMetric label="Аудио" />
         <StatusLink
           resource="audio"
           id={row.audio_id}
@@ -194,6 +206,11 @@ function CoverageTableRow({ row, zoo, age }: { row: ContentQualityRow; zoo: stri
       </TableCell>
     </TableRow>
   );
+}
+
+function MobileMetric({ label }: { label: string }) {
+  return <Typography component="span" variant="caption" color="text.secondary"
+    sx={{ display: { xs: 'block', sm: 'none' }, lineHeight: 1.15 }}>{label}</Typography>;
 }
 
 export function ContentQuality() {
@@ -283,9 +300,11 @@ export function ContentQuality() {
         ) : (
           <Box aria-busy={isFetching} sx={{ minWidth: 0 }}>
             <Stack direction="row" flexWrap="wrap" useFlexGap gap={2} role="status" sx={{ mb: 1 }}>
-              <Typography variant="body2" color="text.secondary">Позиций: <strong>{rows.length}</strong></Typography>
-              <Typography variant="body2" color={problemRows.length ? 'error.main' : 'text.secondary'}>
-                С проблемами: <strong>{problemRows.length}</strong>
+              <Typography variant="body2" color="text.secondary">
+                Позиций: <strong>{rows.length}</strong>{' · '}
+                <Box component="span" sx={{ color: problemRows.length ? 'error.main' : 'text.secondary' }}>
+                  с пробелами: <strong>{problemRows.length}</strong>
+                </Box>
               </Typography>
             </Stack>
             <Box sx={{ height: 4 }}>
@@ -299,10 +318,14 @@ export function ContentQuality() {
               <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper', minWidth: 0 }}>
                 <TableContainer role="region" aria-label="Таблица качества контента" tabIndex={0} sx={{ contain: 'inline-size' }}>
                   <Table size="small" aria-label="Покрытие контентом по животным и возрастам" sx={{
-                    minWidth: { xs: 348, lg: 748 },
+                    display: { xs: 'block', sm: 'table' },
+                    minWidth: { xs: 0, lg: 748 },
                     tableLayout: 'fixed',
                     '& th, & td': { px: { xs: 0.75, sm: 1.5 }, overflowWrap: 'anywhere' },
                     '& tbody td': { py: 0.25 },
+                    '& tbody': { display: { xs: 'block', sm: 'table-row-group' } },
+                    '& thead': { display: { xs: 'none', sm: 'table-header-group' } },
+                    '& tbody th[scope="row"]': { gridColumn: '1 / -1' },
                     '& thead th': { bgcolor: 'action.hover', fontWeight: 700, py: 1.25 },
                   }}>
                     <TableHead>
@@ -322,6 +345,10 @@ export function ContentQuality() {
                           row={row}
                           zoo={zooNames.get(row.zoo_id) ?? String(row.zoo_id)}
                           age={ageNames.get(row.age_category_id) ?? String(row.age_category_id)}
+                          metadata={[
+                            !zooId && (zooNames.get(row.zoo_id) ?? String(row.zoo_id)),
+                            !ageId && (ageNames.get(row.age_category_id) ?? String(row.age_category_id)),
+                          ].filter(Boolean).join(' · ')}
                         />
                       ))}
                     </TableBody>

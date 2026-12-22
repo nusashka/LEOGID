@@ -25,6 +25,7 @@ export default function OfflineWalksScreen() {
   const selected = visits?.find(visit => visit.id === walk);
   const animal = selected?.stops.find(item => item.animalId === stop);
   const offline = offlineAppLaunch();
+  const screenTitle = animal?.name ?? (selected ? 'Прогулка' : 'Офлайн-прогулки');
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -74,7 +75,7 @@ export default function OfflineWalksScreen() {
           accessibilityRole="button" accessibilityLabel="Назад" disabled={deleting}>
           <Ionicons name="chevron-back" size={23} color={color.ink} />
         </Pressable> : <View style={styles.iconButton} />}
-        <Text style={styles.topTitle} accessibilityRole="header">Офлайн-прогулки</Text>
+        <Text style={styles.topTitle} accessibilityRole="header" numberOfLines={1}>{screenTitle}</Text>
         <View style={styles.iconButton} />
       </View>
       <ScrollView key={animal?.animalId ?? selected?.id ?? 'list'} contentContainerStyle={styles.body}>
@@ -84,9 +85,11 @@ export default function OfflineWalksScreen() {
         ) : selected ? (
           <>
             <View style={styles.summary}>
-              <StatusLine />
               <Text style={styles.title} accessibilityRole="header">{selected.zooName}</Text>
-              <Text style={styles.muted}>Остановок: {selected.stops.length} · {formatVisitSize(selected.bytes)}</Text>
+              <View style={styles.status}>
+                <Ionicons name="checkmark-circle" size={17} color={color.green} />
+                <Text style={styles.muted}>Скачано · {formatVisitSize(selected.bytes)}</Text>
+              </View>
             </View>
             {selected.stops.map((item, index) => (
               <OfflineStopRow key={item.animalId} id={selected.id} stop={item} index={index}
@@ -94,7 +97,7 @@ export default function OfflineWalksScreen() {
             ))}
             {confirm ? (
               <View style={styles.confirm}>
-                <Text style={styles.rowTitle}>Удалить материалы этой прогулки?</Text>
+                <Text style={styles.rowTitle}>Удалить прогулку?</Text>
                 <VisitAction title={deleting ? 'Удаляем…' : 'Удалить пакет'} disabled={deleting}
                   onPress={() => void deleteSelected()} />
                 <VisitAction title="Отмена" secondary disabled={deleting} onPress={() => setConfirm(false)} />
@@ -106,18 +109,13 @@ export default function OfflineWalksScreen() {
           </>
         ) : visits.length ? (
           <>
-            <View style={styles.summary}>
-              <View style={styles.heroIcon}><Ionicons name="map-outline" color={color.green} size={28} /></View>
-              <Text style={styles.title} accessibilityRole="header">Сохранённые прогулки</Text>
-              <Text style={styles.muted}>На этом устройстве: {visits.length}</Text>
-            </View>
             {visits.map(visit => (
               <Pressable key={visit.id} accessibilityRole="button" accessibilityLabel={visit.zooName}
                 onPress={() => { setWalk(visit.id); setConfirm(false); }} style={styles.row}>
                 <View style={styles.thumbnail}><Ionicons name="map-outline" size={22} color={color.green} /></View>
                 <View style={styles.rowText}>
                   <Text style={styles.rowTitle}>{visit.zooName}</Text>
-                  <Text style={styles.muted}>Остановок: {visit.stops.length} · {formatVisitSize(visit.bytes)}</Text>
+                  <Text style={styles.muted}>{visit.stops.length} ост. · {formatVisitSize(visit.bytes)}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={19} color={color.muted} />
               </Pressable>
@@ -126,7 +124,7 @@ export default function OfflineWalksScreen() {
         ) : (
           <View style={styles.summary}>
             <View style={styles.heroIcon}><Ionicons name="cloud-download-outline" color={color.green} size={28} /></View>
-            <Text style={styles.title}>Нет сохранённых прогулок</Text>
+            <Text style={styles.title}>Нет скачанных прогулок</Text>
             {!offline && <VisitAction title="К зоопаркам" onPress={() => router.replace('/zoos')} secondary />}
           </View>
         )}
@@ -153,25 +151,18 @@ function useLocalAsset(visitId: string, name: string | null) {
   return uri;
 }
 
-function StatusLine() {
-  return <View style={styles.status}>
-    <Ionicons name="checkmark-circle" size={18} color={color.green} />
-    <Text style={styles.statusText}>Сохранено на устройстве</Text>
-  </View>;
-}
-
 function OfflineStopRow({ id, stop, index, onPress }: { id: string; stop: Stop; index: number; onPress: () => void }) {
   const image = useLocalAsset(id, stop.image);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={stop.name} onPress={onPress} style={styles.row}>
+    <Pressable accessibilityRole="button" accessibilityLabel={stop.name}
+      accessibilityHint={stop.audio ? 'Есть аудио' : 'Без аудио'} onPress={onPress} style={styles.row}>
       {image ? <Image source={{ uri: image }} style={styles.thumbnail} /> : <View style={styles.thumbnail}>
         <Ionicons name="paw-outline" size={21} color={color.green} />
       </View>}
       <View style={styles.rowText}>
         <Text style={styles.rowTitle}>{index + 1}. {stop.name}</Text>
-        <Text style={styles.muted}>{stop.text && stop.audio ? 'Текст и аудио'
-          : stop.audio ? 'Аудио' : stop.text ? 'Текст · без аудио' : 'Нет текста и аудио'}</Text>
       </View>
+      {stop.audio && <Ionicons name="headset-outline" size={20} color={color.green} />}
       <Ionicons name="chevron-forward" size={19} color={color.muted} />
     </Pressable>
   );
@@ -184,12 +175,10 @@ function OfflineAnimal({ visit, stop }: { visit: SavedVisit; stop: Stop }) {
     <>
       {image && <Image source={{ uri: image }} style={styles.portrait} resizeMode="cover" />}
       <View style={styles.detail}>
-        <StatusLine />
-        <Text style={styles.title} accessibilityRole="header">{stop.name}</Text>
-        {audio ? <LocalPlayer uri={audio} /> : <Text style={styles.muted}>
-          {audio === undefined ? 'Открываем запись…' : stop.audio ? 'Сохранённый файл недоступен.' : 'Нет записи для этой остановки.'}
-        </Text>}
-        <Text style={styles.copy} selectable>{stop.text || 'Для этой остановки нет описания.'}</Text>
+        {audio ? <LocalPlayer uri={audio} /> : audio === undefined ? (
+          <ActivityIndicator size="small" color={color.green} accessibilityLabel="Загрузка записи" />
+        ) : <Text style={styles.muted}>{stop.audio ? 'Файл недоступен.' : 'Без аудио'}</Text>}
+        <Text style={styles.copy} selectable>{stop.text || 'Нет описания.'}</Text>
       </View>
     </>
   );
@@ -207,7 +196,7 @@ function LocalPlayer({ uri }: { uri: string }) {
   return (
     <View>
       <VideoView style={styles.hiddenPlayer} player={player} nativeControls={false} />
-      <VisitAction title={playing ? 'Пауза' : 'Слушать офлайн'} icon={playing ? 'pause' : 'play'} disabled={error}
+      <VisitAction title={playing ? 'Пауза' : 'Слушать'} icon={playing ? 'pause' : 'play'} disabled={error} accent
         onPress={() => {
           try {
             if (player.playing) player.pause();
@@ -224,22 +213,22 @@ const styles = StyleSheet.create({
   top: { minHeight: 52, borderBottomWidth: 1, borderBottomColor: color.border, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10 },
   topTitle: { flex: 1, textAlign: 'center', fontFamily: 'SNPro-Bold', fontSize: 17, color: color.ink },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  body: { padding: 18, gap: 12, width: '100%', maxWidth: 620, alignSelf: 'center' },
-  summary: { backgroundColor: color.mint, padding: 16, borderRadius: 8, gap: 8, marginBottom: 4 },
-  detail: { gap: 14, paddingVertical: 6 },
+  body: { padding: 16, gap: 8, width: '100%', maxWidth: 620, alignSelf: 'center' },
+  summary: { gap: 4, paddingVertical: 8, marginBottom: 4 },
+  detail: { gap: 14, paddingVertical: 8 },
   heroIcon: { marginBottom: 2 },
   title: { fontSize: 25, fontFamily: 'SNPro-Bold', color: color.ink },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  statusText: { color: color.green, fontFamily: 'SNPro-SemiBold', fontSize: 14, flexShrink: 1 },
   muted: { color: color.muted, fontSize: 14 },
-  row: { gap: 10, padding: 10, minHeight: 68, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: color.border, borderRadius: 8 },
+  row: { gap: 10, paddingVertical: 8, paddingHorizontal: 10, minHeight: 62,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: color.surface, borderRadius: 8 },
   rowText: { flex: 1, gap: 3 },
   rowTitle: { color: color.ink, fontFamily: 'SNPro-Bold', fontSize: 16 },
   thumbnail: { width: 44, height: 44, borderRadius: 6, backgroundColor: color.mint, alignItems: 'center', justifyContent: 'center' },
-  portrait: { width: '100%', aspectRatio: 1.6, maxHeight: 300, borderRadius: 8, backgroundColor: color.mint },
+  portrait: { width: '100%', aspectRatio: 1.42, maxHeight: 300, borderRadius: 16, backgroundColor: color.mint },
   copy: { fontSize: 16, lineHeight: 24, color: color.ink },
   confirm: { borderWidth: 1, borderColor: color.border, borderRadius: 8, padding: 12, gap: 10 },
   remove: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44 },
-  error: { color: '#A03126', fontSize: 14 },
+  error: { color: color.danger, fontSize: 14 },
   hiddenPlayer: { position: 'absolute', width: 1, height: 1, opacity: 0 },
 });

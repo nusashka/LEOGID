@@ -294,7 +294,7 @@ export default function ZooDetailsScreen() {
                 setLoading(true);
             }
             setError(null);
-            const data = await apiRequest<Zoo>(`/zoo/${id}/`);
+            const data = await apiRequest<Zoo>(`/zoo/${encodeURIComponent(id)}`);
             setZoo(data);
             await AsyncStorage.setItem(`zoo_details_${id}`, JSON.stringify(data));
         } catch (e: any) {

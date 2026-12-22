@@ -59,9 +59,9 @@ function VisitPanel({ animals, onOpenAnimal, zooId }: Props & { zooId: number })
       </View>
       {mode === 'plan' && (
         <View style={styles.group}>
-          <TimeOptions label="Время прогулки" options={TIMES} value={limit} onChange={setLimit} />
-          <TimeOptions label="На остановку и переход" options={STOP_LENGTHS} value={perStop} onChange={setPerStop} />
-          <Text style={styles.heading}>Выберите животных по порядку</Text>
+          <TimeOptions label="Длительность" options={TIMES} value={limit} onChange={setLimit} />
+          <TimeOptions label="Время на остановку" options={STOP_LENGTHS} value={perStop} onChange={setPerStop} />
+          <Text style={styles.heading}>Остановки</Text>
           {animals.map(animal => (
             <AnimalRow key={animal.id} animal={animal} selected={selected.includes(animal.id)}
               onPress={() => setSelected(ids => toggleId(ids, animal.id))} />
@@ -70,14 +70,14 @@ function VisitPanel({ animals, onOpenAnimal, zooId }: Props & { zooId: number })
             <>
               <View style={styles.summary}>
                 <Text style={styles.heading}>Ваш план</Text>
-                <Text style={styles.muted}>{stops.length * perStop} мин · посещено {completed} из {stops.length}</Text>
+                <Text style={styles.muted}>{stops.length * perStop} мин · {completed} из {stops.length} посещено</Text>
               </View>
               {stops.map((id, index) => (
                 <AnimalRow key={id} animal={byId.get(id)!} selected={visited.includes(id)}
                   prefix={`${index + 1}. `} onPress={() => setVisited(ids => toggleId(ids, id))} />
               ))}
               {availableIds.length > stops.length && <Text style={styles.muted}>
-                Не поместилось в план: {availableIds.length - stops.length}. Можно увеличить время прогулки.
+                Вне плана: {availableIds.length - stops.length}
               </Text>}
               <OfflineVisitDownload key={stops.join('-')} zooId={zooId} stops={stops} />
             </>
@@ -86,7 +86,6 @@ function VisitPanel({ animals, onOpenAnimal, zooId }: Props & { zooId: number })
       )}
       {mode === 'code' && (
         <View style={styles.group}>
-          <Text style={styles.heading}>Открыть по коду</Text>
           <TextInput value={code} onChangeText={value => { setCode(value); setError(false); }}
             onSubmitEditing={openCode} autoCapitalize="characters" autoCorrect={false}
             accessibilityLabel="Код вольера" placeholder="LEOGID:123" placeholderTextColor={color.muted}
